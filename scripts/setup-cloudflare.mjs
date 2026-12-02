@@ -204,6 +204,26 @@ function createRl() {
   return readline.createInterface({ input: process.stdin, output: process.stdout })
 }
 
+/**
+ * Temporarily restore canonical TTY mode before spawning an interactive child process
+ * so prompts receive newline input normally.
+ */
+export function withCanonicalTty(rl, fn) {
+  rl.pause()
+  const wasRaw = Boolean(process.stdin.isTTY && process.stdin.isRaw)
+  if (wasRaw) {
+    process.stdin.setRawMode(false)
+  }
+  try {
+    return fn()
+  } finally {
+    if (wasRaw && process.stdin.isTTY) {
+      process.stdin.setRawMode(true)
+    }
+    rl.resume()
+  }
+}
+
 function promptText(rl, question, defaultValue = '') {
   const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
   return new Promise((resolveAnswer) => {
@@ -333,16 +353,16 @@ async function runInteractiveSetup(rootDir) {
       selectedProfile = sanitizeProfileName(rawName)
       if (!selectedProfile) throw new Error('Profile name cannot be empty.')
 
-      rl.pause()
-      const createRes = runWrangler(rootDir, ['auth', 'create', selectedProfile], { inherit: true })
-      rl.resume()
+      const createRes = withCanonicalTty(rl, () =>
+        runWrangler(rootDir, ['auth', 'create', selectedProfile], { inherit: true }),
+      )
       if (createRes.status !== 0) {
         throw new Error(`wrangler auth create ${selectedProfile} failed.`)
       }
     } else {
-      rl.pause()
-      const loginRes = runWrangler(rootDir, ['login'], { inherit: true })
-      rl.resume()
+      const loginRes = withCanonicalTty(rl, () =>
+        runWrangler(rootDir, ['login'], { inherit: true }),
+      )
       if (loginRes.status !== 0) {
         throw new Error('wrangler login failed.')
       }
@@ -355,11 +375,11 @@ async function runInteractiveSetup(rootDir) {
         true,
       )
       if (bindDir) {
-        rl.pause()
-        const actRes = runWrangler(rootDir, ['auth', 'activate', selectedProfile, '.'], {
-          inherit: true,
-        })
-        rl.resume()
+        const actRes = withCanonicalTty(rl, () =>
+          runWrangler(rootDir, ['auth', 'activate', selectedProfile, '.'], {
+            inherit: true,
+          }),
+        )
         if (actRes.status === 0) {
           console.log(
             `${C.green}Bound Wrangler profile "${selectedProfile}" to ${rootDir}.${C.reset}`,

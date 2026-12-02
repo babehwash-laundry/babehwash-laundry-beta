@@ -404,6 +404,26 @@ function createRl() {
   return readline.createInterface({ input: process.stdin, output: process.stdout })
 }
 
+/**
+ * Temporarily restore canonical TTY mode before spawning an interactive child process
+ * so prompts like "Press Enter to open..." receive newline input normally.
+ */
+export function withCanonicalTty(rl, fn) {
+  rl.pause()
+  const wasRaw = Boolean(process.stdin.isTTY && process.stdin.isRaw)
+  if (wasRaw) {
+    process.stdin.setRawMode(false)
+  }
+  try {
+    return fn()
+  } finally {
+    if (wasRaw && process.stdin.isTTY) {
+      process.stdin.setRawMode(true)
+    }
+    rl.resume()
+  }
+}
+
 function promptText(rl, question, defaultValue = '') {
   const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
   return new Promise((resolveAnswer) => {
@@ -589,16 +609,41 @@ async function runInteractiveSetup(rootDir) {
       if (choice >= 1 && choice <= accounts.length) {
         const chosen = accounts[choice - 1]
         if (!chosen.active) {
-          const sw = runCmd('gh', ['auth', 'switch', '--user', chosen.username], {
-            inherit: true,
-          })
+          const sw = withCanonicalTty(rl, () =>
+            runCmd('gh', ['auth', 'switch', '--user', chosen.username], {
+              inherit: true,
+            }),
+          )
           if (sw.status !== 0) {
             throw new Error(`Failed to switch gh account to ${chosen.username}.`)
           }
         }
       } else {
-        rl.pause()
-        const loginRes = runCmd(
+        const loginRes = withCanonicalTty(rl, () =>
+          runCmd(
+            'gh',
+            [
+              'auth',
+              'login',
+              '--hostname',
+              'github.com',
+              '--git-protocol',
+              'ssh',
+              '--web',
+              '--scopes',
+              FULL_ACCESS_SCOPES.join(','),
+            ],
+            { inherit: true },
+          ),
+        )
+        if (loginRes.status !== 0) {
+          throw new Error('gh auth login failed or was cancelled.')
+        }
+      }
+    } else {
+      console.log('No authenticated GitHub CLI accounts found. Starting browser login...')
+      const loginRes = withCanonicalTty(rl, () =>
+        runCmd(
           'gh',
           [
             'auth',
@@ -612,31 +657,8 @@ async function runInteractiveSetup(rootDir) {
             FULL_ACCESS_SCOPES.join(','),
           ],
           { inherit: true },
-        )
-        rl.resume()
-        if (loginRes.status !== 0) {
-          throw new Error('gh auth login failed or was cancelled.')
-        }
-      }
-    } else {
-      console.log('No authenticated GitHub CLI accounts found. Starting browser login...')
-      rl.pause()
-      const loginRes = runCmd(
-        'gh',
-        [
-          'auth',
-          'login',
-          '--hostname',
-          'github.com',
-          '--git-protocol',
-          'ssh',
-          '--web',
-          '--scopes',
-          FULL_ACCESS_SCOPES.join(','),
-        ],
-        { inherit: true },
+        ),
       )
-      rl.resume()
       if (loginRes.status !== 0) {
         throw new Error('gh auth login failed or was cancelled.')
       }
@@ -656,13 +678,20 @@ async function runInteractiveSetup(rootDir) {
         true,
       )
       if (doRefresh) {
-        rl.pause()
-        runCmd(
-          'gh',
-          ['auth', 'refresh', '--hostname', 'github.com', '--scopes', FULL_ACCESS_SCOPES.join(',')],
-          { inherit: true },
+        withCanonicalTty(rl, () =>
+          runCmd(
+            'gh',
+            [
+              'auth',
+              'refresh',
+              '--hostname',
+              'github.com',
+              '--scopes',
+              FULL_ACCESS_SCOPES.join(','),
+            ],
+            { inherit: true },
+          ),
         )
-        rl.resume()
       }
     }
 
@@ -686,11 +715,11 @@ async function runInteractiveSetup(rootDir) {
         'Email comment for new ed25519 SSH key',
         `${activeAccount.username}@users.noreply.github.com`,
       )
-      rl.pause()
-      const keygenRes = runCmd('ssh-keygen', ['-t', 'ed25519', '-C', email, '-f', keyPath], {
-        inherit: true,
-      })
-      rl.resume()
+      const keygenRes = withCanonicalTty(rl, () =>
+        runCmd('ssh-keygen', ['-t', 'ed25519', '-C', email, '-f', keyPath], {
+          inherit: true,
+        }),
+      )
       if (keygenRes.status !== 0) {
         throw new Error('ssh-keygen failed.')
       }
@@ -783,17 +812,19 @@ async function runInteractiveSetup(rootDir) {
             `${activeAccount.username}/${defaultRepoName}`,
           )
           const isPrivate = await promptConfirm(rl, 'Make repository private?', true)
-          const createRes = runCmd(
-            'gh',
-            [
-              'repo',
-              'create',
-              repoSlug,
-              isPrivate ? '--private' : '--public',
-              '--source=.',
-              '--remote=origin',
-            ],
-            { cwd: rootDir, inherit: true },
+          const createRes = withCanonicalTty(rl, () =>
+            runCmd(
+              'gh',
+              [
+                'repo',
+                'create',
+                repoSlug,
+                isPrivate ? '--private' : '--public',
+                '--source=.',
+                '--remote=origin',
+              ],
+              { cwd: rootDir, inherit: true },
+            ),
           )
           if (createRes.status === 0 && multiAccount) {
             const createdRemote = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
