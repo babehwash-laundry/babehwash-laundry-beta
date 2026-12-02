@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "babehwash-laundry-beta-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-17",
+  "compatibility_flags": ["nodejs_compat"],
+  "placement": {
+    "mode": "smart",
+  },
+  "observability": {
+    "enabled": true,
+  },
+  "vars": {
+    "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "53e10b852efa4893a587a7a8c5dc05fa",
+      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:3763/postgres",
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "UPLOADS_BUCKET",
+      "bucket_name": "babehwash-laundry-beta-uploads",
+      "preview_bucket_name": "babehwash-laundry-beta-uploads-staging",
+    },
+  ],
+}

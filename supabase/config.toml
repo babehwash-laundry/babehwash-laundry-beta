@@ -1,0 +1,56 @@
+# Proyek Supabase lokal Babehwash Laundry Beta.
+# Port mengikuti default CLI agar DATABASE_URL di .env.example tetap benar.
+project_id = "babehwash-laundry-beta"
+
+[api]
+enabled = true
+port = 3762
+schemas = ["public", "storage"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 3763
+shadow_port = 54320
+major_version = 17
+
+[db.pooler]
+enabled = false
+port = 54329
+pool_mode = "transaction"
+default_pool_size = 20
+max_client_conn = 100
+
+[db.seed]
+enabled = false
+sql_paths = ["./seed.sql"]
+
+[realtime]
+enabled = false
+
+[studio]
+enabled = true
+port = 3764
+
+[inbucket]
+enabled = false
+
+[storage]
+enabled = true
+file_size_limit = "5MiB"
+
+[storage.buckets.receipts]
+public = false
+file_size_limit = "5MiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp", "application/pdf"]
+
+[auth]
+enabled = true
+site_url = "http://localhost:3760"
+additional_redirect_urls = ["http://localhost:3760", "http://127.0.0.1:3760"]
+jwt_expiry = 3600
+enable_signup = false
+
+[auth.email]
+enable_signup = false
+enable_confirmations = false

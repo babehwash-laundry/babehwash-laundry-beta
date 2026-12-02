@@ -1,0 +1,399 @@
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
+import { TriangleAlertIcon, XIcon } from 'lucide-react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type HTMLAttributes,
+  type ReactNode,
+  type RefObject,
+} from 'react'
+import { Button } from '@/components/ui/button'
+import { formatCurrency } from '@/lib/format'
+import { cn } from '@/lib/utils'
+
+const emptySubscribe = () => () => {}
+
+function useIsClient(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  )
+}
+
+export type DialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description?: string
+  children?: ReactNode
+  footer?: ReactNode
+  className?: string
+  initialFocusRef?: RefObject<HTMLElement | null>
+  role?: 'dialog' | 'alertdialog'
+}
+
+export function Dialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+  footer,
+  className,
+  initialFocusRef,
+  role = 'dialog',
+}: DialogProps) {
+  const titleId = useId()
+  const descriptionId = useId()
+  const mounted = useIsClient()
+  const [cachedContent, setCachedContent] = useState<{
+    title: string
+    description?: string
+    children?: ReactNode
+    footer?: ReactNode
+  } | null>(null)
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    queueMicrotask(() => {
+      if (!cancelled) {
+        setCachedContent({ title, description, children, footer })
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [open, title, description, children, footer])
+
+  const displayTitle = open ? title : (cachedContent?.title ?? title)
+  const displayDescription = open ? description : (cachedContent?.description ?? description)
+  const displayChildren = open ? children : (cachedContent?.children ?? children)
+  const displayFooter = open ? footer : (cachedContent?.footer ?? footer)
+
+  const descriptionNode = displayDescription ? (
+    <p id={descriptionId} className="text-sm text-muted-foreground">
+      {displayDescription}
+    </p>
+  ) : null
+
+  const closeButton =
+    role === 'dialog' ? (
+      <Button
+        type="button"
+        variant="outline"
+        size="icon"
+        aria-label="Tutup dialog"
+        className="size-10 shrink-0"
+        onClick={() => onOpenChange(false)}
+      >
+        <XIcon className="size-4" aria-hidden="true" />
+      </Button>
+    ) : null
+
+  const bodyNode = displayChildren ? (
+    <div
+      data-slot="dialog-body"
+      className="min-h-0 flex-1 scrollbar-none overflow-y-auto px-6 py-4 sm:px-7 sm:py-5 [&::-webkit-scrollbar]:hidden"
+    >
+      {displayChildren}
+    </div>
+  ) : null
+
+  const footerNode = displayFooter ? (
+    <div
+      data-slot="dialog-footer"
+      className={cn(
+        'flex shrink-0 flex-wrap justify-end gap-2 px-6 py-4 sm:px-7',
+        displayChildren && 'border-t border-border/60',
+      )}
+    >
+      {displayFooter}
+    </div>
+  ) : null
+
+  const innerContent = (
+    <>
+      <div
+        data-slot="dialog-header"
+        className={cn(
+          'flex shrink-0 items-start justify-between gap-4 px-6 pt-6 sm:px-7 sm:pt-7',
+          displayChildren ? 'border-b border-border/60 pb-4' : 'pb-2',
+        )}
+      >
+        <div className="min-w-0 space-y-1.5">
+          <h2
+            id={titleId}
+            className="font-display text-xl leading-7 font-bold tracking-tight text-foreground sm:text-2xl"
+          >
+            {displayTitle}
+          </h2>
+          {descriptionNode}
+        </div>
+        {closeButton}
+      </div>
+      {bodyNode}
+      {footerNode}
+    </>
+  )
+
+  if (!mounted) {
+    if (!open) return null
+    return (
+      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div
+          className={cn('fixed inset-0 bg-foreground/50', role === 'dialog' && 'cursor-pointer')}
+          aria-hidden="true"
+        />
+        <div
+          data-slot="dialog-content"
+          role={role}
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={description ? descriptionId : undefined}
+          tabIndex={-1}
+          className={cn(
+            'relative z-10 flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-[28px] border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] outline-none',
+            className,
+          )}
+        >
+          {innerContent}
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <DialogPrimitive.Root
+      open={open}
+      disablePointerDismissal={role === 'alertdialog'}
+      onOpenChange={(nextOpen) => onOpenChange(nextOpen)}
+      onOpenChangeComplete={(nextOpen) => {
+        if (!nextOpen) setCachedContent(null)
+      }}
+    >
+      <DialogPrimitive.Portal>
+        <DialogPrimitive.Backdrop
+          data-slot="dialog-overlay"
+          className={cn(
+            'fixed inset-0 z-50 bg-foreground/50 transition-opacity duration-200 ease-out data-ending-style:opacity-0 data-starting-style:opacity-0',
+            role === 'dialog' && 'cursor-pointer',
+          )}
+        />
+        <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <DialogPrimitive.Popup
+            data-slot="dialog-content"
+            role={role}
+            aria-labelledby={titleId}
+            aria-describedby={description ? descriptionId : undefined}
+            initialFocus={initialFocusRef}
+            className={cn(
+              'relative flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-[28px] border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] transition-[opacity,transform] duration-200 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
+              className,
+            )}
+          >
+            {innerContent}
+          </DialogPrimitive.Popup>
+        </DialogPrimitive.Viewport>
+      </DialogPrimitive.Portal>
+    </DialogPrimitive.Root>
+  )
+}
+
+export function DialogFooter({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div className={cn('mt-6 flex flex-wrap justify-end gap-2', className)} {...props} />
+}
+
+export type ConfirmDeleteDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  itemName: string
+  amountMinor?: number | bigint | string
+  amount?: number | bigint | string
+  amountLabel?: string
+  impactText?: string
+  confirmLabel?: string
+  cancelLabel?: string
+  loading?: boolean
+  onConfirm: () => void | Promise<void>
+}
+
+export function ConfirmDeleteDialog({
+  open,
+  onOpenChange,
+  title,
+  itemName,
+  amountMinor,
+  amount,
+  amountLabel,
+  impactText = 'akan dihapus permanen.',
+  confirmLabel = 'Hapus',
+  cancelLabel = 'Batal',
+  loading = false,
+  onConfirm,
+}: ConfirmDeleteDialogProps) {
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const rawAmount = amountMinor !== undefined ? amountMinor : amount
+  const formattedAmount = amountLabel?.trim()
+    ? amountLabel.trim()
+    : rawAmount !== undefined
+      ? formatCurrency(rawAmount)
+      : null
+
+  const resolvedImpactText = /^[a-z]/.test(impactText) ? `Item di atas ${impactText}` : impactText
+  const resolvedConfirmLabel =
+    confirmLabel === 'Hapus' && /^hapus\s+/i.test(title)
+      ? title.replace(/\?+$/, '').trim()
+      : confirmLabel
+  const confirmButtonText = loading ? 'Menghapus...' : resolvedConfirmLabel
+  const amountSummaryNode = formattedAmount ? (
+    <p className="shrink-0 font-display text-base font-bold tracking-[-0.02em] text-foreground tabular-nums">
+      {formattedAmount}
+    </p>
+  ) : null
+
+  return (
+    <Dialog
+      open={open}
+      role="alertdialog"
+      title={title}
+      initialFocusRef={cancelRef}
+      footer={
+        <div className="grid w-full grid-cols-2 gap-2.5">
+          <Button
+            ref={cancelRef}
+            type="button"
+            variant="outline"
+            disabled={loading}
+            onClick={() => onOpenChange(false)}
+          >
+            {cancelLabel}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            loading={loading}
+            onClick={() => void onConfirm()}
+          >
+            {confirmButtonText}
+          </Button>
+        </div>
+      }
+      className="max-w-md"
+      onOpenChange={(nextOpen) => {
+        if (!loading) onOpenChange(nextOpen)
+      }}
+    >
+      <div className="space-y-3.5">
+        <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3.5">
+          <span className="sr-only">Ringkasan penghapusan</span>
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive-soft text-destructive">
+                <TriangleAlertIcon className="size-4" aria-hidden="true" />
+              </div>
+              <p className="min-w-0 text-sm leading-snug font-semibold break-words text-foreground">
+                {itemName}
+              </p>
+            </div>
+            {amountSummaryNode}
+          </div>
+        </div>
+        <p className="text-sm leading-relaxed text-muted-foreground">{resolvedImpactText}</p>
+      </div>
+    </Dialog>
+  )
+}
+
+export type FormDialogFooterProps = {
+  formId: string
+  submitLabel: string
+  cancelLabel?: string
+  loading?: boolean
+  disabled?: boolean
+  onCancel: () => void
+}
+
+/**
+ * Standard cancel and submit button pair for form dialogs.
+ */
+export function FormDialogFooter({
+  formId,
+  submitLabel,
+  cancelLabel = 'Batal',
+  loading = false,
+  disabled = false,
+  onCancel,
+}: FormDialogFooterProps) {
+  return (
+    <>
+      <Button
+        type="button"
+        variant="outline"
+        disabled={Boolean(loading || disabled)}
+        onClick={onCancel}
+      >
+        {cancelLabel}
+      </Button>
+      <Button type="submit" form={formId} loading={loading} disabled={disabled}>
+        {submitLabel}
+      </Button>
+    </>
+  )
+}
+
+export type BlockedDeleteDialogProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  title: string
+  description: string
+  deactivateLabel?: string
+  loading?: boolean
+  onDeactivate: () => void
+}
+
+/**
+ * Alert dialog shown when deleting an item is blocked, offering deactivation instead.
+ */
+export function BlockedDeleteDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  deactivateLabel = 'Nonaktifkan',
+  loading = false,
+  onDeactivate,
+}: BlockedDeleteDialogProps) {
+  return (
+    <Dialog
+      open={open}
+      role="alertdialog"
+      title={title}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={loading}
+            onClick={() => onOpenChange(false)}
+          >
+            Tutup
+          </Button>
+          <Button type="button" loading={loading} onClick={onDeactivate}>
+            {deactivateLabel}
+          </Button>
+        </>
+      }
+      onOpenChange={(nextOpen) => {
+        if (!loading) onOpenChange(nextOpen)
+      }}
+    >
+      <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+    </Dialog>
+  )
+}

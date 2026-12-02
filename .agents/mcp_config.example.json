@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "cloudflare-babehwash-laundry-beta": {
+      "serverUrl": "https://mcp.cloudflare.com/mcp"
+    },
+    "supabase-babehwash-laundry-beta-stg": {
+      "serverUrl": "https://mcp.supabase.com/mcp?project_ref=hplixysclbyrqltilplo"
+    },
+    "supabase-babehwash-laundry-beta-prod": {
+      "serverUrl": "https://mcp.supabase.com/mcp?project_ref=lymhzszpdmbagtnxnfxu"
+    }
+  }
+}

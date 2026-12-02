@@ -1,0 +1,605 @@
+import { useSelector } from '@legendapp/state/react'
+import { Slot } from '@radix-ui/react-slot'
+import { cva, type VariantProps } from 'class-variance-authority'
+import { PanelLeftIcon, XIcon } from 'lucide-react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentProps,
+  type CSSProperties,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react'
+import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { cn } from '@/lib/utils'
+import { SIDEBAR_COOKIE_NAME, SIDEBAR_STORAGE_KEY, uiStore } from '@/stores/ui'
+
+const SIDEBAR_WIDTH = '16rem'
+const SIDEBAR_WIDTH_MOBILE = '18rem'
+const SIDEBAR_WIDTH_ICON = '4rem'
+const SIDEBAR_KEYBOARD_SHORTCUT = 'b'
+
+type SidebarContextValue = {
+  state: 'expanded' | 'collapsed'
+  open: boolean
+  setOpen: (open: boolean | ((prev: boolean) => boolean)) => void
+  openMobile: boolean
+  setOpenMobile: (open: boolean | ((prev: boolean) => boolean)) => void
+  isMobile: boolean
+  toggleSidebar: () => void
+  triggerRef: RefObject<HTMLButtonElement | null>
+}
+
+const SidebarContext = createContext<SidebarContextValue | null>(null)
+
+export function useSidebar(): SidebarContextValue {
+  const context = useContext(SidebarContext)
+  if (!context) {
+    throw new Error('useSidebar must be used within a SidebarProvider.')
+  }
+  return context
+}
+
+export type SidebarProviderProps = ComponentProps<'div'> & {
+  defaultOpen?: boolean
+  open?: boolean
+  ssrOpen?: boolean
+  onOpenChange?: (open: boolean) => void
+}
+
+export function SidebarProvider({
+  defaultOpen,
+  open: openProp,
+  ssrOpen,
+  onOpenChange: setOpenProp,
+  className,
+  style,
+  children,
+  ...props
+}: SidebarProviderProps) {
+  const isMobile = useIsMobile()
+  const [openMobile, setOpenMobile] = useState(false)
+  const storeOpen = useSelector(uiStore.sidebarOpen)
+  const triggerRef = useRef<HTMLButtonElement | null>(null)
+
+  const open =
+    openProp ??
+    (defaultOpen !== undefined
+      ? defaultOpen
+      : typeof window === 'undefined' && ssrOpen !== undefined
+        ? ssrOpen
+        : storeOpen)
+
+  useEffect(() => {
+    if (openProp !== undefined || defaultOpen !== undefined) return
+    if (typeof window === 'undefined') return
+    try {
+      const saved = window.localStorage.getItem(SIDEBAR_STORAGE_KEY)
+      if (saved === 'true' || saved === 'false') {
+        uiStore.sidebarOpen.set(saved === 'true')
+        document.cookie = `${SIDEBAR_COOKIE_NAME}=${saved}; Path=/; Max-Age=31536000; SameSite=Lax`
+      }
+    } catch {
+      // Ignore storage access errors in restricted environments.
+    }
+  }, [defaultOpen, openProp])
+
+  const setOpen = useCallback(
+    (value: boolean | ((prev: boolean) => boolean)) => {
+      const nextOpen = typeof value === 'function' ? value(open) : value
+      if (setOpenProp) {
+        setOpenProp(nextOpen)
+      } else {
+        uiStore.sidebarOpen.set(nextOpen)
+      }
+      if (typeof window !== 'undefined') {
+        try {
+          window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(nextOpen))
+          document.cookie = `${SIDEBAR_COOKIE_NAME}=${String(nextOpen)}; Path=/; Max-Age=31536000; SameSite=Lax`
+        } catch {
+          // Ignore storage write errors.
+        }
+      }
+    },
+    [open, setOpenProp],
+  )
+
+  const toggleSidebar = useCallback(() => {
+    if (isMobile) {
+      setOpenMobile((prev) => !prev)
+    } else {
+      setOpen((prev) => !prev)
+    }
+  }, [isMobile, setOpen])
+
+  useEffect(() => {
+    const toggleSidebarOnShortcut = (event: KeyboardEvent) => {
+      if (
+        event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT &&
+        (event.metaKey || event.ctrlKey)
+      ) {
+        const target = event.target as HTMLElement | null
+        const tag = target?.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || target?.isContentEditable) return
+        event.preventDefault()
+        toggleSidebar()
+      }
+    }
+    window.addEventListener('keydown', toggleSidebarOnShortcut)
+    return () => window.removeEventListener('keydown', toggleSidebarOnShortcut)
+  }, [toggleSidebar])
+
+  const effectiveOpenMobile = isMobile ? openMobile : false
+  const state: 'expanded' | 'collapsed' = open ? 'expanded' : 'collapsed'
+
+  const contextValue = useMemo<SidebarContextValue>(
+    () => ({
+      state,
+      open,
+      setOpen,
+      isMobile,
+      openMobile: effectiveOpenMobile,
+      setOpenMobile,
+      toggleSidebar,
+      triggerRef,
+    }),
+    [state, open, setOpen, isMobile, effectiveOpenMobile, setOpenMobile, toggleSidebar],
+  )
+
+  return (
+    <SidebarContext.Provider value={contextValue}>
+      <div
+        data-slot="sidebar-wrapper"
+        className={cn(
+          'group/sidebar-wrapper flex min-h-svh w-full bg-background text-foreground',
+          className,
+        )}
+        style={
+          {
+            '--sidebar-width': SIDEBAR_WIDTH,
+            '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
+            ...style,
+          } as CSSProperties
+        }
+        {...props}
+      >
+        {children}
+      </div>
+    </SidebarContext.Provider>
+  )
+}
+
+export type SidebarProps = ComponentProps<'div'> & {
+  side?: 'left' | 'right'
+  collapsible?: 'offcanvas' | 'icon' | 'none'
+}
+
+export function Sidebar({
+  side = 'left',
+  collapsible = 'icon',
+  className,
+  children,
+  ...props
+}: SidebarProps) {
+  const { isMobile, state, openMobile, setOpenMobile, triggerRef } = useSidebar()
+  const mobileSheetRef = useRef<HTMLElement | null>(null)
+
+  useEffect(() => {
+    if (!isMobile || !openMobile) return
+
+    const triggerEl = triggerRef.current
+    const closeMobileSidebarOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setOpenMobile(false)
+      }
+    }
+
+    document.addEventListener('keydown', closeMobileSidebarOnEscape)
+    mobileSheetRef.current?.focus()
+
+    return () => {
+      document.removeEventListener('keydown', closeMobileSidebarOnEscape)
+      if (triggerEl && triggerEl.isConnected) {
+        triggerEl.focus()
+      }
+    }
+  }, [isMobile, openMobile, setOpenMobile, triggerRef])
+
+  if (collapsible === 'none') {
+    return (
+      <aside
+        id="app-sidebar"
+        data-slot="sidebar"
+        className={cn(
+          'flex h-full w-(--sidebar-width) flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground',
+          className,
+        )}
+        {...props}
+      >
+        {children}
+      </aside>
+    )
+  }
+
+  if (isMobile) {
+    if (!openMobile) return null
+    return (
+      <div className="fixed inset-0 z-50 md:hidden">
+        <div
+          aria-hidden="true"
+          className="fixed inset-0 animate-in cursor-pointer bg-foreground/50 backdrop-blur-[2px] duration-200 fade-in-0 motion-reduce:animate-none"
+          onClick={() => setOpenMobile(false)}
+        />
+        <aside
+          ref={mobileSheetRef}
+          id="app-sidebar"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Navigasi utama"
+          tabIndex={-1}
+          data-sidebar="sidebar"
+          data-slot="sidebar"
+          data-mobile="true"
+          className={cn(
+            'fixed inset-y-0 left-0 z-50 flex w-(--sidebar-width) max-w-[85vw] animate-in flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] duration-200 fade-in-0 outline-none slide-in-from-left motion-reduce:animate-none',
+            className,
+          )}
+          style={{ '--sidebar-width': SIDEBAR_WIDTH_MOBILE } as CSSProperties}
+        >
+          <div className="absolute top-3 right-3 z-10">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              aria-label="Tutup menu"
+              className="size-11 rounded-full"
+              onClick={() => setOpenMobile(false)}
+            >
+              <XIcon className="size-5" aria-hidden="true" />
+            </Button>
+          </div>
+          <div className="flex h-full w-full flex-col overflow-hidden">{children}</div>
+        </aside>
+      </div>
+    )
+  }
+
+  return (
+    <div
+      className="group peer hidden text-sidebar-foreground md:block"
+      data-state={state}
+      data-collapsible={state === 'collapsed' ? collapsible : ''}
+      data-side={side}
+      data-slot="sidebar"
+    >
+      {/* Spacer div keeps main content offset synchronized with the fixed sidebar width. */}
+      <div
+        data-slot="sidebar-gap"
+        className={cn(
+          'relative w-(--sidebar-width) bg-transparent transition-[width] duration-200 ease-linear',
+          'group-data-[collapsible=offcanvas]:w-0',
+          'group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]',
+        )}
+      />
+      <aside
+        id="app-sidebar"
+        aria-label="Navigasi utama"
+        data-slot="sidebar-container"
+        className={cn(
+          'fixed inset-y-0 z-20 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear md:flex',
+          side === 'left'
+            ? 'left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]'
+            : 'right-0 group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)]',
+          'group-data-[collapsible=icon]:w-[var(--sidebar-width-icon)]',
+          side === 'left' ? 'border-r border-sidebar-border' : 'border-l border-sidebar-border',
+          className,
+        )}
+        {...props}
+      >
+        <div
+          data-sidebar="sidebar"
+          data-slot="sidebar-inner"
+          className="flex h-full w-full flex-col bg-sidebar text-sidebar-foreground"
+        >
+          {children}
+        </div>
+      </aside>
+    </div>
+  )
+}
+
+export function SidebarTrigger({ className, onClick, ...props }: ComponentProps<typeof Button>) {
+  const { toggleSidebar, isMobile, open, openMobile, triggerRef } = useSidebar()
+  const expanded = isMobile ? openMobile : open
+  const label = isMobile
+    ? openMobile
+      ? 'Tutup menu'
+      : 'Buka menu'
+    : open
+      ? 'Ciutkan sidebar'
+      : 'Bentangkan sidebar'
+
+  return (
+    <Button
+      ref={triggerRef}
+      data-sidebar="trigger"
+      data-slot="sidebar-trigger"
+      type="button"
+      variant="ghost"
+      size="icon"
+      aria-label={label}
+      aria-expanded={expanded}
+      aria-controls="app-sidebar"
+      className={cn('size-11 shrink-0 rounded-full', className)}
+      onClick={(event) => {
+        onClick?.(event)
+        toggleSidebar()
+      }}
+      {...props}
+    >
+      <PanelLeftIcon className="size-5" aria-hidden="true" />
+      <span className="sr-only">{label}</span>
+    </Button>
+  )
+}
+
+export function SidebarInset({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="sidebar-inset"
+      className={cn('relative flex min-w-0 flex-1 flex-col bg-background', className)}
+      {...props}
+    />
+  )
+}
+
+export function SidebarHeader({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="sidebar-header"
+      data-sidebar="header"
+      className={cn('flex flex-col gap-2 p-3', className)}
+      {...props}
+    />
+  )
+}
+
+export function SidebarFooter({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="sidebar-footer"
+      data-sidebar="footer"
+      className={cn(
+        'mt-auto flex flex-col gap-2 border-t border-sidebar-border p-3 group-data-[collapsible=icon]:px-2',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function SidebarSeparator({ className, ...props }: ComponentProps<typeof Separator>) {
+  return (
+    <Separator
+      data-slot="sidebar-separator"
+      data-sidebar="separator"
+      className={cn('mx-2 w-auto bg-sidebar-border', className)}
+      {...props}
+    />
+  )
+}
+
+export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="sidebar-content"
+      data-sidebar="content"
+      className={cn(
+        'flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-2 py-2 group-data-[collapsible=icon]:overflow-visible',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function SidebarGroup({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="sidebar-group"
+      data-sidebar="group"
+      className={cn('relative flex w-full min-w-0 flex-col px-1 py-1', className)}
+      {...props}
+    />
+  )
+}
+
+export function SidebarGroupLabel({
+  className,
+  asChild = false,
+  ...props
+}: ComponentProps<'div'> & { asChild?: boolean }) {
+  const Comp = asChild ? Slot : 'div'
+
+  return (
+    <Comp
+      data-slot="sidebar-group-label"
+      data-sidebar="group-label"
+      className={cn(
+        'flex h-8 shrink-0 items-center px-3 text-sm font-semibold text-muted-foreground transition-[margin,opacity] duration-200 ease-linear motion-reduce:transition-none',
+        'group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function SidebarGroupContent({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot="sidebar-group-content"
+      data-sidebar="group-content"
+      className={cn('w-full text-sm', className)}
+      {...props}
+    />
+  )
+}
+
+export function SidebarMenu({ className, ...props }: ComponentProps<'ul'>) {
+  return (
+    <ul
+      data-slot="sidebar-menu"
+      data-sidebar="menu"
+      className={cn('flex w-full min-w-0 flex-col gap-1', className)}
+      {...props}
+    />
+  )
+}
+
+export function SidebarMenuItem({ className, ...props }: ComponentProps<'li'>) {
+  return (
+    <li
+      data-slot="sidebar-menu-item"
+      data-sidebar="menu-item"
+      className={cn('group/menu-item relative', className)}
+      {...props}
+    />
+  )
+}
+
+const sidebarMenuButtonVariants = cva(
+  'peer/menu-button flex w-full cursor-pointer items-center gap-3 overflow-hidden rounded-full px-3.5 text-left text-sm font-medium text-sidebar-foreground/90 transition-[width,height,padding,color,background-color,border-color] duration-200 ease-linear outline-none group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0 hover:bg-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[active=true]:bg-sidebar-primary data-[active=true]:font-semibold data-[active=true]:text-sidebar-primary-foreground motion-reduce:transition-none [&>svg]:size-5 [&>svg]:shrink-0',
+  {
+    variants: {
+      size: {
+        default: 'min-h-11 py-2',
+        sm: 'min-h-10 py-1.5 text-sm',
+        lg: 'min-h-12 py-2 group-data-[collapsible=icon]:size-11',
+      },
+    },
+    defaultVariants: {
+      size: 'default',
+    },
+  },
+)
+
+export type SidebarMenuButtonProps = ComponentProps<'button'> & {
+  asChild?: boolean
+  isActive?: boolean
+  tooltip?: string
+  ref?: Ref<HTMLButtonElement>
+} & VariantProps<typeof sidebarMenuButtonVariants>
+
+export function SidebarMenuButton({
+  asChild = false,
+  isActive = false,
+  size = 'default',
+  tooltip,
+  className,
+  children,
+  type,
+  onClick,
+  ref,
+  ...props
+}: SidebarMenuButtonProps) {
+  const { isMobile, state } = useSidebar()
+  const Comp = asChild ? Slot : 'button'
+  const showTooltip = Boolean(tooltip && state === 'collapsed' && !isMobile)
+
+  const button = (
+    <Comp
+      ref={ref}
+      type={asChild ? type : (type ?? 'button')}
+      data-slot="sidebar-menu-button"
+      data-sidebar="menu-button"
+      data-size={size}
+      data-active={isActive}
+      aria-label={showTooltip && !props['aria-label'] ? tooltip : props['aria-label']}
+      className={cn(sidebarMenuButtonVariants({ size }), className)}
+      onClick={onClick}
+      {...props}
+    >
+      {children}
+    </Comp>
+  )
+
+  if (!showTooltip) {
+    return button
+  }
+
+  return (
+    <div className="group/tooltip relative flex w-full items-center">
+      {button}
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-full z-50 ml-3 hidden animate-in rounded-xl border border-border bg-popover px-3 py-1.5 text-sm font-medium whitespace-nowrap text-popover-foreground shadow-md duration-150 fade-in-0 group-hover/tooltip:block group-has-focus-visible/tooltip:block motion-reduce:animate-none"
+      >
+        {tooltip}
+      </span>
+    </div>
+  )
+}
+
+export function SidebarMenuSub({ className, ...props }: ComponentProps<'ul'>) {
+  return (
+    <ul
+      data-slot="sidebar-menu-sub"
+      data-sidebar="menu-sub"
+      className={cn(
+        'mx-5 mt-1 flex min-w-0 flex-col gap-1 border-l border-sidebar-border pl-3',
+        'group-data-[collapsible=icon]:hidden',
+        className,
+      )}
+      {...props}
+    />
+  )
+}
+
+export function SidebarMenuSubItem({ className, ...props }: ComponentProps<'li'>) {
+  return (
+    <li
+      data-slot="sidebar-menu-sub-item"
+      data-sidebar="menu-sub-item"
+      className={cn('relative', className)}
+      {...props}
+    />
+  )
+}
+
+export function SidebarMenuSubButton({
+  asChild = false,
+  isActive = false,
+  className,
+  children,
+  ...props
+}: ComponentProps<'a'> & {
+  asChild?: boolean
+  isActive?: boolean
+  children?: ReactNode
+}) {
+  const Comp = asChild ? Slot : 'a'
+
+  return (
+    <Comp
+      data-slot="sidebar-menu-sub-button"
+      data-sidebar="menu-sub-button"
+      data-active={isActive}
+      className={cn(
+        'flex min-h-10 cursor-pointer items-center gap-2 overflow-hidden rounded-full px-3 py-1.5 text-sm font-medium text-muted-foreground transition-colors outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-accent-foreground',
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </Comp>
+  )
+}

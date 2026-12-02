@@ -1,0 +1,10 @@
+{
+  "extends": "../../packages/config/tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["@cloudflare/workers-types", "node"],
+    "paths": {
+      "@babehwash-laundry-beta/shared/*": ["../../packages/shared/src/*.ts"]
+    }
+  },
+  "include": ["src", "drizzle.config.ts"]
+}

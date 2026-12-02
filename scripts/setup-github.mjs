@@ -1,0 +1,953 @@
+#!/usr/bin/env node
+/**
+ * Self-service interactive GitHub SSH & full-access `gh auth` setup CLI.
+ *
+ * Run directly in your own terminal so credentials & SSH keys stay local:
+ *   - `setup:github`         : interactive gh auth, full-access scopes, SSH key, ssh-agent, remote origin, ruleset
+ *   - `setup:github protect` : apply/update best-practice GitHub Ruleset on `main` & `staging`
+ *   - `setup:github check`   : read-only readiness check (never prints tokens or private keys)
+ */
+
+import { spawnSync } from 'node:child_process'
+import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir, hostname } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
+import readline from 'node:readline'
+import { pathToFileURL } from 'node:url'
+
+export const FULL_ACCESS_SCOPES = [
+  'repo',
+  'workflow',
+  'read:org',
+  'gist',
+  'project',
+  'admin:public_key',
+  'delete_repo',
+]
+
+export const DEFAULT_RULESET_NAME = 'Protect main & staging'
+
+const C = {
+  reset: '\x1b[0m',
+  bold: '\x1b[1m',
+  dim: '\x1b[2m',
+  green: '\x1b[32m',
+  yellow: '\x1b[33m',
+  red: '\x1b[31m',
+  cyan: '\x1b[36m',
+}
+
+function sanitizeAccountSlug(username) {
+  return String(username || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/**
+ * Parse `gh auth status` output into structured account objects.
+ */
+export function parseGhAuthStatus(output) {
+  if (!output) return []
+  const accounts = []
+  let current = null
+
+  for (const rawLine of output.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    const accountMatch = line.match(/Logged in to \S+ account ([^\s(]+)/i)
+    if (accountMatch) {
+      if (current) accounts.push(current)
+      current = {
+        username: accountMatch[1],
+        active: false,
+        protocol: '',
+        scopes: [],
+      }
+      continue
+    }
+
+    if (!current) continue
+
+    const activeMatch = line.match(/Active account:\s*(true|false)/i)
+    if (activeMatch) {
+      current.active = activeMatch[1].toLowerCase() === 'true'
+      continue
+    }
+
+    const protoMatch = line.match(/Git operations protocol:\s*(\S+)/i)
+    if (protoMatch) {
+      current.protocol = protoMatch[1].toLowerCase()
+      continue
+    }
+
+    const scopesMatch = line.match(/Token scopes:\s*(.+)$/i)
+    if (scopesMatch) {
+      current.scopes = scopesMatch[1]
+        .split(',')
+        .map((s) => s.trim().replace(/^['"]|['"]$/g, ''))
+        .filter(Boolean)
+    }
+  }
+
+  if (current) accounts.push(current)
+  return accounts
+}
+
+/**
+ * Return required scopes that are missing from `existingScopes`.
+ */
+export function getMissingScopes(existingScopes, requiredScopes = FULL_ACCESS_SCOPES) {
+  const existing = new Set((existingScopes || []).map((s) => s.trim()).filter(Boolean))
+  return requiredScopes.filter((scope) => !existing.has(scope))
+}
+
+/**
+ * Build SSH Host alias for github.com (default or per-account).
+ */
+export function buildSshHostAlias(username, multiAccount) {
+  if (!multiAccount) return 'github.com'
+  const slug = sanitizeAccountSlug(username)
+  if (!slug) throw new Error('Username is required to build a multi-account SSH host alias.')
+  return `github.com-${slug}`
+}
+
+/**
+ * Build SSH private key path (~/.ssh/id_ed25519 or ~/.ssh/id_ed25519_<slug>).
+ */
+export function buildSshKeyPath(homeDir, username, multiAccount) {
+  if (!multiAccount) return join(homeDir, '.ssh', 'id_ed25519')
+  const slug = sanitizeAccountSlug(username)
+  if (!slug) throw new Error('Username is required to build a multi-account SSH key path.')
+  return join(homeDir, '.ssh', `id_ed25519_${slug}`)
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * Idempotently insert or replace a `Host <hostAlias>` block in `~/.ssh/config`.
+ */
+export function upsertSshConfigBlock(existingConfig, { hostAlias, identityFile, isMac }) {
+  const startMarker = `# >>> setup-github:${hostAlias}`
+  const endMarker = `# <<< setup-github:${hostAlias}`
+
+  const blockLines = [
+    startMarker,
+    `Host ${hostAlias}`,
+    '  HostName github.com',
+    '  User git',
+    `  IdentityFile ${identityFile}`,
+    '  IdentitiesOnly yes',
+  ]
+  if (isMac) {
+    blockLines.push('  AddKeysToAgent yes', '  UseKeychain yes')
+  }
+  blockLines.push(endMarker)
+  const block = blockLines.join('\n')
+
+  const normalized = (existingConfig || '').replace(/\r\n/g, '\n')
+  const markerRegex = new RegExp(
+    `${escapeRegExp(startMarker)}[\\s\\S]*?${escapeRegExp(endMarker)}\\n?`,
+    'm',
+  )
+
+  if (markerRegex.test(normalized)) {
+    const replaced = normalized.replace(markerRegex, `${block}\n`)
+    return `${replaced.replace(/\n+$/, '')}\n`
+  }
+
+  const hostBlockRegex = new RegExp(
+    `^Host\\s+${escapeRegExp(hostAlias)}\\s*$(?:\\n(?:[ \\t]+.*|\\s*$))*`,
+    'm',
+  )
+  if (hostBlockRegex.test(normalized)) {
+    const replaced = normalized.replace(hostBlockRegex, `${block}\n`)
+    return `${replaced.replace(/\n+$/, '')}\n`
+  }
+
+  const trimmed = normalized.replace(/\n+$/, '')
+  if (!trimmed) return `${block}\n`
+  return `${trimmed}\n\n${block}\n`
+}
+
+/**
+ * Parse SSH or HTTPS GitHub remote URL into `{ owner, repo, hostAlias, protocol }`.
+ */
+export function parseGitRemoteRepo(remoteUrl) {
+  if (!remoteUrl) return null
+  const trimmed = remoteUrl.trim()
+
+  const scpMatch = trimmed.match(/^git@([^:]+):([^/]+)\/([^/]+?)(?:\.git)?$/i)
+  if (scpMatch) {
+    return {
+      hostAlias: scpMatch[1],
+      owner: scpMatch[2],
+      repo: scpMatch[3],
+      protocol: 'ssh',
+    }
+  }
+
+  const sshUrlMatch = trimmed.match(/^ssh:\/\/git@([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?$/i)
+  if (sshUrlMatch) {
+    return {
+      hostAlias: sshUrlMatch[1],
+      owner: sshUrlMatch[2],
+      repo: sshUrlMatch[3],
+      protocol: 'ssh',
+    }
+  }
+
+  const httpsMatch = trimmed.match(/^https?:\/\/([^/]+)\/([^/]+)\/([^/]+?)(?:\.git)?\/?$/i)
+  if (httpsMatch) {
+    return {
+      hostAlias: httpsMatch[1],
+      owner: httpsMatch[2],
+      repo: httpsMatch[3],
+      protocol: 'https',
+    }
+  }
+
+  return null
+}
+
+/**
+ * Build SSH remote URL from host alias, owner, and repo name.
+ */
+export function buildSshRemoteUrl({ hostAlias, owner, repo }) {
+  return `git@${hostAlias}:${owner}/${repo}.git`
+}
+
+/**
+ * Inspect GitHub CLI & git origin readiness without printing sensitive data.
+ */
+export function inspectGithubSetupState({ ghStatusOutput, remoteUrl }) {
+  const items = []
+  const accounts = parseGhAuthStatus(ghStatusOutput)
+  const activeAccount = accounts.find((a) => a.active) || null
+
+  if (!activeAccount) {
+    items.push({
+      area: 'gh auth',
+      status: 'missing',
+      detail: 'No active GitHub CLI account found. Run setup:github to log in.',
+    })
+  } else {
+    items.push({
+      area: 'gh auth',
+      status: 'ok',
+      detail: `Active account: ${activeAccount.username} (protocol: ${activeAccount.protocol || 'unknown'})`,
+    })
+
+    const missingScopes = getMissingScopes(activeAccount.scopes)
+    if (missingScopes.length > 0) {
+      items.push({
+        area: 'gh scopes',
+        status: 'warn',
+        detail: `Missing recommended full-access scopes: ${missingScopes.join(', ')}`,
+      })
+    } else {
+      items.push({
+        area: 'gh scopes',
+        status: 'ok',
+        detail: 'All full-access scopes granted',
+      })
+    }
+  }
+
+  const parsedRemote = parseGitRemoteRepo(remoteUrl)
+  if (!parsedRemote) {
+    items.push({
+      area: 'git origin',
+      status: 'warn',
+      detail: 'No GitHub origin remote configured in this directory',
+    })
+  } else {
+    items.push({
+      area: 'git origin',
+      status: parsedRemote.protocol === 'ssh' ? 'ok' : 'warn',
+      detail:
+        parsedRemote.protocol === 'ssh'
+          ? `SSH remote: ${parsedRemote.owner}/${parsedRemote.repo} (host: ${parsedRemote.hostAlias})`
+          : `HTTPS remote detected (${parsedRemote.owner}/${parsedRemote.repo}); SSH is recommended`,
+    })
+
+    if (
+      activeAccount &&
+      parsedRemote.owner.toLowerCase() !== activeAccount.username.toLowerCase()
+    ) {
+      items.push({
+        area: 'account/owner match',
+        status: 'warn',
+        detail: `Active gh user (${activeAccount.username}) differs from origin owner (${parsedRemote.owner}); fine if it is an organization you belong to`,
+      })
+    } else if (activeAccount) {
+      items.push({
+        area: 'account/owner match',
+        status: 'ok',
+        detail: `Matches origin owner (${parsedRemote.owner})`,
+      })
+    }
+  }
+
+  return items
+}
+
+/**
+ * Extract job `name:` values under `jobs:` from `.github/workflows/ci.yml`.
+ */
+export function detectCiCheckContexts(workflowYaml) {
+  if (!workflowYaml) return []
+  const contexts = []
+  const seen = new Set()
+  let inJobs = false
+
+  for (const rawLine of workflowYaml.split(/\r?\n/)) {
+    if (/^jobs\s*:\s*$/.test(rawLine)) {
+      inJobs = true
+      continue
+    }
+    if (inJobs && /^\S/.test(rawLine) && !rawLine.trim().startsWith('#')) {
+      inJobs = false
+      continue
+    }
+    if (!inJobs) continue
+
+    const jobNameMatch = rawLine.match(/^ {4}name:\s*(.+)$/)
+    if (!jobNameMatch) continue
+    const cleaned = jobNameMatch[1].trim().replace(/^['"]|['"]$/g, '')
+    if (cleaned && !seen.has(cleaned)) {
+      seen.add(cleaned)
+      contexts.push(cleaned)
+    }
+  }
+
+  return contexts
+}
+
+/**
+ * Build best-practice GitHub Repository Ruleset payload for `main` & `staging`.
+ */
+export function buildBranchProtectionRulesetPayload({
+  name = DEFAULT_RULESET_NAME,
+  branches = ['main', 'staging'],
+  requiredApprovals = 1,
+  ciCheckContexts = [],
+} = {}) {
+  const rules = [
+    { type: 'deletion' },
+    { type: 'non_fast_forward' },
+    {
+      type: 'pull_request',
+      parameters: {
+        required_approving_review_count: requiredApprovals,
+        dismiss_stale_reviews_on_push: true,
+        require_code_owner_review: false,
+        require_last_push_approval: false,
+        required_review_thread_resolution: true,
+      },
+    },
+  ]
+
+  if (ciCheckContexts.length > 0) {
+    rules.push({
+      type: 'required_status_checks',
+      parameters: {
+        strict_required_status_checks_policy: true,
+        do_not_enforce_on_create: false,
+        required_status_checks: ciCheckContexts.map((context) => ({ context })),
+      },
+    })
+  }
+
+  return {
+    name,
+    target: 'branch',
+    enforcement: 'active',
+    conditions: {
+      ref_name: {
+        include: branches.map((b) => (b.startsWith('refs/heads/') ? b : `refs/heads/${b}`)),
+        exclude: [],
+      },
+    },
+    bypass_actors: [
+      {
+        actor_id: 5,
+        actor_type: 'RepositoryRole',
+        bypass_mode: 'always',
+      },
+    ],
+    rules,
+  }
+}
+
+/**
+ * Classify GitHub Ruleset API errors into plan restrictions vs hard API errors.
+ */
+export function classifyRulesetApiError(errorOutput) {
+  if (
+    /upgrade to github pro|403|not available on your plan|make this repository public/i.test(
+      errorOutput || '',
+    )
+  ) {
+    return 'plan_restricted'
+  }
+  return 'api_error'
+}
+
+// ---------------------------------------------------------------------------
+// Interactive Terminal & Tooling Helpers
+// ---------------------------------------------------------------------------
+
+function createRl() {
+  return readline.createInterface({ input: process.stdin, output: process.stdout })
+}
+
+function promptText(rl, question, defaultValue = '') {
+  const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
+  return new Promise((resolveAnswer) => {
+    rl.question(`${question}${suffix}: `, (answer) => {
+      resolveAnswer(answer.trim() || defaultValue)
+    })
+  })
+}
+
+function promptConfirm(rl, question, defaultYes = true) {
+  const hint = defaultYes ? 'Y/n' : 'y/N'
+  return new Promise((resolveAnswer) => {
+    rl.question(`${question} ${C.dim}(${hint})${C.reset}: `, (answer) => {
+      const normalized = answer.trim().toLowerCase()
+      if (!normalized) return resolveAnswer(defaultYes)
+      resolveAnswer(normalized === 'y' || normalized === 'yes')
+    })
+  })
+}
+
+function runCmd(cmd, args, { cwd = process.cwd(), inherit = false, input } = {}) {
+  return spawnSync(cmd, args, {
+    cwd,
+    input,
+    encoding: 'utf8',
+    stdio: inherit ? 'inherit' : 'pipe',
+  })
+}
+
+function readCiCheckContexts(rootDir) {
+  const ciPath = join(rootDir, '.github/workflows/ci.yml')
+  if (!existsSync(ciPath)) return []
+  return detectCiCheckContexts(readFileSync(ciPath, 'utf8'))
+}
+
+function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = [] }) {
+  const listRes = runCmd(
+    'gh',
+    [
+      'api',
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-H',
+      'X-GitHub-Api-Version: 2022-11-28',
+      `/repos/${owner}/${repo}/rulesets`,
+    ],
+    { cwd: rootDir },
+  )
+
+  if (listRes.status !== 0) {
+    const errText = `${listRes.stderr || ''}\n${listRes.stdout || ''}`.trim()
+    if (classifyRulesetApiError(errText) === 'plan_restricted') {
+      console.log(
+        `${C.yellow}Ruleset skipped:${C.reset} GitHub Rulesets on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
+      )
+      return { status: 'skipped_plan', message: errText }
+    }
+    return { status: 'error', message: errText }
+  }
+
+  let existingRulesets = []
+  try {
+    const parsed = JSON.parse(listRes.stdout || '[]')
+    if (Array.isArray(parsed)) existingRulesets = parsed
+  } catch {
+    existingRulesets = []
+  }
+
+  const existing = existingRulesets.find((r) => r?.name === DEFAULT_RULESET_NAME)
+  const payload = buildBranchProtectionRulesetPayload({ ciCheckContexts })
+  const method = existing ? 'PUT' : 'POST'
+  const endpoint = existing
+    ? `/repos/${owner}/${repo}/rulesets/${existing.id}`
+    : `/repos/${owner}/${repo}/rulesets`
+
+  const saveRes = runCmd(
+    'gh',
+    [
+      'api',
+      '--method',
+      method,
+      '-H',
+      'Accept: application/vnd.github+json',
+      '-H',
+      'X-GitHub-Api-Version: 2022-11-28',
+      endpoint,
+      '--input',
+      '-',
+    ],
+    { cwd: rootDir, input: JSON.stringify(payload) },
+  )
+
+  if (saveRes.status !== 0) {
+    const errText = `${saveRes.stderr || ''}\n${saveRes.stdout || ''}`.trim()
+    if (classifyRulesetApiError(errText) === 'plan_restricted') {
+      console.log(
+        `${C.yellow}Ruleset skipped:${C.reset} GitHub Rulesets on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
+      )
+      return { status: 'skipped_plan', message: errText }
+    }
+    return { status: 'error', message: errText }
+  }
+
+  const status = existing ? 'updated' : 'created'
+  console.log(
+    `${C.green}Ruleset ${status}:${C.reset} "${DEFAULT_RULESET_NAME}" on ${owner}/${repo} (CI checks: ${ciCheckContexts.length > 0 ? ciCheckContexts.join(', ') : 'none'})`,
+  )
+  return { status, message: '' }
+}
+
+function getGhStatusOutput() {
+  const res = runCmd('gh', ['auth', 'status'])
+  return `${res.stdout || ''}\n${res.stderr || ''}`.trim()
+}
+
+function getOriginRemoteUrl(rootDir) {
+  const res = runCmd('git', ['remote', 'get-url', 'origin'], { cwd: rootDir })
+  return res.status === 0 ? (res.stdout || '').trim() : ''
+}
+
+function printStatusTable(items) {
+  console.log(`\n${C.bold}GitHub CLI & SSH Readiness Check${C.reset}`)
+  let hasMissing = false
+  for (const item of items) {
+    const badge =
+      item.status === 'ok'
+        ? `${C.green}OK${C.reset}`
+        : item.status === 'warn'
+          ? `${C.yellow}WARN${C.reset}`
+          : `${C.red}MISSING${C.reset}`
+    if (item.status === 'missing') hasMissing = true
+    console.log(`  [${badge}] ${item.area} — ${C.dim}${item.detail}${C.reset}`)
+  }
+  console.log('')
+  return !hasMissing
+}
+
+async function runCheckCommand(rootDir) {
+  const ghInstalled = runCmd('gh', ['--version']).status === 0
+  if (!ghInstalled) {
+    console.error(`${C.red}GitHub CLI (gh) is not installed.${C.reset}`)
+    return false
+  }
+  const items = inspectGithubSetupState({
+    ghStatusOutput: getGhStatusOutput(),
+    remoteUrl: getOriginRemoteUrl(rootDir),
+  })
+  return printStatusTable(items)
+}
+
+async function runInteractiveSetup(rootDir) {
+  console.log(`\n${C.bold}${C.cyan}=== Self-Service GitHub SSH & gh Auth Setup ===${C.reset}`)
+  console.log(
+    `${C.dim}Runs locally in your terminal. Tokens and private keys never enter AI chat.${C.reset}\n`,
+  )
+
+  const ghVersion = runCmd('gh', ['--version'])
+  if (ghVersion.status !== 0) {
+    console.error(`${C.red}GitHub CLI (gh) is not installed.${C.reset}`)
+    console.error('Install via Homebrew: `brew install gh` or https://cli.github.com/')
+    process.exitCode = 1
+    return
+  }
+
+  const rl = createRl()
+  try {
+    // Step B: Account selection / login & full-access scopes
+    let accounts = parseGhAuthStatus(getGhStatusOutput())
+    let activeAccount = null
+
+    if (accounts.length > 0) {
+      console.log(`${C.bold}Existing GitHub CLI accounts:${C.reset}`)
+      accounts.forEach((acc, idx) => {
+        const tag = acc.active ? ` ${C.green}(active)${C.reset}` : ''
+        console.log(`  ${idx + 1}. ${acc.username}${tag}`)
+      })
+      console.log(`  ${accounts.length + 1}. Log in to a new GitHub account`)
+
+      const defaultChoice = String(Math.max(1, accounts.findIndex((a) => a.active) + 1))
+      const choiceStr = await promptText(rl, 'Choose account number', defaultChoice)
+      const choice = Number.parseInt(choiceStr, 10)
+
+      if (choice >= 1 && choice <= accounts.length) {
+        const chosen = accounts[choice - 1]
+        if (!chosen.active) {
+          const sw = runCmd('gh', ['auth', 'switch', '--user', chosen.username], {
+            inherit: true,
+          })
+          if (sw.status !== 0) {
+            throw new Error(`Failed to switch gh account to ${chosen.username}.`)
+          }
+        }
+      } else {
+        rl.pause()
+        const loginRes = runCmd(
+          'gh',
+          [
+            'auth',
+            'login',
+            '--hostname',
+            'github.com',
+            '--git-protocol',
+            'ssh',
+            '--web',
+            '--scopes',
+            FULL_ACCESS_SCOPES.join(','),
+          ],
+          { inherit: true },
+        )
+        rl.resume()
+        if (loginRes.status !== 0) {
+          throw new Error('gh auth login failed or was cancelled.')
+        }
+      }
+    } else {
+      console.log('No authenticated GitHub CLI accounts found. Starting browser login...')
+      rl.pause()
+      const loginRes = runCmd(
+        'gh',
+        [
+          'auth',
+          'login',
+          '--hostname',
+          'github.com',
+          '--git-protocol',
+          'ssh',
+          '--web',
+          '--scopes',
+          FULL_ACCESS_SCOPES.join(','),
+        ],
+        { inherit: true },
+      )
+      rl.resume()
+      if (loginRes.status !== 0) {
+        throw new Error('gh auth login failed or was cancelled.')
+      }
+    }
+
+    accounts = parseGhAuthStatus(getGhStatusOutput())
+    activeAccount = accounts.find((a) => a.active)
+    if (!activeAccount) {
+      throw new Error('Could not determine active GitHub account after login.')
+    }
+
+    const missingScopes = getMissingScopes(activeAccount.scopes)
+    if (missingScopes.length > 0) {
+      const doRefresh = await promptConfirm(
+        rl,
+        `\nActive account "${activeAccount.username}" is missing full-access scopes (${missingScopes.join(', ')}). Refresh now?`,
+        true,
+      )
+      if (doRefresh) {
+        rl.pause()
+        runCmd(
+          'gh',
+          ['auth', 'refresh', '--hostname', 'github.com', '--scopes', FULL_ACCESS_SCOPES.join(',')],
+          { inherit: true },
+        )
+        rl.resume()
+      }
+    }
+
+    // Step C: SSH key & Multi-account config
+    const multiAccount = await promptConfirm(
+      rl,
+      `\nUse per-account SSH key & host alias (github.com-${sanitizeAccountSlug(activeAccount.username)}) for multi-account isolation?`,
+      accounts.length > 1,
+    )
+
+    const homeDir = homedir()
+    const keyPath = buildSshKeyPath(homeDir, activeAccount.username, multiAccount)
+    const pubKeyPath = `${keyPath}.pub`
+    const hostAlias = buildSshHostAlias(activeAccount.username, multiAccount)
+
+    mkdirSync(dirname(keyPath), { recursive: true, mode: 0o700 })
+
+    if (!existsSync(keyPath)) {
+      const email = await promptText(
+        rl,
+        'Email comment for new ed25519 SSH key',
+        `${activeAccount.username}@users.noreply.github.com`,
+      )
+      rl.pause()
+      const keygenRes = runCmd('ssh-keygen', ['-t', 'ed25519', '-C', email, '-f', keyPath], {
+        inherit: true,
+      })
+      rl.resume()
+      if (keygenRes.status !== 0) {
+        throw new Error('ssh-keygen failed.')
+      }
+    } else {
+      console.log(`${C.green}Reusing existing SSH key:${C.reset} ${keyPath}`)
+    }
+
+    // Add to ssh-agent
+    const isMac = process.platform === 'darwin'
+    const agentRes = isMac
+      ? runCmd('ssh-add', ['--apple-use-keychain', keyPath])
+      : runCmd('ssh-add', [keyPath])
+    if (agentRes.status !== 0 && isMac) {
+      runCmd('ssh-add', [keyPath])
+    }
+
+    if (multiAccount) {
+      const sshConfigPath = join(homeDir, '.ssh', 'config')
+      const existingConfig = existsSync(sshConfigPath) ? readFileSync(sshConfigPath, 'utf8') : ''
+      const nextConfig = upsertSshConfigBlock(existingConfig, {
+        hostAlias,
+        identityFile: keyPath,
+        isMac,
+      })
+      writeFileSync(sshConfigPath, nextConfig, 'utf8')
+      chmodSync(sshConfigPath, 0o600)
+      console.log(`${C.green}Updated ~/.ssh/config for host alias:${C.reset} ${hostAlias}`)
+    }
+
+    // Step D: Upload public key to GitHub if missing
+    if (existsSync(pubKeyPath)) {
+      const pubContent = readFileSync(pubKeyPath, 'utf8').trim()
+      const pubBody = pubContent.split(/\s+/)[1] || pubContent
+      const keysList = runCmd('gh', ['ssh-key', 'list'])
+      const alreadyUploaded =
+        keysList.status === 0 && pubBody && (keysList.stdout || '').includes(pubBody)
+
+      if (alreadyUploaded) {
+        console.log(`${C.green}SSH public key is already registered on GitHub.${C.reset}`)
+      } else {
+        const keyTitle = `${hostname()}-${activeAccount.username}`
+        const addRes = runCmd('gh', ['ssh-key', 'add', pubKeyPath, '--title', keyTitle])
+        if (addRes.status === 0) {
+          console.log(`${C.green}Uploaded SSH public key to GitHub (${keyTitle}).${C.reset}`)
+        } else {
+          console.log(
+            `${C.yellow}Could not auto-upload SSH key:${C.reset} ${(addRes.stderr || addRes.stdout).trim()}`,
+          )
+        }
+      }
+    }
+
+    // Step E: Test SSH authentication
+    console.log(`${C.dim}Testing SSH connection to git@${hostAlias}...${C.reset}`)
+    const sshTest = runCmd('ssh', [
+      '-T',
+      '-o',
+      'BatchMode=yes',
+      '-o',
+      'StrictHostKeyChecking=accept-new',
+      `git@${hostAlias}`,
+    ])
+    const sshCombined = `${sshTest.stdout || ''}\n${sshTest.stderr || ''}`
+    if (sshTest.status === 0 || /successfully authenticated/i.test(sshCombined)) {
+      console.log(`${C.green}SSH authentication verified for git@${hostAlias}.${C.reset}`)
+    } else {
+      console.log(
+        `${C.yellow}SSH check warning:${C.reset} ${sshCombined.trim() || 'Could not verify SSH connection.'}`,
+      )
+    }
+
+    // Step F: Optional Git origin & local identity setup
+    const inGitRepo =
+      runCmd('git', ['rev-parse', '--is-inside-work-tree'], { cwd: rootDir }).status === 0
+    if (inGitRepo) {
+      const existingOrigin = getOriginRemoteUrl(rootDir)
+      const parsedOrigin = parseGitRemoteRepo(existingOrigin)
+
+      if (!existingOrigin) {
+        const action = await promptText(
+          rl,
+          '\nNo `origin` remote found. [1 = Create new GitHub repo, 2 = Connect existing repo, 3 = Skip]',
+          '3',
+        )
+        if (action === '1') {
+          const defaultRepoName = rootDir.split('/').pop() || 'my-app'
+          const repoSlug = await promptText(
+            rl,
+            'Repository name (<owner>/<repo> or <repo>)',
+            `${activeAccount.username}/${defaultRepoName}`,
+          )
+          const isPrivate = await promptConfirm(rl, 'Make repository private?', true)
+          const createRes = runCmd(
+            'gh',
+            [
+              'repo',
+              'create',
+              repoSlug,
+              isPrivate ? '--private' : '--public',
+              '--source=.',
+              '--remote=origin',
+            ],
+            { cwd: rootDir, inherit: true },
+          )
+          if (createRes.status === 0 && multiAccount) {
+            const createdRemote = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
+            if (createdRemote) {
+              const aliasedUrl = buildSshRemoteUrl({
+                hostAlias,
+                owner: createdRemote.owner,
+                repo: createdRemote.repo,
+              })
+              runCmd('git', ['remote', 'set-url', 'origin', aliasedUrl], { cwd: rootDir })
+              console.log(
+                `${C.green}Updated origin URL to multi-account alias:${C.reset} ${aliasedUrl}`,
+              )
+            }
+          }
+        } else if (action === '2') {
+          const owner = await promptText(rl, 'GitHub owner/org', activeAccount.username)
+          const repo = await promptText(rl, 'Repository name', rootDir.split('/').pop() || '')
+          if (owner && repo) {
+            const remoteUrl = buildSshRemoteUrl({ hostAlias, owner, repo })
+            runCmd('git', ['remote', 'add', 'origin', remoteUrl], { cwd: rootDir })
+            console.log(`${C.green}Added origin:${C.reset} ${remoteUrl}`)
+          }
+        }
+      } else if (
+        parsedOrigin &&
+        (parsedOrigin.protocol !== 'ssh' || parsedOrigin.hostAlias !== hostAlias)
+      ) {
+        const targetUrl = buildSshRemoteUrl({
+          hostAlias,
+          owner: parsedOrigin.owner,
+          repo: parsedOrigin.repo,
+        })
+        const switchRemote = await promptConfirm(
+          rl,
+          `\nUpdate origin remote from "${existingOrigin}" to "${targetUrl}"?`,
+          false,
+        )
+        if (switchRemote) {
+          runCmd('git', ['remote', 'set-url', 'origin', targetUrl], { cwd: rootDir })
+          console.log(`${C.green}Updated origin URL to:${C.reset} ${targetUrl}`)
+        }
+      }
+
+      const setLocalIdentity = await promptConfirm(
+        rl,
+        'Configure repo-local git user.name and user.email?',
+        false,
+      )
+      if (setLocalIdentity) {
+        const currentName = (
+          runCmd('git', ['config', 'user.name'], { cwd: rootDir }).stdout || ''
+        ).trim()
+        const currentEmail = (
+          runCmd('git', ['config', 'user.email'], { cwd: rootDir }).stdout || ''
+        ).trim()
+        const gitName = await promptText(rl, 'git user.name', currentName || activeAccount.username)
+        const gitEmail = await promptText(
+          rl,
+          'git user.email',
+          currentEmail || `${activeAccount.username}@users.noreply.github.com`,
+        )
+        runCmd('git', ['config', '--local', 'user.name', gitName], { cwd: rootDir })
+        runCmd('git', ['config', '--local', 'user.email', gitEmail], { cwd: rootDir })
+        console.log(`${C.green}Updated repo-local git identity.${C.reset}`)
+      }
+
+      const finalOrigin = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
+      if (finalOrigin) {
+        const protectBranches = await promptConfirm(
+          rl,
+          '\nApply best-practice GitHub Ruleset to protect `main` & `staging` (owner/admin bypass only)?',
+          true,
+        )
+        if (protectBranches) {
+          const ciCheckContexts = readCiCheckContexts(rootDir)
+          const res = applyBranchProtectionRuleset(rootDir, {
+            owner: finalOrigin.owner,
+            repo: finalOrigin.repo,
+            ciCheckContexts,
+          })
+          if (res.status === 'error') {
+            console.log(`${C.yellow}Ruleset warning:${C.reset} ${res.message}`)
+          }
+        }
+      }
+    }
+
+    // Step G: Final non-secret readiness summary
+    printStatusTable(
+      inspectGithubSetupState({
+        ghStatusOutput: getGhStatusOutput(),
+        remoteUrl: getOriginRemoteUrl(rootDir),
+      }),
+    )
+  } finally {
+    rl.close()
+  }
+}
+
+async function runProtectCommand(rootDir) {
+  const origin = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
+  if (!origin) {
+    console.error(
+      `${C.red}No GitHub \`origin\` remote found in ${rootDir}.${C.reset} Run \`setup:github\` first.`,
+    )
+    return false
+  }
+  const ciCheckContexts = readCiCheckContexts(rootDir)
+  const res = applyBranchProtectionRuleset(rootDir, {
+    owner: origin.owner,
+    repo: origin.repo,
+    ciCheckContexts,
+  })
+  if (res.status === 'error') {
+    console.error(`${C.red}Failed to apply branch protection ruleset:${C.reset} ${res.message}`)
+    return false
+  }
+  return true
+}
+
+async function main() {
+  const rootDir = resolve(process.cwd())
+  const command = (process.argv[2] || '').toLowerCase()
+
+  if (command === 'check') {
+    const ok = await runCheckCommand(rootDir)
+    process.exitCode = ok ? 0 : 1
+    return
+  }
+
+  if (command === 'protect') {
+    const ok = await runProtectCommand(rootDir)
+    process.exitCode = ok ? 0 : 1
+    return
+  }
+
+  if (!command || command === 'setup') {
+    await runInteractiveSetup(rootDir)
+    return
+  }
+
+  console.log('Usage: node scripts/setup-github.mjs [setup|protect|check]')
+  process.exitCode = 1
+}
+
+const isDirectRun =
+  process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
+
+if (isDirectRun) {
+  main().catch((err) => {
+    console.error(
+      `${C.red}GitHub setup failed:${C.reset} ${err instanceof Error ? err.message : String(err)}`,
+    )
+    process.exit(1)
+  })
+}

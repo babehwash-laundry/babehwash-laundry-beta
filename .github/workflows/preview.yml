@@ -1,0 +1,96 @@
+name: Cloudflare Preview
+
+on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+
+concurrency:
+  group: preview-${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    name: Build & Preview Cloudflare Workers
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version-file: .node-version
+
+      - name: Install
+        run: bun install --frozen-lockfile
+
+      - name: Build packages
+        env:
+          VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || 'http://127.0.0.1:3080' }}
+          VITE_SUPABASE_URL: ${{ vars.PREVIEW_VITE_SUPABASE_URL || 'http://127.0.0.1:3081' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
+        run: bun run build
+
+      - name: Deploy or verify preview bundles
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+
+          {
+            echo "## Cloudflare Preview Summary (PR #${PR_NUMBER})"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            ALIAS="pr-${PR_NUMBER}"
+
+            echo "Uploading @babehwash-laundry-beta/api preview version (${ALIAS})..."
+            bun --cwd apps/api wrangler versions upload \
+              --preview-alias "${ALIAS}" \
+              --tag "${ALIAS}" \
+              --message "Preview PR #${PR_NUMBER}"
+
+            echo "Uploading @babehwash-laundry-beta/web preview version (${ALIAS})..."
+            bun --cwd apps/web wrangler versions upload \
+              --preview-alias "${ALIAS}" \
+              --tag "${ALIAS}" \
+              --message "Preview PR #${PR_NUMBER}"
+
+            {
+              echo "- **Mode**: Live Cloudflare Preview Upload"
+              echo "- **Preview Alias**: \`${ALIAS}\`"
+              echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@babehwash-laundry-beta/api\`), \`babehwash-laundry-beta-web\` (\`@babehwash-laundry-beta/web\`)"
+              echo "- **Status**: Versi preview berhasil diunggah via \`wrangler versions upload\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Cloudflare credentials not configured; running dry-run bundle verification."
+
+            bun --cwd apps/api wrangler deploy --dry-run --outdir dist
+            bun --cwd apps/web wrangler deploy --dry-run --outdir dist
+
+            {
+              echo "- **Mode**: Bundle Verification Dry-Run (\`wrangler deploy --dry-run\`)"
+              echo "- **Status**: \`@babehwash-laundry-beta/api\` dan \`@babehwash-laundry-beta/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
+              echo "- **Catatan**: Secret Cloudflare belum dikonfigurasi pada repositori, sehingga upload preview dilewati secara aman."
+              echo ""
+              echo "### Langkah Konfigurasi Secret Cloudflare"
+              echo "Tambahkan Repository Secrets berikut di **Settings -> Secrets and variables -> Actions**:"
+              echo "1. \`CLOUDFLARE_API_TOKEN\` — API token dengan izin **Workers Scripts: Edit**."
+              echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare Workers Anda."
+              echo "3. *(Opsional untuk frontend preview)* \`PREVIEW_SUPABASE_PUBLISHABLE_KEY\` (Secret, format \`sb_publishable_...\`) serta \`PREVIEW_VITE_API_URL\` dan \`PREVIEW_VITE_SUPABASE_URL\` (Repository Variables)."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

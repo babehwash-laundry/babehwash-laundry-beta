@@ -1,0 +1,200 @@
+import { z } from 'zod/v4-mini'
+import { AvatarPresetDTOSchema, RoleDTOSchema } from './auth'
+
+const IsoDateDTOSchema = z
+  .string()
+  .check(z.regex(/^\d{4}-\d{2}-\d{2}$/, 'format tanggal YYYY-MM-DD'))
+const optionalDate = z.optional(IsoDateDTOSchema)
+const optionalQuery = z.optional(z.string().check(z.trim(), z.maxLength(120)))
+
+function refineDateRange(
+  value: { from?: string | undefined; to?: string | undefined },
+  ctx: z.core.$RefinementCtx,
+) {
+  if (value.from && value.to && value.from > value.to) {
+    ctx.issues.push({
+      code: 'custom',
+      path: ['to'],
+      message: 'tanggal akhir harus sama atau setelah tanggal awal',
+      input: value.to,
+    })
+  }
+}
+
+export const ListParamsDTOSchema = z.object({
+  limit: z.optional(z.coerce.number().check(z.int(), z.minimum(1), z.maximum(100))),
+  offset: z.optional(z.coerce.number().check(z.int(), z.minimum(0))),
+})
+
+export type ListParamsDTO = z.infer<typeof ListParamsDTOSchema>
+
+export function pageSchema<T extends z.ZodMiniType>(entrySchema: T) {
+  return z.object({
+    items: z.array(entrySchema),
+    limit: z.number().check(z.int(), z.minimum(1)),
+    offset: z.number().check(z.int(), z.minimum(0)),
+    total: z.number().check(z.int(), z.minimum(0)),
+  })
+}
+
+export const BOOLEAN_STRING_LIST = ['true', 'false'] as const
+export const SORT_DIRECTION_LIST = ['asc', 'desc'] as const
+
+export const ATTACHMENT_MAX_BYTES = 2_097_152
+export const ATTACHMENT_MAX_COUNT = 3
+export const ATTACHMENT_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+
+export const ATTACHMENT_MIME_TYPE_LIST = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'application/pdf',
+] as const
+
+export type AttachmentMimeTypeDTO = (typeof ATTACHMENT_MIME_TYPE_LIST)[number]
+
+export const AttachmentMimeTypeDTOSchema = z.union([
+  z.literal('image/jpeg'),
+  z.literal('image/png'),
+  z.literal('image/webp'),
+  z.literal('application/pdf'),
+])
+
+const memberEmailSchema = z.string().check(
+  z.trim(),
+  z.minLength(1, 'Masukkan email yang valid'),
+  z.refine((value) => z.email().safeParse(value).success, 'Masukkan email yang valid'),
+)
+
+export function defaultFullNameFromEmail(email: string): string {
+  const local = email.trim().split('@')[0]?.trim() ?? ''
+  return local.slice(0, 120)
+}
+
+export const MemberFullNameDTOSchema = z
+  .string()
+  .check(
+    z.trim(),
+    z.minLength(1, 'Masukkan nama lengkap'),
+    z.maxLength(120, 'Nama lengkap maksimal 120 karakter'),
+  )
+
+export const MemberPasswordDTOSchema = z
+  .string()
+  .check(
+    z.minLength(8, 'Kata sandi minimal 8 karakter'),
+    z.maxLength(128, 'Kata sandi maksimal 128 karakter'),
+  )
+
+export const MemberDTOSchema = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  userId: z.uuid(),
+  email: z.email(),
+  fullName: z.nullable(z.string()),
+  role: RoleDTOSchema,
+  avatarPreset: z._default(AvatarPresetDTOSchema, 'preset-01'),
+  hasCustomAvatar: z._default(z.boolean(), false),
+  avatarUrl: z._default(z.nullable(z.string()), null),
+})
+
+export const MemberListResponseDTOSchema = z.object({
+  items: z.array(MemberDTOSchema),
+})
+
+export const CreateMemberRequestBodyDTOSchema = z.pipe(
+  z.object({
+    fullName: z.optional(
+      z.string().check(z.trim(), z.maxLength(120, 'Nama lengkap maksimal 120 karakter')),
+    ),
+    email: memberEmailSchema,
+    password: MemberPasswordDTOSchema,
+    role: RoleDTOSchema,
+  }),
+  z.transform((value) => ({
+    ...value,
+    fullName:
+      value.fullName && value.fullName.length > 0
+        ? value.fullName
+        : defaultFullNameFromEmail(value.email),
+  })),
+)
+
+export const UpdateMemberRequestBodyDTOSchema = z
+  .object({
+    fullName: z.optional(MemberFullNameDTOSchema),
+    email: z.optional(memberEmailSchema),
+    password: z.optional(MemberPasswordDTOSchema),
+    role: z.optional(RoleDTOSchema),
+  })
+  .check(
+    z.refine((value) => Object.values(value).some((fieldValue) => fieldValue !== undefined), {
+      error: 'minimal satu field',
+    }),
+  )
+
+export const UpdateProfileRequestBodyDTOSchema = z
+  .object({
+    fullName: z.optional(z.string().check(z.trim(), z.minLength(1), z.maxLength(120))),
+    email: z.optional(z.email()),
+    avatarPreset: z.optional(AvatarPresetDTOSchema),
+  })
+  .check(
+    z.refine((value) => Object.values(value).some((fieldValue) => fieldValue !== undefined), {
+      error: 'minimal satu field',
+    }),
+  )
+
+export const AUDIT_ACTION_LIST = ['create', 'update', 'delete'] as const
+export type AuditActionDTO = (typeof AUDIT_ACTION_LIST)[number]
+export const AuditActionDTOSchema = Object.assign(
+  z.union([z.literal('create'), z.literal('update'), z.literal('delete')]),
+  { options: AUDIT_ACTION_LIST },
+)
+
+export const AUDIT_ENTITY_TYPE_LIST = ['member', 'user_profile', 'organization'] as const
+
+export type AuditEntityTypeDTO = (typeof AUDIT_ENTITY_TYPE_LIST)[number]
+
+export const AuditEntityTypeDTOSchema = Object.assign(
+  z.union([z.literal('member'), z.literal('user_profile'), z.literal('organization')]),
+  { options: AUDIT_ENTITY_TYPE_LIST },
+)
+
+export const AuditLogDTOSchema = z.object({
+  id: z.uuid(),
+  organizationId: z.nullable(z.uuid()),
+  actorUserId: z.nullable(z.uuid()),
+  actorEmail: z.nullable(z.string()),
+  actorFullName: z.nullable(z.string()),
+  action: AuditActionDTOSchema,
+  entityType: AuditEntityTypeDTOSchema,
+  entityId: z.uuid(),
+  beforeData: z.nullable(z.record(z.string(), z.unknown())),
+  afterData: z.nullable(z.record(z.string(), z.unknown())),
+  metadata: z.nullable(z.record(z.string(), z.unknown())),
+  createdAt: z.string(),
+})
+
+export const AuditLogListParamsDTOSchema = z
+  .extend(ListParamsDTOSchema, {
+    entityType: z.optional(AuditEntityTypeDTOSchema),
+    action: z.optional(AuditActionDTOSchema),
+    actorUserId: z.optional(z.uuid()),
+    entityId: z.optional(z.uuid()),
+    q: optionalQuery,
+    from: optionalDate,
+    to: optionalDate,
+  })
+  .check(z.superRefine(refineDateRange))
+
+export const AuditLogPageResponseDTOSchema = pageSchema(AuditLogDTOSchema)
+
+export type MemberDTO = z.infer<typeof MemberDTOSchema>
+export type MemberListResponseDTO = z.infer<typeof MemberListResponseDTOSchema>
+export type CreateMemberRequestBodyDTO = z.infer<typeof CreateMemberRequestBodyDTOSchema>
+export type UpdateMemberRequestBodyDTO = z.infer<typeof UpdateMemberRequestBodyDTOSchema>
+export type UpdateProfileRequestBodyDTO = z.infer<typeof UpdateProfileRequestBodyDTOSchema>
+export type AuditLogDTO = z.infer<typeof AuditLogDTOSchema>
+export type AuditLogListParamsDTO = z.infer<typeof AuditLogListParamsDTOSchema>
+export type AuditLogPageResponseDTO = z.infer<typeof AuditLogPageResponseDTOSchema>

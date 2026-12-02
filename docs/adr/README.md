@@ -1,0 +1,30 @@
+# Architecture Decision Records (ADR)
+
+Dokumen di direktori ini mencatat keputusan arsitektur inti pada starter kit agar developer maupun AI agent memahami alasan di balik pola yang dipilih dan tidak melakukan regresi arsitektur.
+
+## Kapan ADR Perlu Dibuat?
+
+Buat ADR baru saat mengambil keputusan yang **berdampak lintas modul atau mahal untuk dibalik**, misalnya:
+
+- Perubahan mekanisme autentikasi, otorisasi, atau batas keamanan (RLS, JWT, cookie/session).
+- Perubahan model persistensi, koneksi database, atau kontrak repository.
+- Perubahan batas integrasi antar-runtime (SSR worker, API worker, storage, external service).
+- Pengenalan dependensi atau pipeline pemrosesan data yang memengaruhi build, deployment, atau kompatibilitas runtime.
+
+Keputusan lokal yang mudah diubah (penamaan helper internal, refactor UI komponen tunggal, atau penyesuaian copy) tidak memerlukan ADR.
+
+## Cara Menambahkan ADR
+
+1. Salin [0000-template.md](./0000-template.md) dengan nomor urut berikutnya (`0005-judul-singkat.md`).
+2. Isi setiap bagian secara ringkas dan berbasis prinsip tanpa filler.
+3. Daftarkan ADR baru pada tabel indeks di bawah ini.
+
+## Indeks ADR
+
+| No                                                 | Judul                                                                         | Status   | Tanggal    |
+| -------------------------------------------------- | ----------------------------------------------------------------------------- | -------- | ---------- |
+| [0000](./0000-template.md)                         | Template ADR                                                                  | Template | 2026-12-02 |
+| [0001](./0001-auth-es256-jwks-and-rls.md)          | Verifikasi JWT ES256 JWKS dan PostgreSQL RLS tanpa `service_role`             | Accepted | 2026-12-02 |
+| [0002](./0002-ssr-httponly-cookie-bridge.md)       | HttpOnly Cookie Session Bridge untuk SSR TanStack Start                       | Accepted | 2026-12-02 |
+| [0003](./0003-hyperdrive-drizzle-modular-repos.md) | Cloudflare Hyperdrive, Drizzle Modular Repositories, dan In-Memory Repository | Accepted | 2026-12-02 |
+| [0004](./0004-r2-webp-compression-pipeline.md)     | Pipeline Upload R2 dengan Kompresi Lossy WebP                                 | Accepted | 2026-12-02 |

@@ -1,0 +1,50 @@
+{
+  "name": "babehwash-laundry-beta",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "bun@1.4.2",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "trustedDependencies": [
+    "esbuild",
+    "workerd",
+    "sharp"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "bun run --parallel --filter '@babehwash-laundry-beta/web' --filter '@babehwash-laundry-beta/api' dev",
+    "dev:web": "bun run --filter '@babehwash-laundry-beta/web' dev",
+    "dev:api": "bun run --filter '@babehwash-laundry-beta/api' dev",
+    "build": "bun run --workspaces --if-present build",
+    "lint": "oxlint .",
+    "lint:fix": "oxlint --fix .",
+    "lint:tw": "bun scripts/lint-tailwind.mjs",
+    "lint:tw:fix": "bun scripts/lint-tailwind.mjs --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "bun run --workspaces --if-present typecheck",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "db:generate": "bun run --filter '@babehwash-laundry-beta/api' db:generate",
+    "db:migrate": "bun run --filter '@babehwash-laundry-beta/api' db:migrate",
+    "db:seed": "bun run --filter '@babehwash-laundry-beta/api' db:seed",
+    "setup:staging": "node scripts/setup-infra.mjs staging",
+    "setup:prod": "node scripts/setup-infra.mjs prod",
+    "setup:check": "node scripts/setup-infra.mjs check",
+    "setup:github": "node scripts/setup-github.mjs",
+    "setup:cloudflare": "node scripts/setup-cloudflare.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2",
+    "oxlint": "^1.94.0",
+    "prettier": "^3.10.1",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}
