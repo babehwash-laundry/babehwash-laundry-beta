@@ -37,6 +37,7 @@ jobs:
 
       - name: Build packages
         env:
+          CLOUDFLARE_ENV: staging
           VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || 'http://127.0.0.1:3080' }}
           VITE_SUPABASE_URL: ${{ vars.PREVIEW_VITE_SUPABASE_URL || 'http://127.0.0.1:3081' }}
           VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
@@ -44,6 +45,7 @@ jobs:
 
       - name: Deploy or verify preview bundles
         env:
+          CLOUDFLARE_ENV: staging
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
