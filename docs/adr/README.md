@@ -15,7 +15,7 @@ Keputusan lokal yang mudah diubah (penamaan helper internal, refactor UI kompone
 
 ## Cara Menambahkan ADR
 
-1. Salin [0000-template.md](./0000-template.md) dengan nomor urut berikutnya (`0005-judul-singkat.md`).
+1. Salin [0000-template.md](./0000-template.md) dengan nomor urut berikutnya (`0006-judul-singkat.md`).
 2. Isi setiap bagian secara ringkas dan berbasis prinsip tanpa filler.
 3. Daftarkan ADR baru pada tabel indeks di bawah ini.
 

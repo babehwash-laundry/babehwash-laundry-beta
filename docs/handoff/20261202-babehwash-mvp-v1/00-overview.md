@@ -7,16 +7,16 @@
 
 - **Runtime & Stack**: Bun workspace (`apps/web` TanStack Start + React 19 + Tailwind CSS + shadcn/ui preset `b3Z4MR346a`, `apps/api` Hono + Drizzle ORM + Cloudflare Workers + Hyperdrive + R2, `packages/shared` kontrak `zod/v4-mini`).
 - **Locale & Formatting**: `id-ID`, zona waktu `Asia/Jakarta`, mata uang default `IDR` (scale `0`), angka nominal/berat/SKU menggunakan `tabular-nums`.
-- **Security & Auth**: Verifikasi JWT ES256 JWKS Supabase dan PostgreSQL RLS tanpa `service_role` (ADR `0001`–`0004`). Perluasan 6 peran (`owner`, `admin`, `cashier`, `workshop`, `courier`, `viewer`) dengan isolasi `outlet_id` pada `memberships` (ADR `0005`).
+- **Security & Auth**: Verifikasi JWT ES256 JWKS Supabase dan PostgreSQL RLS tanpa `service_role` (ADR `0001`–`0004`). Perluasan 6 peran (`owner`, `admin`, `cashier`, `workshop`, `courier`, `viewer`) dengan isolasi `outlet_id` pada `memberships` (ADR `0006`).
 - **Device & Shell Matrix**:
   - `owner` / `admin`: Desktop-first (`sidebar-07`, responsif ke mobile bottom-nav).
   - `cashier`: Mobile/Tablet-first (bottom-nav, bottom sheet, thumb-zone CTA `>= 44px`).
   - `workshop`: Mobile satu tangan (bottom-nav dengan tombol tengah Scan QR).
   - `courier`: Mobile lapangan (bottom-nav, kartu tugas satu tangan, foto bukti & COD).
 - **Integrasi & Pipeline Inti**:
-  - WhatsApp Gateway **Fonnte** dipanggil server-side di `apps/api` dan dicatat di `notification_logs` (ADR `0006`).
+  - WhatsApp Gateway **Fonnte** dipanggil server-side di `apps/api` dan dicatat di `notification_logs` (ADR `0007`).
   - Cetak nota & label produksi via **Web Bluetooth ESC/POS** (Chrome Android) dengan fallback **Print Thermal 58/80mm** (`@media print`).
-  - Pengurangan stok inventori otomatis & idempoten pada `inventory_movements` saat order disubmit, serta pembalikan stok (`void_reversal`) saat pengajuan hapus transaksi disetujui `owner`/`admin` (ADR `0007`).
+  - Pengurangan stok inventori otomatis & idempoten pada `inventory_movements` saat order disubmit, serta pembalikan stok (`void_reversal`) saat pengajuan hapus transaksi disetujui `owner`/`admin` (ADR `0008`).
   - Upload foto item/bukti & logo outlet terkompresi lossy WebP ke Cloudflare R2.
   - Seluruh daftar data menggunakan **server-side pagination** (`page`, `pageSize`, `search`, filter) dan endpoint `/summary` terpisah untuk KPI.
 
@@ -24,7 +24,7 @@
 
 ### Wave 1 (Start Immediately in Parallel)
 
-- [ ] [01-design-and-adrs.md](./01-design-and-adrs.md) - Buat `DESIGN.md` palet Babehwash Laundry dan ADR `0005`–`0007` + update `docs/adr/README.md`
+- [ ] [01-design-and-adrs.md](./01-design-and-adrs.md) - Buat `DESIGN.md` palet Babehwash Laundry dan ADR `0006`–`0008` + update `docs/adr/README.md`
 - [ ] [02-shared-domain-contracts.md](./02-shared-domain-contracts.md) - Definisikan role, enum, dan kontrak Zod (`zod/v4-mini`) seluruh entitas laundry di `packages/shared`
 - [ ] [03-database-schema-and-migration.md](./03-database-schema-and-migration.md) - Skema Drizzle, migrasi SQL `0001_laundry_mvp.sql` + RLS, seed, env, dan apply ke Supabase Staging
 - [ ] [04-web-adaptive-shell-and-theme.md](./04-web-adaptive-shell-and-theme.md) - Token warna tema, shell adaptif (`sidebar-07` desktop + mobile bottom-nav), dan guard akses 6 role
