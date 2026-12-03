@@ -4,5 +4,7 @@ dist
 .output
 bun.lock
 coverage
+test-results
+playwright-report
 apps/web/src/routeTree.gen.ts
 worker-configuration.d.ts
