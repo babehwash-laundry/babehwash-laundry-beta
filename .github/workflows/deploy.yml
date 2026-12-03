@@ -42,7 +42,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && missing+=("Secret: CLOUDFLARE_API_TOKEN")
+          [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && missing+=("Secret: CLOUDFLARE_API_TOKEN (gunakan Account API Token: Manage Account -> Account API Tokens, template Edit Cloudflare Workers)")
           [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && missing+=("Secret: CLOUDFLARE_ACCOUNT_ID")
           [ -z "${PROD_SUPABASE_URL:-}" ] && missing+=("Secret: PROD_SUPABASE_URL")
           [ -z "${PROD_SUPABASE_PUBLISHABLE_KEY:-}" ] && missing+=("Secret: PROD_SUPABASE_PUBLISHABLE_KEY")
@@ -86,10 +86,10 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "Deploying @babehwash-laundry-beta/api (babehwash-laundry-beta-api)..."
+          echo "Deploying @starter/api (babehwash-laundry-beta-api)..."
           bun --cwd apps/api wrangler deploy
 
-          echo "Deploying @babehwash-laundry-beta/web (babehwash-laundry-beta-web)..."
+          echo "Deploying @starter/web (babehwash-laundry-beta-web)..."
           bun --cwd apps/web wrangler deploy
 
           {
@@ -97,6 +97,6 @@ jobs:
             echo ""
             echo "- **Commit**: \`${GITHUB_SHA}\`"
             echo "- **Ref**: \`${GITHUB_REF_NAME}\`"
-            echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@babehwash-laundry-beta/api\`), \`babehwash-laundry-beta-web\` (\`@babehwash-laundry-beta/web\`)"
+            echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@starter/api\`), \`babehwash-laundry-beta-web\` (\`@starter/web\`)"
             echo "- **Status**: Deploy produksi berhasil via \`wrangler deploy\`."
           } >> "$GITHUB_STEP_SUMMARY"

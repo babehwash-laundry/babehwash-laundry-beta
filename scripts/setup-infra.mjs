@@ -281,35 +281,163 @@ export function findExistingHyperdriveId(output, configName) {
 }
 
 /**
- * Patch the Hyperdrive `id` inside `apps/api/wrangler.jsonc` while keeping JSONC comments intact.
+ * Find the index range `[start, end)` of the `{ ... }` block that follows `"<key>": {`, starting
+ * the search at `from`. Skips braces inside JSONC strings and comments. Returns null if absent.
  */
-export function patchWranglerHyperdriveId(wranglerContent, hyperdriveId) {
+function findJsoncObjectRange(content, key, from = 0, until = content.length) {
+  const keyRegex = new RegExp(`"${key}"\\s*:\\s*\\{`, 'g')
+  keyRegex.lastIndex = from
+  const keyMatch = keyRegex.exec(content)
+  if (!keyMatch || keyMatch.index >= until) return null
+
+  const open = keyMatch.index + keyMatch[0].length - 1
+  let depth = 0
+  for (let i = open; i < until; i += 1) {
+    const ch = content[i]
+    if (ch === '"') {
+      i += 1
+      while (i < until && content[i] !== '"') {
+        if (content[i] === '\\') i += 1
+        i += 1
+      }
+    } else if (ch === '/' && content[i + 1] === '/') {
+      while (i < until && content[i] !== '\n') i += 1
+    } else if (ch === '/' && content[i + 1] === '*') {
+      const close = content.indexOf('*/', i + 2)
+      i = close === -1 ? until : close + 1
+    } else if (ch === '{') {
+      depth += 1
+    } else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return { start: open, end: i + 1 }
+    }
+  }
+  return null
+}
+
+/**
+ * Locate the `env.staging` block of a `wrangler.jsonc` string (null when absent).
+ */
+export function findWranglerStagingRange(wranglerContent) {
+  const envRange = findJsoncObjectRange(wranglerContent, 'env')
+  if (!envRange) return null
+  return findJsoncObjectRange(wranglerContent, 'staging', envRange.start, envRange.end)
+}
+
+/**
+ * Return a same-length copy of the content where everything outside the selected environment
+ * scope is blanked, so regex offsets stay valid against the original text.
+ *  - `production`: top-level config, with the `env.staging` block blanked.
+ *  - `staging`: the `env.staging` block only (falls back to top-level when the block is absent).
+ */
+function scopeWranglerContent(wranglerContent, env) {
+  const range = findWranglerStagingRange(wranglerContent)
+  if (!range) return { text: wranglerContent, hasStagingBlock: false }
+  const blank = (text) => text.replace(/[^\n]/g, ' ')
+  const before = wranglerContent.slice(0, range.start)
+  const inside = wranglerContent.slice(range.start, range.end)
+  const after = wranglerContent.slice(range.end)
+  const text =
+    env === 'staging'
+      ? `${blank(before)}${inside}${blank(after)}`
+      : `${before}${blank(inside)}${after}`
+  return { text, hasStagingBlock: true }
+}
+
+/**
+ * Patch the Hyperdrive `id` inside `apps/api/wrangler.jsonc` while keeping JSONC comments intact.
+ *
+ * `options.env` selects the target scope (default `production`):
+ *  - `staging`: patches the Hyperdrive `id` inside `env.staging` (falls back to the top-level
+ *    binding only when the file has no `env.staging` block).
+ *  - `production`: patches the top-level Hyperdrive `id`, never touching `env.staging`.
+ */
+export function patchWranglerHyperdriveId(wranglerContent, hyperdriveId, options = {}) {
   if (!hyperdriveId || !/^[a-f0-9-]{16,}$/i.test(hyperdriveId)) {
     throw new Error('Invalid Hyperdrive ID format.')
   }
 
-  const hyperdriveBlockRegex = /("hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*")([^"]*)(")/
-  if (!hyperdriveBlockRegex.test(wranglerContent)) {
-    throw new Error('Could not find a "hyperdrive" binding with an "id" field in wrangler.jsonc.')
+  const env = options.env === 'staging' ? 'staging' : 'production'
+  const { text, hasStagingBlock } = scopeWranglerContent(wranglerContent, env)
+  const match = /("hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*")([^"]*)(")/.exec(text)
+  if (!match) {
+    const scope = env === 'staging' && hasStagingBlock ? 'env.staging in ' : ''
+    throw new Error(
+      `Could not find a "hyperdrive" binding with an "id" field in ${scope}wrangler.jsonc.`,
+    )
   }
 
-  return wranglerContent.replace(hyperdriveBlockRegex, `$1${hyperdriveId}$3`)
+  const idStart = match.index + match[1].length
+  return `${wranglerContent.slice(0, idStart)}${hyperdriveId}${wranglerContent.slice(idStart + match[2].length)}`
 }
 
 /**
  * Read basic metadata (worker name, hyperdrive id, R2 bucket names) from `wrangler.jsonc`.
+ *
+ * `options.env` (default `production`) selects which environment's Hyperdrive ID and R2 buckets
+ * are reported. For `staging`, values come from `env.staging` (top-level fallback only when the
+ * block is absent). The worker name always comes from the top-level config.
  */
-export function extractWranglerConfigMeta(wranglerContent) {
-  const nameMatch = wranglerContent.match(/"name"\s*:\s*"([^"]+)"/)
-  const hyperdriveMatch = wranglerContent.match(/"hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*"([^"]*)"/)
-  const bucketMatches = [...wranglerContent.matchAll(/"(?:preview_)?bucket_name"\s*:\s*"([^"]+)"/g)]
+export function extractWranglerConfigMeta(wranglerContent, options = {}) {
+  const env = options.env === 'staging' ? 'staging' : 'production'
+  const topLevel = scopeWranglerContent(wranglerContent, 'production')
+  const scoped = env === 'staging' ? scopeWranglerContent(wranglerContent, 'staging') : topLevel
+
+  const nameMatch = topLevel.text.match(/"name"\s*:\s*"([^"]+)"/)
+  const hyperdriveMatch = scoped.text.match(/"hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*"([^"]*)"/)
+  const bucketMatches = [...scoped.text.matchAll(/"(?:preview_)?bucket_name"\s*:\s*"([^"]+)"/g)]
   const buckets = [...new Set(bucketMatches.map((m) => m[1]).filter(Boolean))]
 
   return {
     workerName: nameMatch ? nameMatch[1] : 'babehwash-laundry-beta-api',
     hyperdriveId: hyperdriveMatch ? hyperdriveMatch[1] : '',
     buckets,
+    hasStagingEnv: scoped.hasStagingBlock,
   }
+}
+
+/**
+ * Build the GitHub Actions staging secrets and variables pushed by `setup:staging`.
+ * Empty values are dropped so a skipped prompt never overwrites an existing secret.
+ */
+export function buildStagingGithubPlan({
+  cloudflareApiToken = '',
+  cloudflareAccountId = '',
+  supabaseUrl = '',
+  publishableKey = '',
+  migrateDatabaseUrl = '',
+} = {}) {
+  const keep = (entries) => entries.filter(([, value]) => Boolean(value))
+  return {
+    secrets: keep([
+      ['CLOUDFLARE_API_TOKEN', cloudflareApiToken],
+      ['CLOUDFLARE_ACCOUNT_ID', cloudflareAccountId],
+      ['STAGING_SUPABASE_URL', supabaseUrl],
+      ['STAGING_SUPABASE_PUBLISHABLE_KEY', publishableKey],
+      ['STAGING_MIGRATE_DATABASE_URL', migrateDatabaseUrl],
+      ['PREVIEW_SUPABASE_PUBLISHABLE_KEY', publishableKey],
+    ]),
+    variables: keep([['PREVIEW_VITE_SUPABASE_URL', supabaseUrl]]),
+  }
+}
+
+/**
+ * Build the GitHub Actions production secrets pushed by `setup:prod` (matches `deploy.yml`).
+ */
+export function buildProdGithubSecrets({
+  cloudflareApiToken = '',
+  cloudflareAccountId = '',
+  supabaseUrl = '',
+  publishableKey = '',
+  migrateDatabaseUrl = '',
+} = {}) {
+  return [
+    ['CLOUDFLARE_API_TOKEN', cloudflareApiToken],
+    ['CLOUDFLARE_ACCOUNT_ID', cloudflareAccountId],
+    ['PROD_SUPABASE_URL', supabaseUrl],
+    ['PROD_SUPABASE_PUBLISHABLE_KEY', publishableKey],
+    ['PROD_MIGRATE_DATABASE_URL', migrateDatabaseUrl],
+  ].filter(([, value]) => Boolean(value))
 }
 
 /**
@@ -331,17 +459,76 @@ export function parseSupabaseStatusOutput(output) {
   return { apiUrl, dbUrl, publishableKey }
 }
 
+const BASELINE_WEB_ENV_KEYS = [
+  'VITE_API_URL',
+  'VITE_SUPABASE_URL',
+  'VITE_SUPABASE_PUBLISHABLE_KEY',
+  'VITE_APP_LOCALE',
+  'VITE_APP_TIMEZONE',
+]
+
+const BASELINE_API_ENV_KEYS = [
+  'ENVIRONMENT',
+  'SUPABASE_URL',
+  'DATABASE_URL',
+  'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE',
+  'WEB_ORIGIN',
+  'APP_LOCALE',
+  'APP_TIMEZONE',
+]
+
+/**
+ * Extract custom required and commented optional env keys from an `.env.example` file.
+ */
+export function extractCustomEnvKeys(exampleContent, ignoredKeys = []) {
+  if (!exampleContent) return { required: [], optional: [] }
+  const ignored = new Set(ignoredKeys)
+  const required = []
+  const requiredSet = new Set()
+  const optional = []
+  const optionalSet = new Set()
+
+  for (const rawLine of exampleContent.split(/\r?\n/)) {
+    const line = rawLine.trim()
+    if (!line) continue
+
+    const activeMatch = line.match(/^([A-Z][A-Z0-9_]{2,})\s*=/)
+    if (activeMatch) {
+      const key = activeMatch[1]
+      if (!ignored.has(key) && !requiredSet.has(key)) {
+        requiredSet.add(key)
+        required.push(key)
+      }
+      continue
+    }
+
+    const commentedMatch = line.match(/^#\s*([A-Z][A-Z0-9_]{2,})\s*=/)
+    if (commentedMatch) {
+      const key = commentedMatch[1]
+      if (!ignored.has(key) && !requiredSet.has(key) && !optionalSet.has(key)) {
+        optionalSet.add(key)
+        optional.push(key)
+      }
+    }
+  }
+
+  return {
+    required,
+    optional: optional.filter((key) => !requiredSet.has(key)),
+  }
+}
+
 /**
  * Inspect local env files & wrangler.jsonc without ever returning secret values.
  */
 export function inspectSetupState(rootDir) {
   const checks = []
 
-  const checkEnvFile = (relPath, requiredKeys) => {
+  const checkEnvFile = (relPath, requiredKeys, areaLabel = relPath) => {
     const absPath = join(rootDir, relPath)
     if (!existsSync(absPath)) {
-      checks.push({ area: relPath, status: 'missing', detail: 'File does not exist' })
-      return
+      checks.push({ area: areaLabel, status: 'missing', detail: 'File does not exist' })
+      return null
     }
     const env = parseEnvContent(readFileSync(absPath, 'utf8'))
     const missingKeys = []
@@ -358,31 +545,33 @@ export function inspectSetupState(rootDir) {
 
     if (missingKeys.length > 0) {
       checks.push({
-        area: relPath,
+        area: areaLabel,
         status: 'missing',
         detail: `Missing keys: ${missingKeys.join(', ')}`,
       })
     } else if (placeholderKeys.length > 0) {
       checks.push({
-        area: relPath,
+        area: areaLabel,
         status: 'placeholder',
         detail: `Unfilled placeholders: ${placeholderKeys.join(', ')}`,
       })
     } else {
       checks.push({
-        area: relPath,
+        area: areaLabel,
         status: 'ok',
         detail: `${requiredKeys.length} required keys configured`,
       })
     }
+
+    return env
   }
 
-  checkEnvFile('apps/web/.env.local', [
+  const webEnv = checkEnvFile('apps/web/.env.local', [
     'VITE_API_URL',
     'VITE_SUPABASE_URL',
     'VITE_SUPABASE_PUBLISHABLE_KEY',
   ])
-  checkEnvFile('apps/api/.dev.vars', [
+  const apiDevVars = checkEnvFile('apps/api/.dev.vars', [
     'ENVIRONMENT',
     'SUPABASE_URL',
     'DATABASE_URL',
@@ -395,12 +584,72 @@ export function inspectSetupState(rootDir) {
     'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE',
   ])
 
+  const inspectCustomExampleKeys = (exampleRel, envRel, loadedEnv, ignoredKeys) => {
+    const exampleAbs = join(rootDir, exampleRel)
+    if (!existsSync(exampleAbs) || !loadedEnv) return
+    const { required, optional } = extractCustomEnvKeys(
+      readFileSync(exampleAbs, 'utf8'),
+      ignoredKeys,
+    )
+
+    if (required.length > 0) {
+      checkEnvFile(envRel, required, `${envRel} (custom)`)
+    }
+
+    if (optional.length > 0) {
+      const unset = []
+      const placeholders = []
+      for (const key of optional) {
+        const value = loadedEnv[key]
+        if (!value) {
+          unset.push(key)
+        } else if (PLACEHOLDER_PATTERN.test(value)) {
+          placeholders.push(key)
+        }
+      }
+
+      if (placeholders.length > 0) {
+        checks.push({
+          area: `${envRel} (optional)`,
+          status: 'placeholder',
+          detail: `Unfilled placeholders: ${placeholders.join(', ')}`,
+        })
+      } else if (unset.length > 0) {
+        checks.push({
+          area: `${envRel} (optional)`,
+          status: 'optional',
+          detail: `Optional keys unset (fallback active): ${unset.join(', ')}`,
+        })
+      } else {
+        checks.push({
+          area: `${envRel} (optional)`,
+          status: 'ok',
+          detail: `${optional.length} optional key(s) configured`,
+        })
+      }
+    }
+  }
+
+  inspectCustomExampleKeys(
+    'apps/web/.env.example',
+    'apps/web/.env.local',
+    webEnv,
+    BASELINE_WEB_ENV_KEYS,
+  )
+  inspectCustomExampleKeys(
+    'apps/api/.env.example',
+    'apps/api/.dev.vars',
+    apiDevVars,
+    BASELINE_API_ENV_KEYS,
+  )
+
   const wranglerRel = 'apps/api/wrangler.jsonc'
   const wranglerAbs = join(rootDir, wranglerRel)
   if (!existsSync(wranglerAbs)) {
     checks.push({ area: wranglerRel, status: 'missing', detail: 'File does not exist' })
   } else {
-    const meta = extractWranglerConfigMeta(readFileSync(wranglerAbs, 'utf8'))
+    // setup:staging owns env.staging, so the check reads the staging Hyperdrive ID.
+    const meta = extractWranglerConfigMeta(readFileSync(wranglerAbs, 'utf8'), { env: 'staging' })
     if (!meta.hyperdriveId || PLACEHOLDER_PATTERN.test(meta.hyperdriveId)) {
       checks.push({
         area: `${wranglerRel} (HYPERDRIVE)`,
@@ -576,10 +825,12 @@ function printCheckTable(checks) {
     const badge =
       item.status === 'ok'
         ? `${C.green}OK${C.reset}`
-        : item.status === 'placeholder'
-          ? `${C.yellow}PLACEHOLDER${C.reset}`
-          : `${C.red}MISSING${C.reset}`
-    if (item.status !== 'ok') allOk = false
+        : item.status === 'optional'
+          ? `${C.cyan}OPTIONAL${C.reset}`
+          : item.status === 'placeholder'
+            ? `${C.yellow}PLACEHOLDER${C.reset}`
+            : `${C.red}MISSING${C.reset}`
+    if (item.status !== 'ok' && item.status !== 'optional') allOk = false
     console.log(`  [${badge}] ${item.area} — ${C.dim}${item.detail}${C.reset}`)
   }
   console.log('')
@@ -611,6 +862,113 @@ function writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri }) {
       },
       'Generated by scripts/setup-infra.mjs (Local + Remote Staging)',
     )
+  }
+}
+
+function hasGithubRemote(rootDir) {
+  const res = spawnSync('git', ['remote'], { cwd: rootDir, encoding: 'utf8' })
+  return res.status === 0 && res.stdout.trim().length > 0
+}
+
+/**
+ * Optional final step of `setup:staging`: push Worker staging runtime secrets (`--env staging`)
+ * and GitHub Actions staging secrets/variables. Values travel via stdin or `--body`, never logged.
+ */
+async function offerStagingSecretPush(
+  rootDir,
+  prompter,
+  { supabaseUrl, publishableKey, dbUri, accountId: knownAccountId, wranglerProfile: knownProfile },
+) {
+  let accountId = knownAccountId
+  let wranglerProfile = knownProfile
+
+  const pushWorkerSecrets = await prompter.confirm(
+    '\nPush SUPABASE_URL and DATABASE_URL to the Cloudflare staging Worker runtime secrets (--env staging)?',
+    false,
+  )
+  if (pushWorkerSecrets) {
+    if (!accountId) {
+      accountId = await prompter.text(
+        'Cloudflare Account ID (leave blank for default)',
+        process.env.CLOUDFLARE_ACCOUNT_ID || '',
+      )
+    }
+    if (!wranglerProfile) {
+      wranglerProfile = await prompter.text(
+        'Wrangler auth profile name (optional; press Enter to use default/active profile)',
+        '',
+      )
+    }
+    for (const [name, value] of [
+      ['SUPABASE_URL', supabaseUrl],
+      ['DATABASE_URL', dbUri],
+    ]) {
+      const res = runWrangler(
+        rootDir,
+        ['secret', 'put', name, '--env', 'staging', '--cwd', 'apps/api'],
+        { accountId, profile: wranglerProfile, input: `${value}\n` },
+      )
+      if (res.status === 0) {
+        console.log(`${C.green}Set staging Worker secret: ${name}${C.reset}`)
+      } else {
+        console.error(
+          `${C.red}Failed to set staging Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
+        )
+      }
+    }
+  }
+
+  const ghAuth = runGh(rootDir, ['auth', 'status'])
+  if (ghAuth.status !== 0 || !hasGithubRemote(rootDir)) {
+    console.log(
+      `\n${C.dim}Skipping GitHub Actions staging secrets (gh not authenticated or no git remote). Run \`gh auth login\` and re-run \`setup:staging\`, or set them manually.${C.reset}`,
+    )
+    return
+  }
+
+  const pushGh = await prompter.confirm(
+    '\nPush Staging secrets and variables to GitHub Actions via `gh secret set` / `gh variable set`?',
+    false,
+  )
+  if (!pushGh) return
+
+  const cfApiToken = await prompter.secret(
+    'CLOUDFLARE_API_TOKEN (masked; Account API Token from Manage Account -> Account API Tokens, template "Edit Cloudflare Workers"; leave empty to skip updating token)',
+  )
+  if (!accountId) {
+    accountId = await prompter.text(
+      'Cloudflare Account ID (leave blank to skip CLOUDFLARE_ACCOUNT_ID)',
+      process.env.CLOUDFLARE_ACCOUNT_ID || '',
+    )
+  }
+
+  const plan = buildStagingGithubPlan({
+    cloudflareApiToken: cfApiToken,
+    cloudflareAccountId: accountId,
+    supabaseUrl,
+    publishableKey,
+    migrateDatabaseUrl: dbUri,
+  })
+
+  for (const [name, value] of plan.secrets) {
+    const res = runGh(rootDir, ['secret', 'set', name], { input: value })
+    if (res.status === 0) {
+      console.log(`${C.green}Set GitHub Secret: ${name}${C.reset}`)
+    } else {
+      console.error(
+        `${C.red}Failed to set GitHub Secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
+      )
+    }
+  }
+  for (const [name, value] of plan.variables) {
+    const res = runGh(rootDir, ['variable', 'set', name, '--body', value])
+    if (res.status === 0) {
+      console.log(`${C.green}Set GitHub Variable: ${name}${C.reset}`)
+    } else {
+      console.error(
+        `${C.red}Failed to set GitHub Variable ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
+      )
+    }
   }
 }
 
@@ -744,11 +1102,11 @@ async function runStagingSetup(rootDir) {
     // Cloudflare Hyperdrive & R2
     const wranglerPath = join(rootDir, 'apps/api/wrangler.jsonc')
     const wranglerContent = readFileSync(wranglerPath, 'utf8')
-    const meta = extractWranglerConfigMeta(wranglerContent)
+    const meta = extractWranglerConfigMeta(wranglerContent, { env: 'staging' })
     const defaultHyperdriveName = meta.workerName.replace(/-api$/, '-db')
 
     const setupHyperdrive = await prompter.confirm(
-      `\nConfigure Cloudflare Hyperdrive (${defaultHyperdriveName}) and update apps/api/wrangler.jsonc now?`,
+      `\nConfigure Cloudflare Hyperdrive (${defaultHyperdriveName}) and update env.staging in apps/api/wrangler.jsonc now?`,
       true,
     )
 
@@ -761,7 +1119,7 @@ async function runStagingSetup(rootDir) {
         accountId,
       )
       wranglerProfile = await prompter.text(
-        'Wrangler --profile name (optional, leave blank if unused)',
+        'Wrangler auth profile name (optional; press Enter to use default/active profile)',
         '',
       )
       const configName = await prompter.text('Hyperdrive configuration name', defaultHyperdriveName)
@@ -848,7 +1206,9 @@ async function runStagingSetup(rootDir) {
       }
 
       if (hyperdriveId) {
-        const updatedWrangler = patchWranglerHyperdriveId(wranglerContent, hyperdriveId)
+        const updatedWrangler = patchWranglerHyperdriveId(wranglerContent, hyperdriveId, {
+          env: 'staging',
+        })
         writeFileSync(wranglerPath, updatedWrangler, 'utf8')
         console.log(
           `${C.green}Updated apps/api/wrangler.jsonc with Hyperdrive ID ${hyperdriveId.slice(0, 8)}...${C.reset}`,
@@ -862,7 +1222,7 @@ async function runStagingSetup(rootDir) {
 
     if (meta.buckets.length > 0) {
       const setupR2 = await prompter.confirm(
-        `Ensure Cloudflare R2 bucket(s) exist (${meta.buckets.join(', ')})?`,
+        `Create missing Cloudflare staging R2 bucket(s) now (${meta.buckets.join(', ')})?`,
         false,
       )
       if (setupR2) {
@@ -889,6 +1249,14 @@ async function runStagingSetup(rootDir) {
         }
       }
     }
+
+    await offerStagingSecretPush(rootDir, prompter, {
+      supabaseUrl,
+      publishableKey,
+      dbUri,
+      accountId,
+      wranglerProfile,
+    })
 
     const ok = printCheckTable(inspectSetupState(rootDir))
     if (ok) {
@@ -941,7 +1309,7 @@ async function runProdSetup(rootDir) {
       process.env.CLOUDFLARE_ACCOUNT_ID || '',
     )
     const wranglerProfile = await prompter.text(
-      'Wrangler --profile name (optional, leave blank if unused)',
+      'Wrangler auth profile name (optional; press Enter to use default/active profile)',
       '',
     )
 
@@ -986,19 +1354,18 @@ async function runProdSetup(rootDir) {
     )
     if (pushGhSecrets) {
       const cfApiToken = await prompter.secret(
-        'CLOUDFLARE_API_TOKEN (masked; leave empty to skip updating token)',
+        'CLOUDFLARE_API_TOKEN (masked; Account API Token from Manage Account -> Account API Tokens, template "Edit Cloudflare Workers"; leave empty to skip updating token)',
       )
 
-      const ghSecrets = [
-        ['CLOUDFLARE_ACCOUNT_ID', accountId],
-        ['PROD_SUPABASE_URL', prodSupabaseUrl],
-        ['PROD_SUPABASE_PUBLISHABLE_KEY', prodPublishableKey],
-        ['PROD_DATABASE_URL', prodDbUri],
-      ]
-      if (cfApiToken) ghSecrets.unshift(['CLOUDFLARE_API_TOKEN', cfApiToken])
+      const ghSecrets = buildProdGithubSecrets({
+        cloudflareApiToken: cfApiToken,
+        cloudflareAccountId: accountId,
+        supabaseUrl: prodSupabaseUrl,
+        publishableKey: prodPublishableKey,
+        migrateDatabaseUrl: prodDbUri,
+      })
 
       for (const [name, value] of ghSecrets) {
-        if (!value) continue
         const res = runGh(rootDir, ['secret', 'set', name], { input: value })
         if (res.status === 0) {
           console.log(`${C.green}Set GitHub Secret: ${name}${C.reset}`)

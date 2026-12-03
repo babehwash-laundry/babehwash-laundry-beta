@@ -11,12 +11,13 @@
     "enabled": true,
   },
   "vars": {
+    "ENVIRONMENT": "production",
     "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
   },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "53e10b852efa4893a587a7a8c5dc05fa",
+      "id": "REPLACE_WITH_HYPERDRIVE_ID",
       "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:3763/postgres",
     },
   ],
@@ -27,4 +28,25 @@
       "preview_bucket_name": "babehwash-laundry-beta-uploads-staging",
     },
   ],
+  "env": {
+    "staging": {
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
+      },
+      "hyperdrive": [
+        {
+          "binding": "HYPERDRIVE",
+          "id": "53e10b852efa4893a587a7a8c5dc05fa",
+          "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:3763/postgres",
+        },
+      ],
+      "r2_buckets": [
+        {
+          "binding": "UPLOADS_BUCKET",
+          "bucket_name": "babehwash-laundry-beta-uploads-staging",
+        },
+      ],
+    },
+  },
 }

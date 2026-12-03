@@ -4,6 +4,9 @@ on:
   push:
     branches:
       - staging
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
   workflow_dispatch:
 
 concurrency:
@@ -32,6 +35,7 @@ jobs:
           node-version-file: .node-version
 
       - name: Validate required secrets
+        id: mode
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -41,8 +45,15 @@ jobs:
           ENABLE_DB_MIGRATE: ${{ vars.ENABLE_DB_MIGRATE || '' }}
         run: |
           set -euo pipefail
+
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::warning::Kredensial Cloudflare belum dikonfigurasi; menjalankan dry-run bundle verification."
+            echo "mode=dry-run" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           missing=()
-          [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && missing+=("Secret: CLOUDFLARE_API_TOKEN")
+          [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && missing+=("Secret: CLOUDFLARE_API_TOKEN (Account API Token)")
           [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && missing+=("Secret: CLOUDFLARE_ACCOUNT_ID")
           [ -z "${STAGING_SUPABASE_URL:-}" ] && missing+=("Secret/Var: STAGING_SUPABASE_URL or PREVIEW_VITE_SUPABASE_URL")
           [ -z "${STAGING_SUPABASE_PUBLISHABLE_KEY:-}" ] && missing+=("Secret: STAGING_SUPABASE_PUBLISHABLE_KEY or PREVIEW_SUPABASE_PUBLISHABLE_KEY")
@@ -56,17 +67,20 @@ jobs:
             exit 1
           fi
 
+          echo "mode=live" >> "$GITHUB_OUTPUT"
+
       - name: Install
         run: bun install --frozen-lockfile
 
       - name: Build packages
         env:
           VITE_API_URL: ${{ vars.STAGING_VITE_API_URL || vars.PREVIEW_VITE_API_URL || '/api' }}
-          VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL || vars.PREVIEW_VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
+          VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL || vars.PREVIEW_VITE_SUPABASE_URL || (steps.mode.outputs.mode == 'dry-run' && 'https://placeholder.supabase.co') || '' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY || (steps.mode.outputs.mode == 'dry-run' && 'sb_publishable_placeholder') || '' }}
         run: bun run build
 
       - name: Run database migrations
+        if: steps.mode.outputs.mode == 'live'
         env:
           DATABASE_URL: ${{ secrets.STAGING_MIGRATE_DATABASE_URL }}
         run: |
@@ -86,17 +100,37 @@ jobs:
         run: |
           set -euo pipefail
 
-          echo "Deploying @babehwash-laundry-beta/api (babehwash-laundry-beta-api)..."
-          bun --cwd apps/api wrangler deploy
+          if [ "${{ steps.mode.outputs.mode }}" = "live" ]; then
+            echo "Deploying @starter/api (babehwash-laundry-beta-api-staging)..."
+            bun --cwd apps/api wrangler deploy --env staging
 
-          echo "Deploying @babehwash-laundry-beta/web (babehwash-laundry-beta-web)..."
-          bun --cwd apps/web wrangler deploy
+            echo "Deploying @starter/web (babehwash-laundry-beta-web-staging)..."
+            bun --cwd apps/web wrangler deploy --env staging
 
-          {
-            echo "## Cloudflare Staging Deploy Summary"
-            echo ""
-            echo "- **Commit**: \`${GITHUB_SHA}\`"
-            echo "- **Ref**: \`${GITHUB_REF_NAME}\`"
-            echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@babehwash-laundry-beta/api\`), \`babehwash-laundry-beta-web\` (\`@babehwash-laundry-beta/web\`)"
-            echo "- **Status**: Deploy staging berhasil via \`wrangler deploy\`."
-          } >> "$GITHUB_STEP_SUMMARY"
+            {
+              echo "## Cloudflare Staging Deploy Summary"
+              echo ""
+              echo "- **Commit**: \`${GITHUB_SHA}\`"
+              echo "- **Ref**: \`${GITHUB_REF_NAME}\`"
+              echo "- **Workers**: \`babehwash-laundry-beta-api-staging\` (\`@starter/api\`), \`babehwash-laundry-beta-web-staging\` (\`@starter/web\`)"
+              echo "- **Status**: Deploy staging berhasil via \`wrangler deploy --env staging\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Cloudflare credentials not configured; running staging dry-run bundle verification."
+            bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
+            bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+
+            {
+              echo "## Cloudflare Staging Deploy Summary"
+              echo ""
+              echo "- **Mode**: Bundle Verification Dry-Run (\`wrangler deploy --env staging --dry-run\`)"
+              echo "- **Status**: \`babehwash-laundry-beta-api-staging\` dan \`babehwash-laundry-beta-web-staging\` lolos verifikasi bundle; deploy live dilewati."
+              echo ""
+              echo "### Langkah Konfigurasi Staging"
+              echo "Tambahkan di **Settings -> Secrets and variables -> Actions**:"
+              echo "1. \`CLOUDFLARE_API_TOKEN\` — **Account API Token** (Manage Account -> Account API Tokens -> Create Token) memakai template **Edit Cloudflare Workers**. Deploy Worker baru pertama kali butuh scope account/product-level Admin; tambahkan \`Zone -> Workers Routes: Write\` jika memakai route/custom domain."
+              echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare target."
+              echo "3. \`STAGING_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` (format \`sb_publishable_...\`)."
+              echo "4. *(Opsional)* \`STAGING_MIGRATE_DATABASE_URL\` (wajib jika \`ENABLE_DB_MIGRATE=true\`) dan Variable \`STAGING_VITE_API_URL\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
