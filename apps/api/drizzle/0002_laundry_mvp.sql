@@ -1,6 +1,12 @@
 -- Babehwash Laundry MVP domain schema: outlets, master data, orders,
 -- production, deliveries, inventory ledger, notifications, and RLS.
 -- Prerequisite: 0001_extend_app_role.sql must already be applied/committed.
+--
+-- drizzle-kit migrate runs pending files in one transaction. Postgres forbids
+-- using enum labels added earlier in that same transaction, so force a commit
+-- barrier before RLS policies reference cashier/workshop/courier.
+COMMIT;
+BEGIN;
 
 DO $$
 BEGIN

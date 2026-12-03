@@ -1,28 +1,9 @@
 -- Extend app_role with operational laundry roles.
--- Must be a separate committed migration before policies reference the new labels.
+-- Must be committed before later migrations reference the new labels.
+-- Idempotent ADD VALUE IF NOT EXISTS is safe for retries and already-migrated DBs.
+-- A commit barrier lives at the start of 0002 (drizzle-kit wraps pending files
+-- in one transaction; Postgres cannot use new enum labels until commit).
 
-DO $$
-BEGIN
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_enum e
-    JOIN pg_type t ON t.oid = e.enumtypid
-    WHERE t.typname = 'app_role' AND e.enumlabel = 'cashier'
-  ) THEN
-    ALTER TYPE public.app_role ADD VALUE 'cashier';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_enum e
-    JOIN pg_type t ON t.oid = e.enumtypid
-    WHERE t.typname = 'app_role' AND e.enumlabel = 'workshop'
-  ) THEN
-    ALTER TYPE public.app_role ADD VALUE 'workshop';
-  END IF;
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_enum e
-    JOIN pg_type t ON t.oid = e.enumtypid
-    WHERE t.typname = 'app_role' AND e.enumlabel = 'courier'
-  ) THEN
-    ALTER TYPE public.app_role ADD VALUE 'courier';
-  END IF;
-END
-$$;
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'cashier';
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'workshop';
+ALTER TYPE public.app_role ADD VALUE IF NOT EXISTS 'courier';
