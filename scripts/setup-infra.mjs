@@ -680,6 +680,20 @@ function writeEnvFile(absPath, updates, headerComment) {
 }
 
 /**
+ * Format a single-line masked secret redraw string that never exceeds terminal width
+ * (preventing `\r` line-wrap duplication when prompts or pasted tokens are long).
+ */
+export function formatMaskedSecretLine(prompt, valueLength, columns = 80) {
+  const maxWidth = Math.max(20, (Number(columns) || 80) - 1)
+  if (prompt.length + valueLength <= maxWidth) {
+    return `${prompt}${'*'.repeat(valueLength)}`
+  }
+  const suffix = ` [${valueLength} chars]`
+  const availableStars = Math.max(0, maxWidth - prompt.length - suffix.length)
+  return `${prompt}${'*'.repeat(availableStars)}${suffix}`
+}
+
+/**
  * Create a single-readline prompter with a mutable stdout stream that masks
  * secret input with `*` and strips bracketed-paste delimiters without closing/re-opening stdin.
  */
@@ -692,8 +706,12 @@ export function createPrompter() {
     write(chunk, encoding, callback) {
       if (muted) {
         const cleanLine = (rl?.line ?? '').replaceAll('\x1b[200~', '').replaceAll('\x1b[201~', '')
-        const stars = '*'.repeat([...cleanLine].length)
-        process.stdout.write(`\r${secretPrompt}${stars}\x1b[K`)
+        const line = formatMaskedSecretLine(
+          secretPrompt,
+          [...cleanLine].length,
+          process.stdout.columns || 80,
+        )
+        process.stdout.write(`\r${line}\x1b[K`)
       } else {
         process.stdout.write(chunk, encoding)
       }
@@ -738,11 +756,20 @@ export function createPrompter() {
     secret(question) {
       const activeRl = ensureRl()
       return new Promise((resolveAnswer) => {
-        secretPrompt = `${question}: `
         const isTTY = Boolean(process.stdin.isTTY)
+        const cols = process.stdout.columns || 80
+        const fullPrompt = `${question}: `
         if (isTTY) {
+          if (fullPrompt.length > Math.max(20, cols - 20)) {
+            process.stdout.write(`${question}\n`)
+            secretPrompt = '  > '
+          } else {
+            secretPrompt = fullPrompt
+          }
           process.stdout.write(secretPrompt)
           muted = true
+        } else {
+          secretPrompt = fullPrompt
         }
         activeRl.question(isTTY ? '' : secretPrompt, (answer) => {
           const clean = answer
@@ -750,8 +777,12 @@ export function createPrompter() {
             .replaceAll('\x1b[201~', '')
             .replace(/[\r\n]+$/, '')
           if (isTTY) {
-            const stars = '*'.repeat([...clean].length)
-            process.stdout.write(`\r${secretPrompt}${stars}\x1b[K\n`)
+            const line = formatMaskedSecretLine(
+              secretPrompt,
+              [...clean].length,
+              process.stdout.columns || 80,
+            )
+            process.stdout.write(`\r${line}\x1b[K\n`)
             muted = false
           }
           secretPrompt = ''
@@ -884,7 +915,7 @@ async function offerStagingSecretPush(
 
   const pushWorkerSecrets = await prompter.confirm(
     '\nPush SUPABASE_URL and DATABASE_URL to the Cloudflare staging Worker runtime secrets (--env staging)?',
-    false,
+    true,
   )
   if (pushWorkerSecrets) {
     if (!accountId) {
@@ -928,13 +959,14 @@ async function offerStagingSecretPush(
 
   const pushGh = await prompter.confirm(
     '\nPush Staging secrets and variables to GitHub Actions via `gh secret set` / `gh variable set`?',
-    false,
+    true,
   )
   if (!pushGh) return
 
-  const cfApiToken = await prompter.secret(
-    'CLOUDFLARE_API_TOKEN (masked; Account API Token from Manage Account -> Account API Tokens, template "Edit Cloudflare Workers"; leave empty to skip updating token)',
+  console.log(
+    `\n${C.dim}Tip: Create an Account API Token in Cloudflare Dashboard -> Manage Account -> Account API Tokens -> Create Token (template "Edit Cloudflare Workers"). Leave empty to skip updating token.${C.reset}`,
   )
+  const cfApiToken = await prompter.secret('CLOUDFLARE_API_TOKEN (masked, optional)')
   if (!accountId) {
     accountId = await prompter.text(
       'Cloudflare Account ID (leave blank to skip CLOUDFLARE_ACCOUNT_ID)',
@@ -1223,7 +1255,7 @@ async function runStagingSetup(rootDir) {
     if (meta.buckets.length > 0) {
       const setupR2 = await prompter.confirm(
         `Create missing Cloudflare staging R2 bucket(s) now (${meta.buckets.join(', ')})?`,
-        false,
+        true,
       )
       if (setupR2) {
         if (!accountId) {
@@ -1353,9 +1385,10 @@ async function runProdSetup(rootDir) {
       true,
     )
     if (pushGhSecrets) {
-      const cfApiToken = await prompter.secret(
-        'CLOUDFLARE_API_TOKEN (masked; Account API Token from Manage Account -> Account API Tokens, template "Edit Cloudflare Workers"; leave empty to skip updating token)',
+      console.log(
+        `\n${C.dim}Tip: Create an Account API Token in Cloudflare Dashboard -> Manage Account -> Account API Tokens -> Create Token (template "Edit Cloudflare Workers"). Leave empty to skip updating token.${C.reset}`,
       )
+      const cfApiToken = await prompter.secret('CLOUDFLARE_API_TOKEN (masked, optional)')
 
       const ghSecrets = buildProdGithubSecrets({
         cloudflareApiToken: cfApiToken,
