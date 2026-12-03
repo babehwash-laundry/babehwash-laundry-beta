@@ -2,7 +2,7 @@
 
 - **Wave**: 3
 - **Depends On**: Task 02
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -36,9 +36,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Encoder ESC/POS menghasilkan byte command valid untuk lebar 58mm dan 80mm.
-- [ ] Fallback Print Thermal dan Invoice PDF tampil rapi di mode `@media print`.
-- [ ] Komponen QR Generator & Scanner berjalan dengan fallback input manual jika kamera tidak tersedia.
+- [x] Encoder ESC/POS menghasilkan byte command valid untuk lebar 58mm dan 80mm.
+- [x] Fallback Print Thermal dan Invoice PDF tampil rapi di mode `@media print`.
+- [x] Komponen QR Generator & Scanner berjalan dengan fallback input manual jika kamera tidak tersedia.
 
 ## Verification
 

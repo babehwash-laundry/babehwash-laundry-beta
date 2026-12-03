@@ -2,7 +2,7 @@
 
 - **Wave**: 4
 - **Depends On**: Task 04, Task 10, Task 11
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -34,9 +34,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Tab Pengajuan Hapus Transaksi hanya tampil dan dapat diakses oleh `owner`/`admin`.
-- [ ] Approve hapus transaksi memperbarui status menjadi `voided` dan menyegarkan daftar.
-- [ ] Halaman `/nota/$token` dapat dibuka tanpa login dan menampilkan rincian nota lengkap.
+- [x] Tab Pengajuan Hapus Transaksi hanya tampil dan dapat diakses oleh `owner`/`admin`.
+- [x] Approve hapus transaksi memperbarui status menjadi `voided` dan menyegarkan daftar.
+- [x] Halaman `/nota/$token` dapat dibuka tanpa login dan menampilkan rincian nota lengkap.
 
 ## Verification
 

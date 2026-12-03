@@ -2,7 +2,7 @@
 
 - **Wave**: 5
 - **Depends On**: Task 09, Task 12, Task 13, Task 14, Task 15, Task 16
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -36,9 +36,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Seluruh command quality gate (`format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`) lulus 100%.
-- [ ] Alur Owner -> POS Kasir -> Inventori -> Workshop -> Kurir -> Approval Void terverifikasi di browser nyata lintas 3 viewport.
-- [ ] Audit CWV/Lighthouse bersih dan seluruh data uji staging telah dibersihkan.
+- [x] Seluruh command quality gate (`format:check`, `lint`, `lint:tw`, `typecheck`, `test`, `build`) lulus 100%.
+- [x] Alur Owner -> POS Kasir -> Inventori -> Workshop -> Kurir -> Approval Void terverifikasi di browser nyata lintas 3 viewport.
+- [x] Audit CWV/Lighthouse bersih dan seluruh data uji staging telah dibersihkan.
 
 ## Verification
 

@@ -2,7 +2,7 @@
 
 - **Wave**: 2
 - **Depends On**: Task 02, Task 03
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -34,10 +34,10 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Lookup QR/nomor order mengembalikan detail item dan tahapan checklist aktif sesuai layanan.
-- [ ] Checklist tahap `rak_penyimpanan` menyimpan `rack_code` dan memperbarui status order.
-- [ ] Penyelesaian tugas kurir dapat mencatat foto bukti dan pelunasan COD sekaligus.
-- [ ] `routes/operations.test.ts` lulus seluruhnya.
+- [x] Lookup QR/nomor order mengembalikan detail item dan tahapan checklist aktif sesuai layanan.
+- [x] Checklist tahap `rak_penyimpanan` menyimpan `rack_code` dan memperbarui status order.
+- [x] Penyelesaian tugas kurir dapat mencatat foto bukti dan pelunasan COD sekaligus.
+- [x] `routes/operations.test.ts` lulus seluruhnya.
 
 ## Verification
 

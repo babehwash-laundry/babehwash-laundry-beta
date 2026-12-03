@@ -2,7 +2,7 @@
 
 - **Wave**: 4
 - **Depends On**: Task 04, Task 10, Task 11
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -37,9 +37,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Kasir dapat menyelesaikan transaksi dari pilih pelanggan sampai cetak/kirim nota dalam satu alur terpadu.
-- [ ] Upload foto bukti item terkompresi dan tersimpan via API.
-- [ ] Seluruh tombol aksi utama di mobile memiliki tinggi minimal `44px`.
+- [x] Kasir dapat menyelesaikan transaksi dari pilih pelanggan sampai cetak/kirim nota dalam satu alur terpadu.
+- [x] Upload foto bukti item terkompresi dan tersimpan via API.
+- [x] Seluruh tombol aksi utama di mobile memiliki tinggi minimal `44px`.
 
 ## Verification
 

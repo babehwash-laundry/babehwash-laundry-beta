@@ -2,7 +2,7 @@
 
 - **Wave**: 2
 - **Depends On**: Task 02, Task 03
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -38,9 +38,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Seluruh CRUD Core Data & Inventori tervalidasi Zod dan menegakkan RBAC (`owner`/`admin` tulis, staf baca).
-- [ ] Upload logo outlet tersimpan ke R2 dalam format WebP.
-- [ ] `routes/core-data.test.ts` lulus tanpa error.
+- [x] Seluruh CRUD Core Data & Inventori tervalidasi Zod dan menegakkan RBAC (`owner`/`admin` tulis, staf baca).
+- [x] Upload logo outlet tersimpan ke R2 dalam format WebP.
+- [x] `routes/core-data.test.ts` lulus tanpa error.
 
 ## Verification
 

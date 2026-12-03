@@ -2,7 +2,7 @@
 
 - **Wave**: 4
 - **Depends On**: Task 04, Task 10
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -32,9 +32,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Kurir dapat melihat tugas jemput/antar, mengubah status, mengunggah foto bukti, dan melunasi COD.
-- [ ] Kasir/Owner dapat membuat tugas jemput/antar baru untuk order.
-- [ ] Seluruh kontrol mobile memenuhi ukuran sentuh minimal `44px`.
+- [x] Kurir dapat melihat tugas jemput/antar, mengubah status, mengunggah foto bukti, dan melunasi COD.
+- [x] Kasir/Owner dapat membuat tugas jemput/antar baru untuk order.
+- [x] Seluruh kontrol mobile memenuhi ukuran sentuh minimal `44px`.
 
 ## Verification
 

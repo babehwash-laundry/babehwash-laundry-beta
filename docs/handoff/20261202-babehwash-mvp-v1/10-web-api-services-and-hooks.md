@@ -2,7 +2,7 @@
 
 - **Wave**: 3
 - **Depends On**: Task 02
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -44,9 +44,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Seluruh endpoint Wave 2 memiliki service dan hook TanStack Query yang typed end-to-end.
-- [ ] Mutasi menginvalidasi query list dan `/summary` terkait secara konsisten.
-- [ ] `bun run typecheck` dan `bun run lint` pada `apps/web` lulus.
+- [x] Seluruh endpoint Wave 2 memiliki service dan hook TanStack Query yang typed end-to-end.
+- [x] Mutasi menginvalidasi query list dan `/summary` terkait secara konsisten.
+- [x] `bun run typecheck` dan `bun run lint` pada `apps/web` lulus.
 
 ## Verification
 

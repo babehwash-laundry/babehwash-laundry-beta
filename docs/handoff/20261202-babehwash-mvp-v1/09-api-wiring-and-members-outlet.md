@@ -2,7 +2,7 @@
 
 - **Wave**: 3
 - **Depends On**: Task 05, Task 06, Task 07, Task 08
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -36,9 +36,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Seluruh route baru terdaftar di `apps/api/src/app.ts` dan dapat diakses dengan JWT + RBAC yang sesuai.
-- [ ] `/me` mengembalikan role dan `outletId` pengguna.
-- [ ] Seluruh test di `apps/api` lulus dan `typecheck` bersih.
+- [x] Seluruh route baru terdaftar di `apps/api/src/app.ts` dan dapat diakses dengan JWT + RBAC yang sesuai.
+- [x] `/me` mengembalikan role dan `outletId` pengguna.
+- [x] Seluruh test di `apps/api` lulus dan `typecheck` bersih.
 
 ## Verification
 
