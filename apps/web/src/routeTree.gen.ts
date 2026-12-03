@@ -15,9 +15,24 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppCustomersRouteImport } from './routes/_app/customers'
+import { Route as AppKurirRouteImport } from './routes/_app/kurir'
+import { Route as AppOrdersRouteImport } from './routes/_app/orders'
+import { Route as AppPosRouteImport } from './routes/_app/pos'
+import { Route as AppProduksiRouteImport } from './routes/_app/produksi'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as ApiSessionRouteImport } from './routes/api.session'
+import { Route as NotaTokenRouteImport } from './routes/nota.$token'
+import { Route as AppMasterInventoryRouteImport } from './routes/_app/master.inventory'
+import { Route as AppMasterItemsRouteImport } from './routes/_app/master.items'
+import { Route as AppMasterOutletsRouteImport } from './routes/_app/master.outlets'
+import { Route as AppMasterPaymentMethodsRouteImport } from './routes/_app/master.payment-methods'
+import { Route as AppMasterPerfumesRouteImport } from './routes/_app/master.perfumes'
+import { Route as AppMasterServicesRouteImport } from './routes/_app/master.services'
+import { Route as AppMasterVouchersRouteImport } from './routes/_app/master.vouchers'
+import { Route as AppOrdersIndexRouteImport } from './routes/_app/orders.index'
+import { Route as AppOrdersOrderIdRouteImport } from './routes/_app/orders.$orderId'
 import { Route as AppSettingsAuditLogsRouteImport } from './routes/_app/settings.audit-logs'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app/settings.users'
 
@@ -50,6 +65,31 @@ const AppIndexRoute = AppIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCustomersRoute = AppCustomersRouteImport.update({
+  id: '/customers',
+  path: '/customers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppKurirRoute = AppKurirRouteImport.update({
+  id: '/kurir',
+  path: '/kurir',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOrdersRoute = AppOrdersRouteImport.update({
+  id: '/orders',
+  path: '/orders',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPosRoute = AppPosRouteImport.update({
+  id: '/pos',
+  path: '/pos',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProduksiRoute = AppProduksiRouteImport.update({
+  id: '/produksi',
+  path: '/produksi',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppProfileRoute = AppProfileRouteImport.update({
   id: '/profile',
   path: '/profile',
@@ -64,6 +104,56 @@ const ApiSessionRoute = ApiSessionRouteImport.update({
   id: '/api/session',
   path: '/api/session',
   getParentRoute: () => rootRouteImport,
+} as any)
+const NotaTokenRoute = NotaTokenRouteImport.update({
+  id: '/nota/$token',
+  path: '/nota/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppMasterInventoryRoute = AppMasterInventoryRouteImport.update({
+  id: '/master/inventory',
+  path: '/master/inventory',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMasterItemsRoute = AppMasterItemsRouteImport.update({
+  id: '/master/items',
+  path: '/master/items',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMasterOutletsRoute = AppMasterOutletsRouteImport.update({
+  id: '/master/outlets',
+  path: '/master/outlets',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMasterPaymentMethodsRoute = AppMasterPaymentMethodsRouteImport.update({
+  id: '/master/payment-methods',
+  path: '/master/payment-methods',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMasterPerfumesRoute = AppMasterPerfumesRouteImport.update({
+  id: '/master/perfumes',
+  path: '/master/perfumes',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMasterServicesRoute = AppMasterServicesRouteImport.update({
+  id: '/master/services',
+  path: '/master/services',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppMasterVouchersRoute = AppMasterVouchersRouteImport.update({
+  id: '/master/vouchers',
+  path: '/master/vouchers',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppOrdersIndexRoute = AppOrdersIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppOrdersRoute,
+} as any)
+const AppOrdersOrderIdRoute = AppOrdersOrderIdRouteImport.update({
+  id: '/$orderId',
+  path: '/$orderId',
+  getParentRoute: () => AppOrdersRoute,
 } as any)
 const AppSettingsAuditLogsRoute = AppSettingsAuditLogsRouteImport.update({
   id: '/settings/audit-logs',
@@ -82,23 +172,52 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/customers': typeof AppCustomersRoute
+  '/kurir': typeof AppKurirRoute
+  '/orders': typeof AppOrdersRouteWithChildren
+  '/pos': typeof AppPosRoute
+  '/produksi': typeof AppProduksiRoute
   '/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
   '/api/session': typeof ApiSessionRoute
+  '/nota/$token': typeof NotaTokenRoute
+  '/master/inventory': typeof AppMasterInventoryRoute
+  '/master/items': typeof AppMasterItemsRoute
+  '/master/outlets': typeof AppMasterOutletsRoute
+  '/master/payment-methods': typeof AppMasterPaymentMethodsRoute
+  '/master/perfumes': typeof AppMasterPerfumesRoute
+  '/master/services': typeof AppMasterServicesRoute
+  '/master/vouchers': typeof AppMasterVouchersRoute
+  '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/settings/audit-logs': typeof AppSettingsAuditLogsRoute
   '/settings/users': typeof AppSettingsUsersRoute
+  '/orders/': typeof AppOrdersIndexRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/customers': typeof AppCustomersRoute
+  '/kurir': typeof AppKurirRoute
+  '/pos': typeof AppPosRoute
+  '/produksi': typeof AppProduksiRoute
   '/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
   '/api/session': typeof ApiSessionRoute
+  '/nota/$token': typeof NotaTokenRoute
   '/': typeof AppIndexRoute
+  '/master/inventory': typeof AppMasterInventoryRoute
+  '/master/items': typeof AppMasterItemsRoute
+  '/master/outlets': typeof AppMasterOutletsRoute
+  '/master/payment-methods': typeof AppMasterPaymentMethodsRoute
+  '/master/perfumes': typeof AppMasterPerfumesRoute
+  '/master/services': typeof AppMasterServicesRoute
+  '/master/vouchers': typeof AppMasterVouchersRoute
+  '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/settings/audit-logs': typeof AppSettingsAuditLogsRoute
   '/settings/users': typeof AppSettingsUsersRoute
+  '/orders': typeof AppOrdersIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -107,12 +226,27 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
+  '/_app/customers': typeof AppCustomersRoute
+  '/_app/kurir': typeof AppKurirRoute
+  '/_app/orders': typeof AppOrdersRouteWithChildren
+  '/_app/pos': typeof AppPosRoute
+  '/_app/produksi': typeof AppProduksiRoute
   '/_app/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
   '/api/session': typeof ApiSessionRoute
+  '/nota/$token': typeof NotaTokenRoute
   '/_app/': typeof AppIndexRoute
+  '/_app/master/inventory': typeof AppMasterInventoryRoute
+  '/_app/master/items': typeof AppMasterItemsRoute
+  '/_app/master/outlets': typeof AppMasterOutletsRoute
+  '/_app/master/payment-methods': typeof AppMasterPaymentMethodsRoute
+  '/_app/master/perfumes': typeof AppMasterPerfumesRoute
+  '/_app/master/services': typeof AppMasterServicesRoute
+  '/_app/master/vouchers': typeof AppMasterVouchersRoute
+  '/_app/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/_app/settings/audit-logs': typeof AppSettingsAuditLogsRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
+  '/_app/orders/': typeof AppOrdersIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -122,23 +256,52 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/customers'
+    | '/kurir'
+    | '/orders'
+    | '/pos'
+    | '/produksi'
     | '/profile'
     | '/api/$'
     | '/api/session'
+    | '/nota/$token'
+    | '/master/inventory'
+    | '/master/items'
+    | '/master/outlets'
+    | '/master/payment-methods'
+    | '/master/perfumes'
+    | '/master/services'
+    | '/master/vouchers'
+    | '/orders/$orderId'
     | '/settings/audit-logs'
     | '/settings/users'
+    | '/orders/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/customers'
+    | '/kurir'
+    | '/pos'
+    | '/produksi'
     | '/profile'
     | '/api/$'
     | '/api/session'
+    | '/nota/$token'
     | '/'
+    | '/master/inventory'
+    | '/master/items'
+    | '/master/outlets'
+    | '/master/payment-methods'
+    | '/master/perfumes'
+    | '/master/services'
+    | '/master/vouchers'
+    | '/orders/$orderId'
     | '/settings/audit-logs'
     | '/settings/users'
+    | '/orders'
   id:
     | '__root__'
     | '/_app'
@@ -146,12 +309,27 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/_app/customers'
+    | '/_app/kurir'
+    | '/_app/orders'
+    | '/_app/pos'
+    | '/_app/produksi'
     | '/_app/profile'
     | '/api/$'
     | '/api/session'
+    | '/nota/$token'
     | '/_app/'
+    | '/_app/master/inventory'
+    | '/_app/master/items'
+    | '/_app/master/outlets'
+    | '/_app/master/payment-methods'
+    | '/_app/master/perfumes'
+    | '/_app/master/services'
+    | '/_app/master/vouchers'
+    | '/_app/orders/$orderId'
     | '/_app/settings/audit-logs'
     | '/_app/settings/users'
+    | '/_app/orders/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -162,6 +340,7 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   ApiSplatRoute: typeof ApiSplatRoute
   ApiSessionRoute: typeof ApiSessionRoute
+  NotaTokenRoute: typeof NotaTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -208,6 +387,41 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/customers': {
+      id: '/_app/customers'
+      path: '/customers'
+      fullPath: '/customers'
+      preLoaderRoute: typeof AppCustomersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/kurir': {
+      id: '/_app/kurir'
+      path: '/kurir'
+      fullPath: '/kurir'
+      preLoaderRoute: typeof AppKurirRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/orders': {
+      id: '/_app/orders'
+      path: '/orders'
+      fullPath: '/orders'
+      preLoaderRoute: typeof AppOrdersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/pos': {
+      id: '/_app/pos'
+      path: '/pos'
+      fullPath: '/pos'
+      preLoaderRoute: typeof AppPosRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/produksi': {
+      id: '/_app/produksi'
+      path: '/produksi'
+      fullPath: '/produksi'
+      preLoaderRoute: typeof AppProduksiRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/profile': {
       id: '/_app/profile'
       path: '/profile'
@@ -229,6 +443,76 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSessionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/nota/$token': {
+      id: '/nota/$token'
+      path: '/nota/$token'
+      fullPath: '/nota/$token'
+      preLoaderRoute: typeof NotaTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/master/inventory': {
+      id: '/_app/master/inventory'
+      path: '/master/inventory'
+      fullPath: '/master/inventory'
+      preLoaderRoute: typeof AppMasterInventoryRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/master/items': {
+      id: '/_app/master/items'
+      path: '/master/items'
+      fullPath: '/master/items'
+      preLoaderRoute: typeof AppMasterItemsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/master/outlets': {
+      id: '/_app/master/outlets'
+      path: '/master/outlets'
+      fullPath: '/master/outlets'
+      preLoaderRoute: typeof AppMasterOutletsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/master/payment-methods': {
+      id: '/_app/master/payment-methods'
+      path: '/master/payment-methods'
+      fullPath: '/master/payment-methods'
+      preLoaderRoute: typeof AppMasterPaymentMethodsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/master/perfumes': {
+      id: '/_app/master/perfumes'
+      path: '/master/perfumes'
+      fullPath: '/master/perfumes'
+      preLoaderRoute: typeof AppMasterPerfumesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/master/services': {
+      id: '/_app/master/services'
+      path: '/master/services'
+      fullPath: '/master/services'
+      preLoaderRoute: typeof AppMasterServicesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/master/vouchers': {
+      id: '/_app/master/vouchers'
+      path: '/master/vouchers'
+      fullPath: '/master/vouchers'
+      preLoaderRoute: typeof AppMasterVouchersRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/orders/': {
+      id: '/_app/orders/'
+      path: '/'
+      fullPath: '/orders/'
+      preLoaderRoute: typeof AppOrdersIndexRouteImport
+      parentRoute: typeof AppOrdersRoute
+    }
+    '/_app/orders/$orderId': {
+      id: '/_app/orders/$orderId'
+      path: '/$orderId'
+      fullPath: '/orders/$orderId'
+      preLoaderRoute: typeof AppOrdersOrderIdRouteImport
+      parentRoute: typeof AppOrdersRoute
+    }
     '/_app/settings/audit-logs': {
       id: '/_app/settings/audit-logs'
       path: '/settings/audit-logs'
@@ -246,16 +530,54 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AppOrdersRouteChildren {
+  AppOrdersOrderIdRoute: typeof AppOrdersOrderIdRoute
+  AppOrdersIndexRoute: typeof AppOrdersIndexRoute
+}
+
+const AppOrdersRouteChildren: AppOrdersRouteChildren = {
+  AppOrdersOrderIdRoute: AppOrdersOrderIdRoute,
+  AppOrdersIndexRoute: AppOrdersIndexRoute,
+}
+
+const AppOrdersRouteWithChildren = AppOrdersRoute._addFileChildren(
+  AppOrdersRouteChildren,
+)
+
 interface AppRouteChildren {
+  AppCustomersRoute: typeof AppCustomersRoute
+  AppKurirRoute: typeof AppKurirRoute
+  AppOrdersRoute: typeof AppOrdersRouteWithChildren
+  AppPosRoute: typeof AppPosRoute
+  AppProduksiRoute: typeof AppProduksiRoute
   AppProfileRoute: typeof AppProfileRoute
   AppIndexRoute: typeof AppIndexRoute
+  AppMasterInventoryRoute: typeof AppMasterInventoryRoute
+  AppMasterItemsRoute: typeof AppMasterItemsRoute
+  AppMasterOutletsRoute: typeof AppMasterOutletsRoute
+  AppMasterPaymentMethodsRoute: typeof AppMasterPaymentMethodsRoute
+  AppMasterPerfumesRoute: typeof AppMasterPerfumesRoute
+  AppMasterServicesRoute: typeof AppMasterServicesRoute
+  AppMasterVouchersRoute: typeof AppMasterVouchersRoute
   AppSettingsAuditLogsRoute: typeof AppSettingsAuditLogsRoute
   AppSettingsUsersRoute: typeof AppSettingsUsersRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppCustomersRoute: AppCustomersRoute,
+  AppKurirRoute: AppKurirRoute,
+  AppOrdersRoute: AppOrdersRouteWithChildren,
+  AppPosRoute: AppPosRoute,
+  AppProduksiRoute: AppProduksiRoute,
   AppProfileRoute: AppProfileRoute,
   AppIndexRoute: AppIndexRoute,
+  AppMasterInventoryRoute: AppMasterInventoryRoute,
+  AppMasterItemsRoute: AppMasterItemsRoute,
+  AppMasterOutletsRoute: AppMasterOutletsRoute,
+  AppMasterPaymentMethodsRoute: AppMasterPaymentMethodsRoute,
+  AppMasterPerfumesRoute: AppMasterPerfumesRoute,
+  AppMasterServicesRoute: AppMasterServicesRoute,
+  AppMasterVouchersRoute: AppMasterVouchersRoute,
   AppSettingsAuditLogsRoute: AppSettingsAuditLogsRoute,
   AppSettingsUsersRoute: AppSettingsUsersRoute,
 }
@@ -270,16 +592,8 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   ApiSplatRoute: ApiSplatRoute,
   ApiSessionRoute: ApiSessionRoute,
+  NotaTokenRoute: NotaTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

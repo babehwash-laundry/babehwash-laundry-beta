@@ -1,0 +1,685 @@
+import type {
+  InventoryItemDTO,
+  InventoryMovementDTO,
+} from '@babehwash-laundry-beta/shared/contracts'
+import { createFileRoute } from '@tanstack/react-router'
+import { HistoryIcon, PackageIcon, PlusIcon, SearchIcon } from 'lucide-react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { RequireRole } from '@/components/auth/access'
+import { ActiveStatus } from '@/components/master/active-status'
+import { INVENTORY_MOVEMENT_LABEL } from '@/components/master/labels'
+import { MasterNav } from '@/components/master/master-nav'
+import { PageHeader } from '@/components/layout/page-header'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { FormErrorAlert, FormField } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
+import { DEFAULT_PAGE_SIZE } from '@/components/ui/pagination'
+import { ResponsiveDataList } from '@/components/ui/responsive-data-list'
+import { RowActionButtons } from '@/components/ui/row-actions'
+import { SearchInput } from '@/components/ui/search-input'
+import { SimpleSelect, type SelectOption } from '@/components/ui/select'
+import { EmptyState, ErrorState, ResponsiveListSkeleton } from '@/components/ui/states'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
+import { TruncatedText } from '@/components/ui/tooltip'
+import {
+  useApplyInventoryAdjustment,
+  useCreateInventoryItem,
+  useDeleteInventoryItem,
+  useInventoryItemList,
+  useInventoryMovementList,
+  useUpdateInventoryItem,
+} from '@/hooks/api/useInventory'
+import { useOutletList } from '@/hooks/api/useOutlets'
+import { formatShortDate } from '@/lib/format'
+import { useAppProfile } from '@/lib/use-app-profile'
+import { ApiClientRequestError } from '@/services/http'
+
+export const Route = createFileRoute('/_app/master/inventory')({
+  head: () => ({ meta: [{ title: 'Inventori · Babehwash Laundry' }] }),
+  component: MasterInventoryPage,
+})
+
+function MasterInventoryPage() {
+  const { role, me } = useAppProfile()
+  const organizationId = me.activeOrganizationId
+  const [searchInput, setSearchInput] = useState('')
+  const [search, setSearch] = useState('')
+  const [outletFilter, setOutletFilter] = useState('__all__')
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [editing, setEditing] = useState<InventoryItemDTO | null>(null)
+  const [adjusting, setAdjusting] = useState<InventoryItemDTO | null>(null)
+  const [historyItem, setHistoryItem] = useState<InventoryItemDTO | null>(null)
+  const [removing, setRemoving] = useState<InventoryItemDTO | null>(null)
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSearch(searchInput.trim())
+      setPage(1)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [searchInput])
+
+  const outletsQuery = useOutletList({ organizationId, page: 1, pageSize: 100 })
+  const listQuery = useInventoryItemList({
+    organizationId,
+    page,
+    pageSize,
+    search: search || undefined,
+    outletId: outletFilter === '__all__' ? undefined : outletFilter,
+  })
+  const deleteItem = useDeleteInventoryItem()
+
+  const outletOptions: SelectOption<string>[] = [
+    { value: '__all__', label: 'Semua outlet' },
+    ...(outletsQuery.data?.items ?? []).map((outlet) => ({
+      value: outlet.id,
+      label: outlet.name,
+    })),
+  ]
+  const outletNameById = new Map(
+    (outletsQuery.data?.items ?? []).map((outlet) => [outlet.id, outlet.name] as const),
+  )
+
+  const items = listQuery.data?.items ?? []
+  const total = listQuery.data?.total ?? 0
+
+  let content
+  if (listQuery.isPending) {
+    content = <ResponsiveListSkeleton rows={5} columns={5} ariaLabel="Memuat inventori" />
+  } else if (listQuery.isError) {
+    content = (
+      <ErrorState
+        description={
+          listQuery.error instanceof Error ? listQuery.error.message : 'Inventori gagal dimuat.'
+        }
+        onRetry={() => void listQuery.refetch()}
+      />
+    )
+  } else if (items.length === 0) {
+    content = (
+      <EmptyState
+        icon={search || outletFilter !== '__all__' ? SearchIcon : PackageIcon}
+        title={
+          search || outletFilter !== '__all__' ? 'Tidak ada item yang cocok' : 'Belum ada inventori'
+        }
+        description={
+          search || outletFilter !== '__all__'
+            ? 'Ubah filter atau kata kunci.'
+            : 'Tambahkan stok bahan per outlet.'
+        }
+      />
+    )
+  } else {
+    content = (
+      <ResponsiveDataList
+        items={items}
+        getKey={(item) => item.id}
+        desktopTableHeader={
+          <TableRow>
+            <TableHead>Bahan</TableHead>
+            <TableHead>Stok</TableHead>
+            <TableHead>Outlet</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="text-right">Aksi</TableHead>
+          </TableRow>
+        }
+        renderDesktopRow={(item) => {
+          const lowStock = item.stockQty <= item.minStockQty
+          return (
+            <TableRow>
+              <TableCell>
+                <TruncatedText as="div" text={item.name} className="font-medium" />
+                <p className="font-mono text-sm text-muted-foreground tabular-nums">{item.sku}</p>
+              </TableCell>
+              <TableCell>
+                <span className="tabular-nums">
+                  {item.stockQty} {item.unit}
+                </span>
+                {lowStock ? (
+                  <Badge variant="due" className="ml-2">
+                    Menipis
+                  </Badge>
+                ) : null}
+                <p className="text-xs text-muted-foreground tabular-nums">Min {item.minStockQty}</p>
+              </TableCell>
+              <TableCell className="text-sm text-muted-foreground">
+                {outletNameById.get(item.outletId) ?? '—'}
+              </TableCell>
+              <TableCell>
+                <ActiveStatus active={item.isActive} />
+              </TableCell>
+              <TableCell className="text-right">
+                <RowActionButtons
+                  itemName={item.name}
+                  onEdit={() => setEditing(item)}
+                  onDelete={() => setRemoving(item)}
+                  extraActions={
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="min-h-9"
+                        onClick={() => setAdjusting(item)}
+                      >
+                        Sesuaikan
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="size-9"
+                        aria-label={`Riwayat ${item.name}`}
+                        onClick={() => setHistoryItem(item)}
+                      >
+                        <HistoryIcon className="size-4" aria-hidden="true" />
+                      </Button>
+                    </>
+                  }
+                />
+              </TableCell>
+            </TableRow>
+          )
+        }}
+        renderMobileCard={(item) => {
+          const lowStock = item.stockQty <= item.minStockQty
+          return (
+            <Card className="p-4">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <TruncatedText as="div" text={item.name} className="font-semibold" />
+                  <p className="mt-1 text-sm tabular-nums">
+                    {item.stockQty} {item.unit}
+                    {lowStock ? (
+                      <Badge variant="due" className="ml-2">
+                        Menipis
+                      </Badge>
+                    ) : null}
+                  </p>
+                </div>
+                <ActiveStatus active={item.isActive} />
+              </div>
+              <div className="mt-3 flex flex-wrap justify-end gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setAdjusting(item)}
+                >
+                  Sesuaikan
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setHistoryItem(item)}
+                >
+                  Riwayat
+                </Button>
+                <RowActionButtons
+                  size="mobile"
+                  itemName={item.name}
+                  onEdit={() => setEditing(item)}
+                  onDelete={() => setRemoving(item)}
+                />
+              </div>
+            </Card>
+          )
+        }}
+        pagination={{
+          page,
+          pageSize,
+          total,
+          itemLabel: 'bahan',
+          ariaLabel: 'Paginasi inventori',
+          onPageChange: setPage,
+          onPageSizeChange: (next) => {
+            setPageSize(next)
+            setPage(1)
+          },
+        }}
+      />
+    )
+  }
+
+  return (
+    <RequireRole role={role} action="master.manage">
+      <div className="mx-auto flex w-full max-w-6xl min-w-0 flex-col gap-6 *:min-w-0">
+        <PageHeader
+          title="Inventori"
+          description="Stok bahan per outlet, restock, penyesuaian, dan riwayat gerakan."
+        >
+          <Button type="button" disabled={!organizationId} onClick={() => setIsCreateOpen(true)}>
+            <PlusIcon className="size-4" aria-hidden="true" />
+            Tambah bahan
+          </Button>
+        </PageHeader>
+        <MasterNav />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_220px]">
+          <SearchInput
+            value={searchInput}
+            placeholder="Cari nama atau SKU"
+            aria-label="Cari inventori"
+            onChange={(event) => setSearchInput(event.target.value)}
+          />
+          <SimpleSelect
+            id="inventory-outlet-filter"
+            ariaLabel="Filter outlet"
+            options={outletOptions}
+            value={outletFilter}
+            onValueChange={(value) => {
+              setOutletFilter(value)
+              setPage(1)
+            }}
+          />
+        </div>
+        {content}
+      </div>
+
+      <InventoryItemFormDialog
+        key={isCreateOpen ? 'create-open' : 'create-closed'}
+        open={isCreateOpen}
+        mode="create"
+        organizationId={organizationId}
+        outletOptions={outletOptions.filter((option) => option.value !== '__all__')}
+        onOpenChange={setIsCreateOpen}
+      />
+      <InventoryItemFormDialog
+        key={editing?.id ?? 'edit-closed'}
+        open={editing !== null}
+        mode="edit"
+        organizationId={organizationId}
+        outletOptions={outletOptions.filter((option) => option.value !== '__all__')}
+        item={editing}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null)
+        }}
+      />
+      <InventoryAdjustDialog
+        key={adjusting?.id ?? 'adjust-closed'}
+        item={adjusting}
+        organizationId={organizationId}
+        onOpenChange={(open) => {
+          if (!open) setAdjusting(null)
+        }}
+      />
+      <InventoryHistoryDialog
+        item={historyItem}
+        organizationId={organizationId}
+        onOpenChange={(open) => {
+          if (!open) setHistoryItem(null)
+        }}
+      />
+      <ConfirmDeleteDialog
+        open={removing !== null}
+        loading={deleteItem.isPending}
+        title="Hapus bahan"
+        itemName={removing?.name ?? 'Bahan'}
+        impactText="akan dihapus dari inventori outlet."
+        confirmLabel="Hapus bahan"
+        onOpenChange={(open) => {
+          if (!open && !deleteItem.isPending) setRemoving(null)
+        }}
+        onConfirm={async () => {
+          if (!removing) return
+          await deleteItem.mutateAsync({ inventoryItemId: removing.id, organizationId })
+          setRemoving(null)
+        }}
+      />
+    </RequireRole>
+  )
+}
+
+function InventoryItemFormDialog({
+  open,
+  mode,
+  organizationId,
+  outletOptions,
+  item = null,
+  onOpenChange,
+}: {
+  open: boolean
+  mode: 'create' | 'edit'
+  organizationId: string | null
+  outletOptions: readonly SelectOption<string>[]
+  item?: InventoryItemDTO | null
+  onOpenChange: (open: boolean) => void
+}) {
+  const createItem = useCreateInventoryItem()
+  const updateItem = useUpdateInventoryItem()
+  const [outletId, setOutletId] = useState(item?.outletId ?? outletOptions[0]?.value ?? '')
+  const [name, setName] = useState(item?.name ?? '')
+  const [sku, setSku] = useState(item?.sku ?? '')
+  const [unit, setUnit] = useState(item?.unit ?? 'ml')
+  const [stockQty, setStockQty] = useState(String(item?.stockQty ?? 0))
+  const [minStockQty, setMinStockQty] = useState(String(item?.minStockQty ?? 0))
+  const [isActive, setIsActive] = useState(item?.isActive ?? true)
+  const [error, setError] = useState<string | null>(null)
+  const isPending = createItem.isPending || updateItem.isPending
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!name.trim() || !sku.trim() || !unit.trim()) {
+      setError('Nama, SKU, dan satuan wajib diisi')
+      return
+    }
+    if (mode === 'create' && !outletId) {
+      setError('Pilih outlet')
+      return
+    }
+    const stock = Number(stockQty.replace(',', '.'))
+    const minStock = Number(minStockQty.replace(',', '.'))
+    if (!Number.isFinite(stock) || stock < 0 || !Number.isFinite(minStock) || minStock < 0) {
+      setError('Stok harus angka ≥ 0')
+      return
+    }
+
+    try {
+      setError(null)
+      if (mode === 'create') {
+        await createItem.mutateAsync({
+          params: { organizationId },
+          body: {
+            outletId,
+            name: name.trim(),
+            sku: sku.trim(),
+            unit: unit.trim(),
+            stockQty: stock,
+            minStockQty: minStock,
+            isActive,
+          },
+        })
+      } else if (item) {
+        await updateItem.mutateAsync({
+          params: { inventoryItemId: item.id, organizationId },
+          body: {
+            name: name.trim(),
+            sku: sku.trim(),
+            unit: unit.trim(),
+            minStockQty: minStock,
+            isActive,
+          },
+        })
+      }
+      onOpenChange(false)
+    } catch (err) {
+      setError(err instanceof ApiClientRequestError ? err.message : 'Gagal menyimpan bahan')
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      title={mode === 'create' ? 'Tambah bahan' : `Edit ${item?.name ?? 'bahan'}`}
+      footer={
+        <FormDialogFooter
+          formId="inventory-item-form"
+          submitLabel="Simpan"
+          loading={isPending}
+          onCancel={() => onOpenChange(false)}
+        />
+      }
+      onOpenChange={onOpenChange}
+    >
+      <form
+        id="inventory-item-form"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => void submit(event)}
+      >
+        <FormErrorAlert message={error} />
+        {mode === 'create' ? (
+          <FormField label="Outlet" htmlFor="inv-outlet" required>
+            <SimpleSelect
+              id="inv-outlet"
+              ariaLabel="Outlet inventori"
+              options={outletOptions}
+              value={outletId}
+              disabled={isPending || outletOptions.length === 0}
+              onValueChange={setOutletId}
+            />
+          </FormField>
+        ) : null}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <FormField label="Nama" htmlFor="inv-name" required>
+            <Input
+              id="inv-name"
+              value={name}
+              disabled={isPending}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </FormField>
+          <FormField label="SKU" htmlFor="inv-sku" required>
+            <Input
+              id="inv-sku"
+              value={sku}
+              disabled={isPending}
+              className="font-mono"
+              onChange={(e) => setSku(e.target.value)}
+            />
+          </FormField>
+        </div>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <FormField label="Satuan" htmlFor="inv-unit" required>
+            <Input
+              id="inv-unit"
+              value={unit}
+              disabled={isPending}
+              onChange={(e) => setUnit(e.target.value)}
+            />
+          </FormField>
+          {mode === 'create' ? (
+            <FormField label="Stok awal" htmlFor="inv-stock">
+              <Input
+                id="inv-stock"
+                inputMode="decimal"
+                value={stockQty}
+                disabled={isPending}
+                className="tabular-nums"
+                onChange={(e) => setStockQty(e.target.value)}
+              />
+            </FormField>
+          ) : null}
+          <FormField label="Stok minimum" htmlFor="inv-min">
+            <Input
+              id="inv-min"
+              inputMode="decimal"
+              value={minStockQty}
+              disabled={isPending}
+              className="tabular-nums"
+              onChange={(e) => setMinStockQty(e.target.value)}
+            />
+          </FormField>
+        </div>
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={isActive}
+            disabled={isPending}
+            className="size-4 accent-primary"
+            onChange={(e) => setIsActive(e.target.checked)}
+          />
+          Bahan aktif
+        </label>
+      </form>
+    </Dialog>
+  )
+}
+
+function InventoryAdjustDialog({
+  item,
+  organizationId,
+  onOpenChange,
+}: {
+  item: InventoryItemDTO | null
+  organizationId: string | null
+  onOpenChange: (open: boolean) => void
+}) {
+  const adjust = useApplyInventoryAdjustment()
+  const [movementType, setMovementType] = useState<'restock' | 'manual_adjust'>('restock')
+  const [quantity, setQuantity] = useState('')
+  const [note, setNote] = useState('')
+  const [error, setError] = useState<string | null>(null)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!item) return
+    const qty = Number(quantity.replace(',', '.'))
+    if (!Number.isFinite(qty) || qty === 0) {
+      setError('Kuantitas tidak boleh 0')
+      return
+    }
+    try {
+      setError(null)
+      await adjust.mutateAsync({
+        params: { organizationId },
+        body: {
+          inventoryItemId: item.id,
+          movementType,
+          quantity: qty,
+          note: note.trim() || undefined,
+        },
+      })
+      onOpenChange(false)
+    } catch (err) {
+      setError(err instanceof ApiClientRequestError ? err.message : 'Gagal menyesuaikan stok')
+    }
+  }
+
+  return (
+    <Dialog
+      open={item !== null}
+      title={item ? `Sesuaikan · ${item.name}` : 'Sesuaikan stok'}
+      description={item ? `Stok saat ini: ${item.stockQty} ${item.unit}` : undefined}
+      footer={
+        <FormDialogFooter
+          formId="inventory-adjust-form"
+          submitLabel="Simpan"
+          loading={adjust.isPending}
+          onCancel={() => onOpenChange(false)}
+        />
+      }
+      onOpenChange={onOpenChange}
+    >
+      <form
+        id="inventory-adjust-form"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => void submit(event)}
+      >
+        <FormErrorAlert message={error} />
+        <FormField label="Jenis" htmlFor="adj-type" required>
+          <SimpleSelect
+            id="adj-type"
+            ariaLabel="Jenis penyesuaian"
+            options={[
+              { value: 'restock', label: 'Restock' },
+              { value: 'manual_adjust', label: 'Penyesuaian manual' },
+            ]}
+            value={movementType}
+            disabled={adjust.isPending}
+            onValueChange={(value) => setMovementType(value)}
+          />
+        </FormField>
+        <FormField
+          label="Kuantitas"
+          htmlFor="adj-qty"
+          required
+          helperText="Gunakan angka negatif untuk mengurangi stok pada penyesuaian manual."
+        >
+          <Input
+            id="adj-qty"
+            inputMode="decimal"
+            value={quantity}
+            disabled={adjust.isPending}
+            className="tabular-nums"
+            onChange={(e) => setQuantity(e.target.value)}
+          />
+        </FormField>
+        <FormField label="Catatan" htmlFor="adj-note">
+          <Textarea
+            id="adj-note"
+            value={note}
+            disabled={adjust.isPending}
+            rows={2}
+            onChange={(e) => setNote(e.target.value)}
+          />
+        </FormField>
+      </form>
+    </Dialog>
+  )
+}
+
+function InventoryHistoryDialog({
+  item,
+  organizationId,
+  onOpenChange,
+}: {
+  item: InventoryItemDTO | null
+  organizationId: string | null
+  onOpenChange: (open: boolean) => void
+}) {
+  const movementsQuery = useInventoryMovementList({
+    organizationId,
+    inventoryItemId: item?.id,
+    page: 1,
+    pageSize: 20,
+    enabled: Boolean(item?.id),
+  })
+  const movements = movementsQuery.data?.items ?? []
+
+  return (
+    <Dialog
+      open={item !== null}
+      title={item ? `Riwayat · ${item.name}` : 'Riwayat stok'}
+      className="max-w-xl"
+      footer={
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          Tutup
+        </Button>
+      }
+      onOpenChange={onOpenChange}
+    >
+      {movementsQuery.isPending ? (
+        <ResponsiveListSkeleton rows={4} columns={3} ariaLabel="Memuat riwayat stok" />
+      ) : movements.length === 0 ? (
+        <p className="rounded-xl bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
+          Belum ada pergerakan stok.
+        </p>
+      ) : (
+        <ul className="space-y-2">
+          {movements.map((movement: InventoryMovementDTO) => (
+            <li
+              key={movement.id}
+              className="flex items-start justify-between gap-3 rounded-xl bg-muted/30 px-3 py-2.5 ring-1 ring-foreground/6"
+            >
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-foreground">
+                  {INVENTORY_MOVEMENT_LABEL[movement.movementType]}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {formatShortDate(movement.createdAt)}
+                  {movement.note ? ` · ${movement.note}` : ''}
+                </p>
+              </div>
+              <span
+                className={
+                  movement.quantity < 0
+                    ? 'text-sm font-medium text-destructive tabular-nums'
+                    : 'text-sm font-medium text-income tabular-nums'
+                }
+              >
+                {movement.quantity > 0 ? '+' : ''}
+                {movement.quantity}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
+  )
+}

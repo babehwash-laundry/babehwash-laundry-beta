@@ -8,8 +8,12 @@ import {
   LayoutDashboardIcon,
   LogOutIcon,
   MoonIcon,
+  PackageIcon,
+  ReceiptIcon,
   SettingsIcon,
+  ShoppingCartIcon,
   SunIcon,
+  TruckIcon,
   UserCogIcon,
   UsersIcon,
 } from 'lucide-react'
@@ -48,6 +52,12 @@ const THEME_STORAGE_KEY = 'babehwash-laundry-beta:theme'
 
 const navIconMap: Record<NavId, typeof LayoutDashboardIcon> = {
   dashboard: LayoutDashboardIcon,
+  pos: ShoppingCartIcon,
+  orders: ReceiptIcon,
+  customers: UsersIcon,
+  produksi: PackageIcon,
+  kurir: TruckIcon,
+  master: PackageIcon,
   settings: SettingsIcon,
 }
 
@@ -68,7 +78,15 @@ const settingsNavList: readonly SettingsNavLink[] = [
   },
 ]
 
-export function AppSidebar({ me, role }: { me: MeResponseDTO; role: RoleDTO | null }) {
+export function AppSidebar({
+  me,
+  role,
+  hideOnMobile = false,
+}: {
+  me: MeResponseDTO
+  role: RoleDTO | null
+  hideOnMobile?: boolean
+}) {
   const activePathname = useRouterState({ select: (state) => state.location.pathname })
   const { isMobile: isMobileViewport, setOpenMobile } = useSidebar()
 
@@ -86,7 +104,7 @@ export function AppSidebar({ me, role }: { me: MeResponseDTO; role: RoleDTO | nu
   }
 
   return (
-    <Sidebar collapsible="icon">
+    <Sidebar collapsible="icon" className={cn(hideOnMobile ? 'hidden md:flex' : null)}>
       <SidebarHeader>
         <div
           className={cn(
@@ -97,7 +115,7 @@ export function AppSidebar({ me, role }: { me: MeResponseDTO; role: RoleDTO | nu
           <AppLogoMark size="md" />
           <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
             <span className="truncate font-display text-sm font-bold tracking-tight text-sidebar-foreground">
-              Babehwash Laundry Beta
+              Babehwash Laundry
             </span>
             <span className="truncate text-sm text-muted-foreground">{organizationName}</span>
           </div>
@@ -115,7 +133,11 @@ export function AppSidebar({ me, role }: { me: MeResponseDTO; role: RoleDTO | nu
                 return (
                   <SidebarMenuItem key={item.id}>
                     <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                      <Link to={item.to} onClick={hideMobileSidebar}>
+                      <Link
+                        // Routes land in Wave 4; keep nav wired ahead of page registration.
+                        to={item.to as '/'}
+                        onClick={hideMobileSidebar}
+                      >
                         <Icon className="size-4 shrink-0" />
                         <span>{item.label}</span>
                       </Link>

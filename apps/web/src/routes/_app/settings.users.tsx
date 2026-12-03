@@ -2,6 +2,7 @@ import type { RoleDTO } from '@babehwash-laundry-beta/shared/auth'
 import { defaultFullNameFromEmail, type MemberDTO } from '@babehwash-laundry-beta/shared/contracts'
 import { createFileRoute } from '@tanstack/react-router'
 import { PlusIcon, UsersIcon } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -28,11 +29,18 @@ import {
 } from '@/components/ui/table'
 import { TruncatedText } from '@/components/ui/tooltip'
 import { UserAvatar } from '@/components/ui/user-avatar'
+import { useCreateMember } from '@/hooks/api/useCreateMember'
+import { useUpdateMember } from '@/hooks/api/useUpdateMember'
+import { useOutletList } from '@/hooks/api/useOutlets'
 import {
   useCreateMemberForm,
   useEditMemberForm,
   useUsersSettings,
 } from '@/hooks/domain/useUsersSettings'
+import { validateMemberCreate, validateMemberUpdate } from '@/lib/members'
+import { ApiClientRequestError } from '@/services/http'
+import type { CreateMemberRequestBodyDTO } from '@/services/members/post'
+import type { UpdateMemberRequestBodyDTO } from '@/services/members/patch'
 
 export const Route = createFileRoute('/_app/settings/users')({
   head: () => ({ meta: [{ title: 'Pengguna · Babehwash Laundry Beta' }] }),
@@ -42,14 +50,23 @@ export const Route = createFileRoute('/_app/settings/users')({
 const ROLE_OPTIONS: readonly SelectOption<RoleDTO>[] = [
   { value: 'owner', label: 'Owner' },
   { value: 'admin', label: 'Admin' },
+  { value: 'cashier', label: 'Kasir' },
+  { value: 'workshop', label: 'Workshop' },
+  { value: 'courier', label: 'Kurir' },
   { value: 'viewer', label: 'Viewer' },
 ]
 
 const ROLE_LABEL: Record<RoleDTO, string> = {
   owner: 'Owner',
   admin: 'Admin',
+  cashier: 'Kasir',
+  workshop: 'Workshop',
+  courier: 'Kurir',
   viewer: 'Viewer',
 }
+
+const OPERATIONAL_ROLES = new Set<RoleDTO>(['cashier', 'workshop', 'courier'])
+const NO_OUTLET_VALUE = '__none__'
 
 function UsersSettingsPage() {
   const {
@@ -80,13 +97,32 @@ function UsersSettingsPage() {
     confirmRemoveMember,
   } = useUsersSettings()
 
+  const outletsQuery = useOutletList({
+    organizationId,
+    page: 1,
+    pageSize: 100,
+    enabled: Boolean(organizationId),
+  })
+
+  const outletNameById = new Map(
+    (outletsQuery.data?.items ?? []).map((outlet) => [outlet.id, outlet.name] as const),
+  )
+
+  const outletOptions: SelectOption<string>[] = [
+    { value: NO_OUTLET_VALUE, label: 'Tanpa outlet' },
+    ...(outletsQuery.data?.items ?? []).map((outlet) => ({
+      value: outlet.id,
+      label: outlet.name,
+    })),
+  ]
+
   const noticeBanner = notice ? (
     <StatusNotice tone={notice.tone} text={notice.text} onDismiss={dismissNotice} />
   ) : null
 
   let contentView
   if (isLoadingMembers) {
-    contentView = <ResponsiveListSkeleton rows={4} columns={4} ariaLabel="Memuat daftar pengguna" />
+    contentView = <ResponsiveListSkeleton rows={4} columns={5} ariaLabel="Memuat daftar pengguna" />
   } else if (isMembersError) {
     contentView = (
       <ErrorState description={membersErrorMessage} onRetry={() => void refetchMembers()} />
@@ -108,6 +144,7 @@ function UsersSettingsPage() {
               <TableHead>Nama</TableHead>
               <TableHead>Email</TableHead>
               <TableHead>Peran</TableHead>
+              <TableHead>Outlet</TableHead>
               <TableHead className="text-right">Aksi</TableHead>
             </TableRow>
           </TableHeader>
@@ -116,6 +153,9 @@ function UsersSettingsPage() {
               const isSelf = member.userId === me.user.id
               const isLastOwner = member.role === 'owner' && ownerCount <= 1
               const displayName = member.fullName?.trim() || member.email
+              const outletLabel = member.outletId
+                ? (outletNameById.get(member.outletId) ?? 'Outlet')
+                : '—'
               const selfBadge = isSelf ? (
                 <span className="text-sm text-muted-foreground">Anda</span>
               ) : null
@@ -153,6 +193,9 @@ function UsersSettingsPage() {
                     <TruncatedText as="span" text={member.email} />
                   </TableCell>
                   <TableCell>{ROLE_LABEL[member.role]}</TableCell>
+                  <TableCell>
+                    <TruncatedText as="span" text={outletLabel} />
+                  </TableCell>
                   <TableCell className="text-right">{memberActions}</TableCell>
                 </TableRow>
               )
@@ -177,8 +220,10 @@ function UsersSettingsPage() {
       </div>
 
       <CreateMemberDialog
+        key={isCreateDialogOpen ? 'create-open' : 'create-closed'}
         open={isCreateDialogOpen}
         organizationId={organizationId}
+        outletOptions={outletOptions}
         onOpenChange={changeCreateDialogOpen}
         onSaved={completeCreateMember}
       />
@@ -186,7 +231,9 @@ function UsersSettingsPage() {
         key={editingMember?.id ?? 'edit-closed'}
         organizationId={organizationId}
         member={editingMember}
+        initialOutletId={editingMember?.outletId ?? null}
         isLastOwner={editingIsLastOwner}
+        outletOptions={outletOptions}
         onOpenChange={changeEditDialogOpen}
         onSaved={completeEditMember}
       />
@@ -207,14 +254,17 @@ function UsersSettingsPage() {
 function CreateMemberDialog({
   open,
   organizationId,
+  outletOptions,
   onOpenChange,
   onSaved,
 }: {
   open: boolean
   organizationId: string | null
+  outletOptions: readonly SelectOption<string>[]
   onOpenChange: (open: boolean) => void
   onSaved: (text: string) => void
 }) {
+  const createMember = useCreateMember()
   const {
     fullName,
     email,
@@ -225,7 +275,6 @@ function CreateMemberDialog({
     isPending,
     togglePasswordVisibility,
     changeDialogOpen,
-    submitCreateMember,
     updateFullName,
     updateEmail,
     updatePassword,
@@ -235,13 +284,57 @@ function CreateMemberDialog({
     onOpenChange,
     onSaved,
   })
+  const [outletId, setOutletId] = useState(NO_OUTLET_VALUE)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
-  const fullNamePlaceholder = defaultFullNameFromEmail(email) || 'Otomatis dari email jika kosong'
+  async function submitCreateMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const parsed = validateMemberCreate({ fullName, email, password, role: roleValue })
+    if (!parsed.ok) {
+      setFormError(
+        parsed.errors.email ??
+          parsed.errors.password ??
+          parsed.errors.fullName ??
+          parsed.errors.role ??
+          'Periksa formulir',
+      )
+      return
+    }
+    const resolvedOutletId = outletId === NO_OUTLET_VALUE ? null : outletId
+    if (OPERATIONAL_ROLES.has(roleValue) && !resolvedOutletId) {
+      setFormError('Role operasional wajib terikat ke outlet')
+      return
+    }
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      const body: CreateMemberRequestBodyDTO = {
+        ...parsed.value,
+        outletId: resolvedOutletId,
+      }
+      await createMember.mutateAsync({
+        params: { organizationId },
+        body,
+      })
+      setOutletId(NO_OUTLET_VALUE)
+      onSaved('Pengguna ditambahkan')
+      onOpenChange(false)
+    } catch (error) {
+      setFormError(
+        error instanceof ApiClientRequestError ? error.message : 'Pengguna gagal ditambahkan',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const busy = isPending || submitting
   const dialogFooter = (
     <FormDialogFooter
       formId="add-member-form"
       submitLabel="Simpan"
-      loading={isPending}
+      loading={busy}
       onCancel={() => changeDialogOpen(false)}
     />
   )
@@ -258,7 +351,7 @@ function CreateMemberDialog({
         className="flex flex-col gap-4"
         onSubmit={(event) => void submitCreateMember(event)}
       >
-        <FormErrorAlert message={errors.form} />
+        <FormErrorAlert message={formError ?? errors.form} />
         <FormField
           label="Nama lengkap"
           htmlFor="member-full-name"
@@ -269,8 +362,8 @@ function CreateMemberDialog({
             id="member-full-name"
             value={fullName}
             autoComplete="name"
-            placeholder={fullNamePlaceholder}
-            disabled={isPending}
+            placeholder={defaultFullNameFromEmail(email) || 'Otomatis dari email jika kosong'}
+            disabled={busy}
             onChange={(event) => updateFullName(event.target.value)}
           />
         </FormField>
@@ -280,7 +373,7 @@ function CreateMemberDialog({
             type="email"
             value={email}
             autoComplete="email"
-            disabled={isPending}
+            disabled={busy}
             onChange={(event) => updateEmail(event.target.value)}
           />
         </FormField>
@@ -295,7 +388,7 @@ function CreateMemberDialog({
             id="member-password"
             value={password}
             autoComplete="new-password"
-            disabled={isPending}
+            disabled={busy}
             isPasswordVisible={isPasswordVisible}
             onTogglePasswordVisibility={togglePasswordVisibility}
             onChange={(event) => updatePassword(event.target.value)}
@@ -307,9 +400,24 @@ function CreateMemberDialog({
             ariaLabel="Peran pengguna"
             options={ROLE_OPTIONS}
             value={roleValue}
-            disabled={isPending}
+            disabled={busy}
             ariaInvalid={Boolean(errors.role)}
             onValueChange={updateRole}
+          />
+        </FormField>
+        <FormField
+          label="Outlet"
+          htmlFor="member-outlet"
+          required={OPERATIONAL_ROLES.has(roleValue)}
+          helperText="Wajib untuk kasir, workshop, dan kurir."
+        >
+          <SimpleSelect
+            id="member-outlet"
+            ariaLabel="Outlet pengguna"
+            options={outletOptions}
+            value={outletId}
+            disabled={busy}
+            onValueChange={setOutletId}
           />
         </FormField>
       </form>
@@ -320,16 +428,21 @@ function CreateMemberDialog({
 function EditMemberDialog({
   organizationId,
   member,
+  initialOutletId,
   isLastOwner,
+  outletOptions,
   onOpenChange,
   onSaved,
 }: {
   organizationId: string | null
   member: MemberDTO | null
+  initialOutletId: string | null
   isLastOwner: boolean
+  outletOptions: readonly SelectOption<string>[]
   onOpenChange: (open: boolean) => void
   onSaved: (text: string) => void
 }) {
+  const updateMember = useUpdateMember()
   const {
     fullName,
     email,
@@ -340,7 +453,6 @@ function EditMemberDialog({
     isPending,
     togglePasswordVisibility,
     changeDialogOpen,
-    submitEditMember,
     updateFullName,
     updateEmail,
     updateRole,
@@ -351,14 +463,70 @@ function EditMemberDialog({
     onOpenChange,
     onSaved,
   })
+  const [outletId, setOutletId] = useState(initialOutletId ?? NO_OUTLET_VALUE)
+  const [formError, setFormError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
 
+  async function submitEditMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!member) return
+    const parsed = validateMemberUpdate(
+      { fullName, email, password, role: roleValue },
+      { fullName: member.fullName, email: member.email, role: member.role },
+    )
+    if (!parsed.ok && Object.keys(parsed.errors).length > 0 && !parsed.errors.form) {
+      setFormError(
+        parsed.errors.email ??
+          parsed.errors.fullName ??
+          parsed.errors.password ??
+          parsed.errors.role ??
+          'Periksa formulir',
+      )
+      return
+    }
+    const nextOutletId = outletId === NO_OUTLET_VALUE ? null : outletId
+    if (OPERATIONAL_ROLES.has(roleValue) && !nextOutletId) {
+      setFormError('Role operasional wajib terikat ke outlet')
+      return
+    }
+
+    const outletChanged = nextOutletId !== (initialOutletId ?? null)
+    const body: UpdateMemberRequestBodyDTO = {
+      ...(parsed.ok ? parsed.value : {}),
+      ...(outletChanged ? { outletId: nextOutletId } : {}),
+    }
+
+    if (Object.keys(body).length === 0) {
+      setFormError('Tidak ada perubahan untuk disimpan')
+      return
+    }
+
+    setSubmitting(true)
+    setFormError(null)
+    try {
+      await updateMember.mutateAsync({
+        params: { membershipId: member.id, organizationId },
+        body,
+      })
+      onSaved('Data pengguna diperbarui')
+      onOpenChange(false)
+    } catch (error) {
+      setFormError(
+        error instanceof ApiClientRequestError ? error.message : 'Data pengguna gagal diperbarui',
+      )
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const busy = isPending || submitting
   const dialogTitle = member ? `Edit ${member.fullName?.trim() || member.email}` : 'Edit pengguna'
   const roleHelperText = isLastOwner ? 'Minimal harus ada satu owner di organisasi.' : undefined
   const dialogFooter = (
     <FormDialogFooter
       formId="edit-member-form"
       submitLabel="Simpan"
-      loading={isPending}
+      loading={busy}
       onCancel={() => onOpenChange(false)}
     />
   )
@@ -375,7 +543,7 @@ function EditMemberDialog({
         className="flex flex-col gap-4"
         onSubmit={(event) => void submitEditMember(event)}
       >
-        <FormErrorAlert message={errors.form} />
+        <FormErrorAlert message={formError ?? errors.form} />
         <FormField
           label="Nama lengkap"
           htmlFor="member-edit-full-name"
@@ -386,7 +554,7 @@ function EditMemberDialog({
             id="member-edit-full-name"
             value={fullName}
             autoComplete="name"
-            disabled={isPending}
+            disabled={busy}
             onChange={(event) => updateFullName(event.target.value)}
           />
         </FormField>
@@ -396,7 +564,7 @@ function EditMemberDialog({
             type="email"
             value={email}
             autoComplete="email"
-            disabled={isPending}
+            disabled={busy}
             onChange={(event) => updateEmail(event.target.value)}
           />
         </FormField>
@@ -412,9 +580,24 @@ function EditMemberDialog({
             ariaLabel="Peran pengguna"
             options={ROLE_OPTIONS}
             value={roleValue}
-            disabled={isPending || isLastOwner}
+            disabled={busy || isLastOwner}
             ariaInvalid={Boolean(errors.role)}
             onValueChange={updateRole}
+          />
+        </FormField>
+        <FormField
+          label="Outlet"
+          htmlFor="member-edit-outlet"
+          required={OPERATIONAL_ROLES.has(roleValue)}
+          helperText="Wajib untuk kasir, workshop, dan kurir."
+        >
+          <SimpleSelect
+            id="member-edit-outlet"
+            ariaLabel="Outlet pengguna"
+            options={outletOptions}
+            value={outletId}
+            disabled={busy}
+            onValueChange={setOutletId}
           />
         </FormField>
         <FormField
@@ -427,7 +610,7 @@ function EditMemberDialog({
             value={password}
             autoComplete="new-password"
             placeholder="Kosongkan jika tidak diubah"
-            disabled={isPending}
+            disabled={busy}
             isPasswordVisible={isPasswordVisible}
             onTogglePasswordVisibility={togglePasswordVisibility}
             onChange={(event) => updatePassword(event.target.value)}

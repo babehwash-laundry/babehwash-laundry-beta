@@ -26,12 +26,31 @@ export function RequireRole({
   role,
   action,
   children,
+  allowedRoles,
 }: {
   role: RoleDTO | null
-  action: AppAction
+  action?: AppAction
+  allowedRoles?: readonly RoleDTO[]
   children: ReactNode
 }) {
-  if (!can(role, action)) return <Forbidden />
+  if (allowedRoles && role && !allowedRoles.includes(role)) {
+    return <Forbidden />
+  }
+  if (action && !can(role, action)) return <Forbidden />
+  if (!action && !allowedRoles) return <Forbidden />
+  return children
+}
+
+export function RequireAnyRole({
+  role,
+  roles,
+  children,
+}: {
+  role: RoleDTO | null
+  roles: readonly RoleDTO[]
+  children: ReactNode
+}) {
+  if (!role || !roles.includes(role)) return <Forbidden />
   return children
 }
 

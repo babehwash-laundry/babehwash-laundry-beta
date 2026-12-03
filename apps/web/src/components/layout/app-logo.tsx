@@ -22,7 +22,7 @@ export function AppLogoMark({
         className,
       )}
     >
-      {'Babehwash Laundry Beta'.slice(0, 1).toUpperCase()}
+      BW
     </span>
   )
 }
