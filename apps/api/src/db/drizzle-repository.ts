@@ -1,8 +1,18 @@
+import { createDrizzleCustomersRepository } from '../repositories/customers/createDrizzleCustomersRepository'
+import { createDrizzleDeliveriesRepository } from '../repositories/deliveries'
 import { findAuditLogList } from '../repositories/audit-logs/findAuditLogList'
 import { createMember } from '../repositories/members/createMember'
 import { deleteMember } from '../repositories/members/deleteMember'
 import { findMemberList } from '../repositories/members/findMemberList'
+import { findMembershipOutletBindings } from '../repositories/members/findMembershipOutletBindings'
 import { updateMember } from '../repositories/members/updateMember'
+import {
+  createNotificationLog,
+  findNotificationLogListByOrder,
+  findOrderReceiptContext,
+} from '../repositories/notifications'
+import { createDrizzleOrdersRepository } from '../repositories/orders/createDrizzleOrdersRepository'
+import { createDrizzleProductionRepository } from '../repositories/production'
 import { findMemberAvatarByUser } from '../repositories/users/findMemberAvatarByUser'
 import { findUserAvatarById } from '../repositories/users/findUserAvatarById'
 import { updateUserAvatarObjectKey } from '../repositories/users/updateUserAvatarObjectKey'
@@ -25,6 +35,18 @@ export function createDrizzleRepository(db: Database): AppRepository {
       updateMember({ db, organizationId, memberId, input, actor }),
     deleteMember: (organizationId, memberId, actor) =>
       deleteMember({ db, organizationId, memberId, actor }),
+    listMembershipOutletBindings: (userId) => findMembershipOutletBindings({ db, userId }),
     listAuditLogs: (organizationId, query) => findAuditLogList({ db, organizationId, query }),
+    customers: createDrizzleCustomersRepository(db),
+    orders: createDrizzleOrdersRepository(db),
+    production: createDrizzleProductionRepository(db),
+    deliveries: createDrizzleDeliveriesRepository(db),
+    notifications: {
+      createNotificationLog: (input) => createNotificationLog({ db, input }),
+      listNotificationLogsByOrder: (organizationId, orderId) =>
+        findNotificationLogListByOrder({ db, organizationId, orderId }),
+      findOrderReceiptContext: (organizationId, orderId) =>
+        findOrderReceiptContext({ db, organizationId, orderId }),
+    },
   }
 }

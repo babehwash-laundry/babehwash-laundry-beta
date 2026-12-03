@@ -1,8 +1,5 @@
-import type {
-  MemberDTO,
-  UpdateMemberRequestBodyDTO,
-} from '@babehwash-laundry-beta/shared/contracts'
-import { and, eq, ne, sql, type SQL } from 'drizzle-orm'
+import type { UpdateMemberRequestBodyDTO } from '@babehwash-laundry-beta/shared/contracts'
+import { and, eq, isNull, ne, sql, type SQL } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import {
   actorUserIdOf,
@@ -10,10 +7,13 @@ import {
   writeAuditLog,
   type DbExecutor,
 } from '../../db/repository-helpers'
-import { memberships, users, type CreateUserRowDTO } from '../../db/schema'
+import { memberships, outlets, users, type CreateUserRowDTO } from '../../db/schema'
 import { buildAvatarFields, memberSnapshot, type AuditActor } from '../../db/types'
 import { isConstraintError, RepositoryError } from '../../http/errors'
 import { hasFullAuthSchema } from './createMember'
+import type { OrganizationMemberDTO } from './findMemberList'
+
+export type UpdateMemberInput = UpdateMemberRequestBodyDTO
 
 export async function assertAnotherOwnerRemains({
   executor,
@@ -37,7 +37,7 @@ export async function assertAnotherOwnerRemains({
   }
 }
 
-/** Updates a member's role, profile, and auth credentials while preserving at least one owner. */
+/** Updates a member's role, profile, outlet binding, and auth credentials while preserving at least one owner. */
 export async function updateMember({
   db,
   organizationId,
@@ -48,9 +48,9 @@ export async function updateMember({
   db: Database
   organizationId: string
   memberId: string
-  input: UpdateMemberRequestBodyDTO
+  input: UpdateMemberInput
   actor?: AuditActor | undefined
-}): Promise<MemberDTO | null> {
+}): Promise<OrganizationMemberDTO | null> {
   const actorUserId = actorUserIdOf({ actor })
   return db.transaction(async (tx) => {
     const current = await tx.query.memberships.findFirst({
@@ -59,6 +59,7 @@ export async function updateMember({
         id: true,
         role: true,
         userId: true,
+        outletId: true,
       },
       with: {
         user: {
@@ -77,6 +78,20 @@ export async function updateMember({
         organizationId,
         membershipId: current.id,
       })
+    }
+
+    if (input.outletId) {
+      const outlet = await tx.query.outlets.findFirst({
+        where: and(
+          eq(outlets.id, input.outletId),
+          eq(outlets.organizationId, organizationId),
+          isNull(outlets.deletedAt),
+        ),
+        columns: { id: true },
+      })
+      if (!outlet) {
+        throw new RepositoryError('not_found', 'Outlet tidak ditemukan')
+      }
     }
 
     const normalizedEmail = input.email !== undefined ? input.email.trim().toLowerCase() : undefined
@@ -108,15 +123,27 @@ export async function updateMember({
 
     try {
       let updatedRole = current.role
+      let updatedOutletId = current.outletId ?? null
+      const membershipPatch: {
+        role?: typeof current.role
+        outletId?: string | null
+        updatedBy: string | null
+      } = { updatedBy: actorUserId }
+      if (input.role !== undefined && input.role !== current.role) {
+        membershipPatch.role = input.role
+      }
+      if (input.outletId !== undefined) {
+        membershipPatch.outletId = input.outletId
+      }
       const updatedMembershipList = await tx
         .update(memberships)
-        .set({
-          ...(input.role !== undefined && input.role !== current.role ? { role: input.role } : {}),
-          updatedBy: actorUserId,
-        })
+        .set(membershipPatch)
         .where(and(eq(memberships.organizationId, organizationId), eq(memberships.id, memberId)))
-        .returning({ role: memberships.role })
-      if (updatedMembershipList[0]) updatedRole = updatedMembershipList[0].role
+        .returning({ role: memberships.role, outletId: memberships.outletId })
+      if (updatedMembershipList[0]) {
+        updatedRole = updatedMembershipList[0].role
+        updatedOutletId = updatedMembershipList[0].outletId ?? null
+      }
 
       const userUpdatePayload: Partial<CreateUserRowDTO> = {
         updatedBy: actorUserId,
@@ -204,11 +231,12 @@ export async function updateMember({
         },
       })
 
-      const updated: MemberDTO = {
+      const updated: OrganizationMemberDTO = {
         id: current.id,
         organizationId,
         userId: current.userId,
         role: updatedRole,
+        outletId: updatedOutletId,
         email: profile?.email ?? normalizedEmail ?? current.user.email,
         fullName:
           profile?.fullName !== undefined
@@ -236,6 +264,7 @@ export async function updateMember({
           email: current.user.email,
           fullName: current.user.fullName,
           role: current.role,
+          outletId: current.outletId ?? null,
         }),
         afterData: memberSnapshot(updated),
         metadata: input.password !== undefined ? { passwordChanged: true } : null,

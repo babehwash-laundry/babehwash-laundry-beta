@@ -15,6 +15,11 @@ export type ApiEnv = {
     }
     RESEND_API_KEY?: string
     MAIL_FROM?: string
+    /**
+     * Fonnte WhatsApp gateway token. Optional for unit tests and dry-run;
+     * required when sending real WhatsApp notifications.
+     */
+    FONNTE_TOKEN?: string
     UPLOADS_BUCKET?: R2Bucket
     RECEIPTS_BUCKET?: R2Bucket
     IMAGES?: ImagesBinding

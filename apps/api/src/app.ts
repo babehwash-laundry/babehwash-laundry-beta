@@ -18,8 +18,16 @@ import {
 import { observability, reportError } from './middleware/observability'
 import { rateLimit } from './middleware/rate-limit'
 import { coreRoutes } from './routes/core'
+import { customersRoutes } from './routes/customers'
+import { deliveriesRoutes } from './routes/deliveries'
 import { healthRoutes } from './routes/health'
+import { inventoryRoutes } from './routes/inventory'
+import { masterRoutes } from './routes/master'
 import { meRoutes } from './routes/me'
+import { notificationRoutes } from './routes/notifications'
+import { ordersRoutes, publicReceiptRoutes } from './routes/orders'
+import { outletRoutes } from './routes/outlets'
+import { productionRoutes } from './routes/production'
 
 const defaultWebOrigins = ['http://localhost:3760', 'http://127.0.0.1:3760']
 
@@ -31,6 +39,18 @@ function webOrigins(raw: string | undefined) {
       .filter((origin) => origin.length > 0) ?? []
 
   return parsed.length > 0 ? parsed : defaultWebOrigins
+}
+
+function mountOrganizationDomainRoutes(organization: Hono<ApiEnv>) {
+  organization.route('/', coreRoutes)
+  organization.route('/outlets', outletRoutes)
+  organization.route('/', masterRoutes)
+  organization.route('/inventory', inventoryRoutes)
+  organization.route('/', customersRoutes)
+  organization.route('/', ordersRoutes)
+  organization.route('/', productionRoutes)
+  organization.route('/', deliveriesRoutes)
+  organization.route('/', notificationRoutes)
 }
 
 export function createApp(options?: {
@@ -105,12 +125,9 @@ export function createApp(options?: {
       return
     }
 
-    const isGetMe = c.req.method === 'GET' && c.req.path === '/me'
-    if (!isGetMe) {
-      const database = c.get('getDatabase')()
-      if (database) {
-        c.set('repository', createDrizzleRepository(database.db))
-      }
+    const database = c.get('getDatabase')()
+    if (database) {
+      c.set('repository', createDrizzleRepository(database.db))
     }
 
     await next()
@@ -120,17 +137,7 @@ export function createApp(options?: {
   app.use('/me/*', injectMeRepository)
   app.route('/', meRoutes)
 
-  const organization = new Hono<ApiEnv>()
-  organization.use('*', async (c, next) => {
-    const organizationId = z.uuid().safeParse(c.req.param('organizationId'))
-    if (!organizationId.success) {
-      return c.json(errorBody('validation_error', 'organizationId: uuid tidak valid'), 400)
-    }
-    await next()
-  })
-  organization.use('*', requirePrincipal())
-  organization.use('*', requireOrganizationMember())
-  organization.use('*', async (c, next) => {
+  const injectOrganizationRepository: MiddlewareHandler<ApiEnv> = async (c, next) => {
     if (options?.repository) {
       c.set('repository', options.repository)
       await next()
@@ -144,10 +151,42 @@ export function createApp(options?: {
 
     c.set('repository', createDrizzleRepository(database.db))
     await next()
-  })
-  organization.route('/', coreRoutes)
+  }
 
+  const organization = new Hono<ApiEnv>()
+  organization.use('*', async (c, next) => {
+    const organizationId = z.uuid().safeParse(c.req.param('organizationId'))
+    if (!organizationId.success) {
+      return c.json(errorBody('validation_error', 'organizationId: uuid tidak valid'), 400)
+    }
+    await next()
+  })
+  organization.use('*', requirePrincipal())
+  organization.use('*', requireOrganizationMember())
+  organization.use('*', injectOrganizationRepository)
+  mountOrganizationDomainRoutes(organization)
+
+  // Legacy org paths used by the web proxy (`/api/organizations/...` → `/organizations/...`).
   app.route('/organizations/:organizationId', organization)
+  // Wave 3 `/api/v1` mount for laundry domain routes.
+  app.route('/api/v1/organizations/:organizationId', organization)
+
+  const injectPublicRepository: MiddlewareHandler<ApiEnv> = async (c, next) => {
+    if (options?.repository) {
+      c.set('repository', options.repository)
+      await next()
+      return
+    }
+    const database = c.get('getDatabase')()
+    if (database) {
+      c.set('repository', createDrizzleRepository(database.db))
+    }
+    await next()
+  }
+
+  app.use('/api/v1/public/receipts', injectPublicRepository)
+  app.use('/api/v1/public/receipts/*', injectPublicRepository)
+  app.route('/api/v1/public/receipts', publicReceiptRoutes)
 
   app.notFound((c) => c.json(errorBody('not_found', 'Endpoint tidak ditemukan'), 404))
   app.onError((err, c) => {

@@ -165,7 +165,29 @@ meRoutes.get(mePath, async (c) => {
   const auth = await authenticatePrincipal(c)
   if (!auth.ok) return auth.response
 
-  const body = MeResponseDTOSchema.safeParse(auth.principal)
+  let memberships = auth.principal.memberships
+  const repository = c.var.repository
+  if (repository) {
+    try {
+      const bindings = await repository.listMembershipOutletBindings(auth.principal.user.id)
+      const outletByOrganizationId = new Map(
+        bindings.map((binding) => [binding.organizationId, binding.outletId] as const),
+      )
+      memberships = auth.principal.memberships.map((membership) => ({
+        ...membership,
+        outletId: outletByOrganizationId.has(membership.organizationId)
+          ? (outletByOrganizationId.get(membership.organizationId) ?? null)
+          : (membership.outletId ?? null),
+      }))
+    } catch {
+      // Fall back to principal memberships when enrichment is unavailable.
+    }
+  }
+
+  const body = MeResponseDTOSchema.safeParse({
+    ...auth.principal,
+    memberships,
+  })
   if (!body.success) {
     return c.json(errorBody('internal_error', 'Respons API tidak sesuai kontrak'), 500)
   }

@@ -1,8 +1,7 @@
-import type { MemberDTO } from '@babehwash-laundry-beta/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { memberships } from '../../db/schema'
-import { toMemberDTO } from './findMemberList'
+import { toMemberDTO, type OrganizationMemberDTO } from './findMemberList'
 
 /** Finds a single organization member by membership ID including user profile and avatar fields. */
 export async function findMemberById({
@@ -13,7 +12,7 @@ export async function findMemberById({
   db: Database
   organizationId: string
   memberId: string
-}): Promise<MemberDTO | null> {
+}): Promise<OrganizationMemberDTO | null> {
   const membershipRow = await db.query.memberships.findFirst({
     where: and(eq(memberships.organizationId, organizationId), eq(memberships.id, memberId)),
     columns: {
@@ -21,6 +20,7 @@ export async function findMemberById({
       organizationId: true,
       userId: true,
       role: true,
+      outletId: true,
     },
     with: {
       user: {
@@ -40,6 +40,7 @@ export async function findMemberById({
     organizationId: membershipRow.organizationId,
     userId: membershipRow.userId,
     role: membershipRow.role,
+    outletId: membershipRow.outletId ?? null,
     user: membershipRow.user,
   })
 }
