@@ -695,6 +695,72 @@ export function formatMaskedSecretLine(prompt, valueLength, columns = 80) {
 }
 
 /**
+ * Word-wrap text cleanly to `columns` without splitting inside a single word or URL.
+ */
+export function wrapTerminalText(text, columns = 80) {
+  const maxWidth = Math.max(24, Number(columns) || 80)
+  return String(text ?? '')
+    .split('\n')
+    .map((paragraph) => {
+      const words = paragraph.trim().split(/\s+/).filter(Boolean)
+      if (words.length === 0) return ''
+      const lines = []
+      let current = words[0]
+      for (let i = 1; i < words.length; i += 1) {
+        const word = words[i]
+        if (current.length + 1 + word.length <= maxWidth) {
+          current += ` ${word}`
+        } else {
+          lines.push(current)
+          current = word
+        }
+      }
+      lines.push(current)
+      return lines.join('\n')
+    })
+    .join('\n')
+}
+
+/**
+ * Format a prompt so long questions or defaults wrap cleanly to the terminal viewport
+ * and place a short `  > ` input prompt on its own line.
+ */
+export function formatResponsivePrompt(
+  question,
+  suffix = '',
+  columns = 80,
+  { plainSuffix = suffix } = {},
+) {
+  const cols = Math.max(24, Number(columns) || 80)
+  const leadingMatch = String(question ?? '').match(/^(\n+)/)
+  const leadingNl = leadingMatch ? leadingMatch[1] : ''
+  const plainQuestion = String(question ?? '').slice(leadingNl.length)
+  const singleLineLen = plainQuestion.length + plainSuffix.length + 2
+
+  if (singleLineLen <= Math.max(24, cols - 16)) {
+    return { header: '', prompt: `${question}${suffix}: ` }
+  }
+
+  const wrappedQuestion = wrapTerminalText(plainQuestion, cols)
+  const wrappedLines = wrappedQuestion.split('\n')
+  const lastLineLen = wrappedLines[wrappedLines.length - 1]?.length ?? 0
+
+  let headerBody = wrappedQuestion
+  if (plainSuffix.trim()) {
+    if (lastLineLen + plainSuffix.length <= cols) {
+      headerBody = `${wrappedQuestion}${suffix}`
+    } else {
+      headerBody = `${wrappedQuestion}\n  ${suffix.trim()}`
+    }
+  }
+
+  return {
+    header: `${leadingNl}${headerBody}\n`,
+    prompt: '  > ',
+  }
+}
+
+/**
  * Create a single-readline prompter with a mutable stdout stream that masks
  * secret input with `*` and strips bracketed-paste delimiters without closing/re-opening stdin.
  */
@@ -735,9 +801,17 @@ export function createPrompter() {
     text(question, defaultValue = '') {
       const activeRl = ensureRl()
       muted = false
-      const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
+      const plainSuffix = defaultValue ? ` (${defaultValue})` : ''
+      const styledSuffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
+      const isTTY = Boolean(process.stdin.isTTY)
+      const { header, prompt } = isTTY
+        ? formatResponsivePrompt(question, styledSuffix, process.stdout.columns || 80, {
+            plainSuffix,
+          })
+        : { header: '', prompt: `${question}${styledSuffix}: ` }
+      if (header) process.stdout.write(header)
       return new Promise((resolveAnswer) => {
-        activeRl.question(`${question}${suffix}: `, (answer) => {
+        activeRl.question(prompt, (answer) => {
           resolveAnswer(answer.trim() || defaultValue)
         })
       })
@@ -746,8 +820,17 @@ export function createPrompter() {
       const activeRl = ensureRl()
       muted = false
       const hint = defaultYes ? 'Y/n' : 'y/N'
+      const plainSuffix = ` (${hint})`
+      const styledSuffix = ` ${C.dim}(${hint})${C.reset}`
+      const isTTY = Boolean(process.stdin.isTTY)
+      const { header, prompt } = isTTY
+        ? formatResponsivePrompt(question, styledSuffix, process.stdout.columns || 80, {
+            plainSuffix,
+          })
+        : { header: '', prompt: `${question}${styledSuffix}: ` }
+      if (header) process.stdout.write(header)
       return new Promise((resolveAnswer) => {
-        activeRl.question(`${question} ${C.dim}(${hint})${C.reset}: `, (answer) => {
+        activeRl.question(prompt, (answer) => {
           const normalized = answer.trim().toLowerCase()
           if (!normalized) return resolveAnswer(defaultYes)
           resolveAnswer(normalized === 'y' || normalized === 'yes')
@@ -758,19 +841,16 @@ export function createPrompter() {
       const activeRl = ensureRl()
       return new Promise((resolveAnswer) => {
         const isTTY = Boolean(process.stdin.isTTY)
-        const cols = process.stdout.columns || 80
-        const fullPrompt = `${question}: `
+        const { header, prompt } = isTTY
+          ? formatResponsivePrompt(question, '', process.stdout.columns || 80, { plainSuffix: '' })
+          : { header: '', prompt: `${question}: ` }
         if (isTTY) {
-          if (fullPrompt.length > Math.max(20, cols - 20)) {
-            process.stdout.write(`${question}\n`)
-            secretPrompt = '  > '
-          } else {
-            secretPrompt = fullPrompt
-          }
+          if (header) process.stdout.write(header)
+          secretPrompt = prompt
           process.stdout.write(secretPrompt)
           muted = true
         } else {
-          secretPrompt = fullPrompt
+          secretPrompt = prompt
         }
         activeRl.question(isTTY ? '' : secretPrompt, (answer) => {
           const clean = answer
