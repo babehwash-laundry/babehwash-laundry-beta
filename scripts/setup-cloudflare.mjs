@@ -115,17 +115,68 @@ export function parseWranglerWhoami(output) {
   return { authenticated, email, accounts }
 }
 
-function extractWranglerMeta(wranglerConfigContent) {
-  if (!wranglerConfigContent) {
-    return { workerName: '', hyperdriveId: '' }
+/**
+ * Find the `{ ... }` block following `"<key>": {` (JSONC aware: skips strings and comments).
+ */
+function findJsoncObjectRange(content, key, from = 0, until = content.length) {
+  const keyRegex = new RegExp(`"${key}"\\s*:\\s*\\{`, 'g')
+  keyRegex.lastIndex = from
+  const keyMatch = keyRegex.exec(content)
+  if (!keyMatch || keyMatch.index >= until) return null
+
+  const open = keyMatch.index + keyMatch[0].length - 1
+  let depth = 0
+  for (let i = open; i < until; i += 1) {
+    const ch = content[i]
+    if (ch === '"') {
+      i += 1
+      while (i < until && content[i] !== '"') {
+        if (content[i] === '\\') i += 1
+        i += 1
+      }
+    } else if (ch === '/' && content[i + 1] === '/') {
+      while (i < until && content[i] !== '\n') i += 1
+    } else if (ch === '/' && content[i + 1] === '*') {
+      const close = content.indexOf('*/', i + 2)
+      i = close === -1 ? until : close + 1
+    } else if (ch === '{') {
+      depth += 1
+    } else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return { start: open, end: i + 1 }
+    }
   }
-  const nameMatch = wranglerConfigContent.match(/"name"\s*:\s*"([^"]+)"/)
-  const hyperdriveMatch = wranglerConfigContent.match(
-    /"hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*"([^"]*)"/,
-  )
+  return null
+}
+
+/**
+ * Read the worker name (top-level) and the Hyperdrive ID from `env.staging`, falling back to the
+ * top-level binding only when the file has no `env.staging` block.
+ */
+export function extractWranglerMeta(wranglerConfigContent) {
+  if (!wranglerConfigContent) {
+    return { workerName: '', hyperdriveId: '', hasStagingEnv: false }
+  }
+  const envRange = findJsoncObjectRange(wranglerConfigContent, 'env')
+  const stagingRange = envRange
+    ? findJsoncObjectRange(wranglerConfigContent, 'staging', envRange.start, envRange.end)
+    : null
+
+  const hyperdriveRegex = /"hyperdrive"\s*:\s*\[[\s\S]*?"id"\s*:\s*"([^"]*)"/
+  const topLevel = stagingRange
+    ? wranglerConfigContent.slice(0, stagingRange.start) +
+      wranglerConfigContent.slice(stagingRange.end)
+    : wranglerConfigContent
+  const hyperdriveScope = stagingRange
+    ? wranglerConfigContent.slice(stagingRange.start, stagingRange.end)
+    : topLevel
+
+  const nameMatch = topLevel.match(/"name"\s*:\s*"([^"]+)"/)
+  const hyperdriveMatch = hyperdriveScope.match(hyperdriveRegex)
   return {
     workerName: nameMatch ? nameMatch[1] : '',
     hyperdriveId: hyperdriveMatch ? hyperdriveMatch[1] : '',
+    hasStagingEnv: Boolean(stagingRange),
   }
 }
 
@@ -182,13 +233,13 @@ export function inspectCloudflareSetupState({
       items.push({
         area: 'apps/api/wrangler.jsonc',
         status: 'warn',
-        detail: `Worker "${meta.workerName || 'unknown'}" Hyperdrive ID is still a placeholder; run setup:staging next.`,
+        detail: `Worker "${meta.workerName || 'unknown'}" staging Hyperdrive ID (env.staging) is still a placeholder; run setup:staging next.`,
       })
     } else {
       items.push({
         area: 'apps/api/wrangler.jsonc',
         status: 'ok',
-        detail: `Worker "${meta.workerName || 'unknown'}" Hyperdrive ID configured`,
+        detail: `Worker "${meta.workerName || 'unknown'}" staging Hyperdrive ID configured`,
       })
     }
   }

@@ -30,26 +30,26 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 
 ## Available Commands
 
-| Command                    | Purpose                                                                            |
-| :------------------------- | :--------------------------------------------------------------------------------- |
-| `bun run dev`              | Start web (`:3760`) and API (`:3761`) servers in parallel                          |
-| `bun run dev:web`          | Start only the TanStack Start web app                                              |
-| `bun run dev:api`          | Start only the Hono Cloudflare Worker API                                          |
-| `bun run build`            | Build all workspaces (`web` + `api` dry-run)                                       |
-| `bun run lint`             | Run `oxlint` across the repository                                                 |
-| `bun run lint:tw`          | Run Tailwind utility class checks                                                  |
-| `bun run format:check`     | Verify Prettier formatting                                                         |
-| `bun run typecheck`        | Generate TanStack routes and run `tsc --noEmit`                                    |
-| `bun run test`             | Run Vitest unit tests (isolated via in-memory repository)                          |
-| `bun run test:e2e`         | Run Playwright smoke E2E tests (run `bunx playwright install chromium` once first) |
-| `bun run db:generate`      | Generate Drizzle SQL migrations from schema changes                                |
-| `bun run db:migrate`       | Apply pending Drizzle migrations to the configured database                        |
-| `bun run db:seed`          | Run the database seed script                                                       |
-| `bun run setup:staging`    | Interactive setup for local env, Hyperdrive, and R2                                |
-| `bun run setup:prod`       | Configure Cloudflare Worker and GitHub Actions production secrets                  |
-| `bun run setup:check`      | Read-only check of local environment readiness                                     |
-| `bun run setup:github`     | Configure GitHub SSH, remote, and `main`/`staging` branch protection               |
-| `bun run setup:cloudflare` | Configure Wrangler multi-account auth profile                                      |
+| Command                    | Purpose                                                                                    |
+| :------------------------- | :----------------------------------------------------------------------------------------- |
+| `bun run dev`              | Start web (`:3760`) and API (`:3761`) servers in parallel                                  |
+| `bun run dev:web`          | Start only the TanStack Start web app                                                      |
+| `bun run dev:api`          | Start only the Hono Cloudflare Worker API                                                  |
+| `bun run build`            | Build all workspaces (`web` + `api` dry-run)                                               |
+| `bun run lint`             | Run `oxlint` across the repository                                                         |
+| `bun run lint:tw`          | Run Tailwind utility class checks                                                          |
+| `bun run format:check`     | Verify Prettier formatting                                                                 |
+| `bun run typecheck`        | Generate TanStack routes and run `tsc --noEmit`                                            |
+| `bun run test`             | Run Vitest unit tests (isolated via in-memory repository)                                  |
+| `bun run test:e2e`         | Run Playwright smoke E2E tests (run `bunx playwright install chromium` once first)         |
+| `bun run db:generate`      | Generate Drizzle SQL migrations from schema changes                                        |
+| `bun run db:migrate`       | Apply pending Drizzle migrations to the configured database                                |
+| `bun run db:seed`          | Run the database seed script                                                               |
+| `bun run setup:staging`    | Interactive setup for local env, `env.staging` Hyperdrive/R2, and optional staging secrets |
+| `bun run setup:prod`       | Configure Cloudflare Worker and GitHub Actions production secrets                          |
+| `bun run setup:check`      | Read-only check of local environment readiness                                             |
+| `bun run setup:github`     | Configure GitHub SSH, remote, and `main`/`staging` branch protection                       |
+| `bun run setup:cloudflare` | Configure Wrangler multi-account auth profile                                              |
 
 ## Included Features & Patterns
 

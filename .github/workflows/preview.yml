@@ -58,13 +58,13 @@ jobs:
           if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
             ALIAS="pr-${PR_NUMBER}"
 
-            echo "Uploading @babehwash-laundry-beta/api preview version (${ALIAS})..."
+            echo "Uploading @starter/api preview version (${ALIAS})..."
             bun --cwd apps/api wrangler versions upload \
               --preview-alias "${ALIAS}" \
               --tag "${ALIAS}" \
               --message "Preview PR #${PR_NUMBER}"
 
-            echo "Uploading @babehwash-laundry-beta/web preview version (${ALIAS})..."
+            echo "Uploading @starter/web preview version (${ALIAS})..."
             bun --cwd apps/web wrangler versions upload \
               --preview-alias "${ALIAS}" \
               --tag "${ALIAS}" \
@@ -73,7 +73,7 @@ jobs:
             {
               echo "- **Mode**: Live Cloudflare Preview Upload"
               echo "- **Preview Alias**: \`${ALIAS}\`"
-              echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@babehwash-laundry-beta/api\`), \`babehwash-laundry-beta-web\` (\`@babehwash-laundry-beta/web\`)"
+              echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@starter/api\`), \`babehwash-laundry-beta-web\` (\`@starter/web\`)"
               echo "- **Status**: Versi preview berhasil diunggah via \`wrangler versions upload\`."
             } >> "$GITHUB_STEP_SUMMARY"
           else
@@ -84,12 +84,12 @@ jobs:
 
             {
               echo "- **Mode**: Bundle Verification Dry-Run (\`wrangler deploy --dry-run\`)"
-              echo "- **Status**: \`@babehwash-laundry-beta/api\` dan \`@babehwash-laundry-beta/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
+              echo "- **Status**: \`@starter/api\` dan \`@starter/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
               echo "- **Catatan**: Secret Cloudflare belum dikonfigurasi pada repositori, sehingga upload preview dilewati secara aman."
               echo ""
               echo "### Langkah Konfigurasi Secret Cloudflare"
               echo "Tambahkan Repository Secrets berikut di **Settings -> Secrets and variables -> Actions**:"
-              echo "1. \`CLOUDFLARE_API_TOKEN\` — API token dengan izin **Workers Scripts: Edit**."
+              echo "1. \`CLOUDFLARE_API_TOKEN\` — **Account API Token** (Manage Account -> Account API Tokens -> Create Token) dengan template **Edit Cloudflare Workers**. Deploy Worker baru pertama kali butuh scope account/product-level Admin; tambahkan \`Zone -> Workers Routes: Write\` jika memakai custom domain/route."
               echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare Workers Anda."
               echo "3. *(Opsional untuk frontend preview)* \`PREVIEW_SUPABASE_PUBLISHABLE_KEY\` (Secret, format \`sb_publishable_...\`) serta \`PREVIEW_VITE_API_URL\` dan \`PREVIEW_VITE_SUPABASE_URL\` (Repository Variables)."
             } >> "$GITHUB_STEP_SUMMARY"

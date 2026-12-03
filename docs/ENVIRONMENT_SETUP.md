@@ -13,10 +13,10 @@ Panduan ini menjelaskan cara menyiapkan environment variable dan secret untuk **
 Daripada mengedit file `.env` dan `wrangler.jsonc` satu per satu secara manual, jalankan CLI interaktif bawaan langsung di terminal Anda sendiri (password & token di-_mask_ dan tidak pernah masuk ke chat AI):
 
 ```bash
-# Gate #1 — Setup lokal + Staging (env lokal, auto URL-encode DB password, Hyperdrive + wrangler.jsonc, R2)
+# Gate #1 — Setup lokal + Staging (env lokal, auto URL-encode DB password, Hyperdrive env.staging, R2 staging, + opsi push secret staging ke Worker & GitHub Actions)
 bun run setup:staging
 
-# Gate #2 — Setup Production (Cloudflare Worker runtime secrets + GitHub Actions secrets/variables)
+# Gate #2 — Setup Production (Hyperdrive top-level, Cloudflare Worker runtime secrets + GitHub Actions secrets/variables)
 bun run setup:prod
 
 # Verifikasi kesiapan lokal (read-only, tidak mencetak nilai secret)
@@ -155,13 +155,23 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 
 ### Repository Secrets (Wajib untuk Production Deploy `main`)
 
-| Secret                          | Cara Mendapatkan                                                                                       |
-| :------------------------------ | :----------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`          | **Cloudflare Dashboard → My Profile → API Tokens → Create Token** (template _Edit Cloudflare Workers_) |
-| `CLOUDFLARE_ACCOUNT_ID`         | **Cloudflare Dashboard → Workers & Pages → Overview** (panel kanan **Account ID**)                     |
-| `PROD_SUPABASE_URL`             | **Supabase Production → Project Settings → API Keys → Project URL**                                    |
-| `PROD_SUPABASE_PUBLISHABLE_KEY` | **Supabase Production → Project Settings → API Keys → Publishable key (`sb_publishable_...`)**         |
-| `PROD_DATABASE_URL`             | **Supabase Production → Connect → Session pooler (`:5432`)** (password sudah di-URL-encode)            |
+| Secret                          | Cara Mendapatkan                                                                                                                                                                                                                                                                                                                                                                       |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`          | **Cloudflare Dashboard → Manage Account → Account API Tokens → Create Token** (template _Edit Cloudflare Workers_; deploy Worker baru pertama kali butuh scope account/product-level Admin, dan custom domain/route butuh `Zone → Workers Routes: Write`). Lihat [Cloudflare Account API Tokens](https://developers.cloudflare.com/fundamentals/api/get-started/account-owned-tokens/) |
+| `CLOUDFLARE_ACCOUNT_ID`         | **Cloudflare Dashboard → Workers & Pages → Overview** (panel kanan **Account ID**)                                                                                                                                                                                                                                                                                                     |
+| `PROD_SUPABASE_URL`             | **Supabase Production → Project Settings → API Keys → Project URL**                                                                                                                                                                                                                                                                                                                    |
+| `PROD_SUPABASE_PUBLISHABLE_KEY` | **Supabase Production → Project Settings → API Keys → Publishable key (`sb_publishable_...`)**                                                                                                                                                                                                                                                                                         |
+| `PROD_MIGRATE_DATABASE_URL`     | **Supabase Production → Connect → Session pooler (`:5432`)** (password sudah di-URL-encode)                                                                                                                                                                                                                                                                                            |
+
+### Repository Secrets & Variables (Opsional untuk Staging Deploy `staging`)
+
+| Nama                               | Jenis    | Keterangan                                                                                                 |
+| :--------------------------------- | :------- | :--------------------------------------------------------------------------------------------------------- |
+| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging (atau fallback Variable `PREVIEW_VITE_SUPABASE_URL`)                                  |
+| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key (`sb_publishable_...`) Supabase Staging (atau fallback `PREVIEW_SUPABASE_PUBLISHABLE_KEY`) |
+| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | **Supabase Staging → Connect → Session pooler (`:5432`)** (wajib jika `ENABLE_DB_MIGRATE=true`)            |
+| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional, default `/api` via Service Binding)                                             |
+| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy di `deploy-staging.yml` dan `deploy.yml`          |
 
 ### Repository Secrets & Variables (Opsional untuk PR Preview)
 

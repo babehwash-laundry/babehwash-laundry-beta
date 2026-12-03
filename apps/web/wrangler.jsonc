@@ -13,4 +13,14 @@
   "observability": {
     "enabled": true,
   },
+  "env": {
+    "staging": {
+      "services": [
+        {
+          "binding": "API",
+          "service": "babehwash-laundry-beta-api-staging",
+        },
+      ],
+    },
+  },
 }
