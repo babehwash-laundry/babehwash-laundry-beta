@@ -1,19 +1,35 @@
 import { z } from 'zod/v4-mini'
 
 /** Peran keanggotaan organisasi. Sama dengan enum database `app_role`. */
-export const ROLE_LIST = ['owner', 'admin', 'viewer'] as const
+export const ROLE_LIST = ['owner', 'admin', 'cashier', 'workshop', 'courier', 'viewer'] as const
 
 export type RoleDTO = (typeof ROLE_LIST)[number]
 
 export const RoleDTOSchema = Object.assign(
-  z.union([z.literal('owner'), z.literal('admin'), z.literal('viewer')]),
+  z.union([
+    z.literal('owner'),
+    z.literal('admin'),
+    z.literal('cashier'),
+    z.literal('workshop'),
+    z.literal('courier'),
+    z.literal('viewer'),
+  ]),
   { options: ROLE_LIST },
 )
+
+/** Role yang mengelola master data, void, dan pengaturan organisasi. */
+export const MANAGEMENT_ROLE_LIST = ['owner', 'admin'] as const
+export type ManagementRoleDTO = (typeof MANAGEMENT_ROLE_LIST)[number]
+
+/** Role operasional lapangan (biasanya terikat outlet). */
+export const OPERATIONAL_ROLE_LIST = ['cashier', 'workshop', 'courier'] as const
+export type OperationalRoleDTO = (typeof OPERATIONAL_ROLE_LIST)[number]
 
 export const MembershipDTOSchema = z.object({
   organizationId: z.uuid(),
   organizationName: z.string().check(z.minLength(1)),
   role: RoleDTOSchema,
+  outletId: z.optional(z.nullable(z.uuid())),
 })
 
 export type MembershipDTO = z.infer<typeof MembershipDTOSchema>
@@ -92,6 +108,34 @@ export const mePath = '/me'
 export const BearerAuthorizationDTOSchema = z
   .string({ error: 'Header Authorization wajib' })
   .check(z.regex(/^Bearer\s+\S+$/, { error: 'Authorization harus berupa Bearer token' }))
+
+export function isManagementRole(role: RoleDTO | null | undefined): boolean {
+  return role === 'owner' || role === 'admin'
+}
+
+export function isOperationalRole(role: RoleDTO | null | undefined): boolean {
+  return role === 'cashier' || role === 'workshop' || role === 'courier'
+}
+
+export function canManageMasterData(role: RoleDTO | null | undefined): boolean {
+  return isManagementRole(role)
+}
+
+export function canSubmitPosOrder(role: RoleDTO | null | undefined): boolean {
+  return role === 'owner' || role === 'admin' || role === 'cashier'
+}
+
+export function canRunProduction(role: RoleDTO | null | undefined): boolean {
+  return role === 'owner' || role === 'admin' || role === 'workshop'
+}
+
+export function canRunDelivery(role: RoleDTO | null | undefined): boolean {
+  return role === 'owner' || role === 'admin' || role === 'cashier' || role === 'courier'
+}
+
+export function canApproveVoid(role: RoleDTO | null | undefined): boolean {
+  return isManagementRole(role)
+}
 
 /** Compatibility aliases kept until Task 15 removes barrel/legacy names. */
 export const RoleSchema = RoleDTOSchema

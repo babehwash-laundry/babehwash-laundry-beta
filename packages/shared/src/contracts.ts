@@ -1,6 +1,8 @@
 import { z } from 'zod/v4-mini'
 import { AvatarPresetDTOSchema, RoleDTOSchema } from './auth'
 
+export * from './laundry'
+
 const IsoDateDTOSchema = z
   .string()
   .check(z.regex(/^\d{4}-\d{2}-\d{2}$/, 'format tanggal YYYY-MM-DD'))
@@ -93,6 +95,7 @@ export const MemberDTOSchema = z.object({
   email: z.email(),
   fullName: z.nullable(z.string()),
   role: RoleDTOSchema,
+  outletId: z.nullable(z.uuid()),
   avatarPreset: z._default(AvatarPresetDTOSchema, 'preset-01'),
   hasCustomAvatar: z._default(z.boolean(), false),
   avatarUrl: z._default(z.nullable(z.string()), null),
@@ -110,6 +113,7 @@ export const CreateMemberRequestBodyDTOSchema = z.pipe(
     email: memberEmailSchema,
     password: MemberPasswordDTOSchema,
     role: RoleDTOSchema,
+    outletId: z.optional(z.nullable(z.uuid())),
   }),
   z.transform((value) => ({
     ...value,
@@ -126,6 +130,7 @@ export const UpdateMemberRequestBodyDTOSchema = z
     email: z.optional(memberEmailSchema),
     password: z.optional(MemberPasswordDTOSchema),
     role: z.optional(RoleDTOSchema),
+    outletId: z.optional(z.nullable(z.uuid())),
   })
   .check(
     z.refine((value) => Object.values(value).some((fieldValue) => fieldValue !== undefined), {

@@ -4,10 +4,18 @@ import {
   AVATAR_PRESETS,
   MeResponseSchema,
   MembershipSchema,
+  ROLE_LIST,
   RoleSchema,
   avatarPresetPath,
   avatarPresetSchema,
   bearerAuthorizationSchema,
+  canApproveVoid,
+  canManageMasterData,
+  canRunDelivery,
+  canRunProduction,
+  canSubmitPosOrder,
+  isManagementRole,
+  isOperationalRole,
   mePath,
   pickRandomAvatarPreset,
   roleSchema,
@@ -15,25 +23,68 @@ import {
 
 const organizationId = '10000000-0000-4000-8000-000000000001'
 const userId = '10000000-0000-4000-8000-000000000002'
+const outletId = '10000000-0000-4000-8000-000000000003'
 
 describe('auth contracts', () => {
-  it('RoleSchema is an alias for roleSchema and only contains owner, admin, viewer', () => {
+  it('RoleSchema covers six operational roles', () => {
     expect(RoleSchema).toBe(roleSchema)
-    expect(RoleSchema.options).toEqual(['owner', 'admin', 'viewer'])
+    expect(RoleSchema.options).toEqual([
+      'owner',
+      'admin',
+      'cashier',
+      'workshop',
+      'courier',
+      'viewer',
+    ])
+    expect(ROLE_LIST).toHaveLength(6)
+
+    for (const role of ROLE_LIST) {
+      expect(RoleSchema.safeParse(role).success).toBe(true)
+    }
+    expect(RoleSchema.safeParse('superadmin').success).toBe(false)
   })
 
-  it('MembershipSchema includes organization and role', () => {
+  it('MembershipSchema includes organization, role, and optional outletId', () => {
     expect(
       MembershipSchema.parse({
         organizationId,
-        organizationName: 'Starter Demo',
-        role: 'owner',
+        organizationName: 'Babehwash Laundry',
+        role: 'cashier',
+        outletId,
       }),
     ).toEqual({
       organizationId,
-      organizationName: 'Starter Demo',
-      role: 'owner',
+      organizationName: 'Babehwash Laundry',
+      role: 'cashier',
+      outletId,
     })
+
+    expect(
+      MembershipSchema.parse({
+        organizationId,
+        organizationName: 'Babehwash Laundry',
+        role: 'owner',
+        outletId: null,
+      }).outletId,
+    ).toBeNull()
+  })
+
+  it('role helpers map feature access for management and operational roles', () => {
+    expect(isManagementRole('owner')).toBe(true)
+    expect(isManagementRole('cashier')).toBe(false)
+    expect(isOperationalRole('workshop')).toBe(true)
+    expect(isOperationalRole('viewer')).toBe(false)
+
+    expect(canManageMasterData('admin')).toBe(true)
+    expect(canManageMasterData('cashier')).toBe(false)
+    expect(canSubmitPosOrder('cashier')).toBe(true)
+    expect(canSubmitPosOrder('courier')).toBe(false)
+    expect(canRunProduction('workshop')).toBe(true)
+    expect(canRunDelivery('courier')).toBe(true)
+    expect(canRunDelivery('cashier')).toBe(true)
+    expect(canRunDelivery('workshop')).toBe(false)
+    expect(canApproveVoid('owner')).toBe(true)
+    expect(canApproveVoid('cashier')).toBe(false)
   })
 
   it('MeResponseSchema accepts empty name, empty active organization, and applies avatar defaults', () => {
