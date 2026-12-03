@@ -10,96 +10,97 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
+  /* Babehwash Laundry — Fresh Cerulean on slate canvas */
   --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.148 0.004 228.8);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.148 0.004 228.8);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.148 0.004 228.8);
-  --primary: oklch(0.488 0.243 264.376);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.967 0.001 286.375);
-  --secondary-foreground: oklch(0.21 0.006 285.885);
-  --muted: oklch(0.963 0.002 197.1);
-  --muted-foreground: oklch(0.56 0.021 213.5);
-  --accent: oklch(0.963 0.002 197.1);
-  --accent-foreground: oklch(0.218 0.008 223.9);
-  --destructive: oklch(0.577 0.245 27.325);
+  --background: #f8fafc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #0284c7;
+  --primary-foreground: #ffffff;
+  --secondary: #e0f2fe;
+  --secondary-foreground: #0c4a6e;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e0f2fe;
+  --accent-foreground: #0c4a6e;
+  --destructive: #e11d48;
   --destructive-foreground: #ffffff;
-  --border: oklch(0.925 0.005 214.3);
-  --input: oklch(0.925 0.005 214.3);
-  --ring: oklch(0.723 0.014 214.4);
-  --income: #054d28;
-  --income-soft: #e2f6d5;
-  --destructive-soft: #fce8e8;
-  --success: #054d28;
-  --success-soft: #e2f6d5;
-  --info: #0b4c72;
-  --info-soft: #e0f7f7;
-  --capital: #0b4c72;
-  --capital-soft: #e0f7f7;
-  --warning: #7a4a00;
-  --warning-soft: #fff7d7;
-  --chart-1: oklch(0.879 0.169 91.605);
-  --chart-2: oklch(0.769 0.188 70.08);
-  --chart-3: oklch(0.666 0.179 58.318);
-  --chart-4: oklch(0.555 0.163 48.998);
-  --chart-5: oklch(0.473 0.137 46.201);
-  --sidebar: oklch(0.987 0.002 197.1);
-  --sidebar-foreground: oklch(0.148 0.004 228.8);
-  --sidebar-primary: oklch(0.546 0.245 262.881);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.963 0.002 197.1);
-  --sidebar-accent-foreground: oklch(0.218 0.008 223.9);
-  --sidebar-border: oklch(0.925 0.005 214.3);
-  --sidebar-ring: oklch(0.723 0.014 214.4);
+  --border: #e2e8f0;
+  --input: #e2e8f0;
+  --ring: #0284c7;
+  --income: #059669;
+  --income-soft: #d1fae5;
+  --destructive-soft: #ffe4e6;
+  --success: #059669;
+  --success-soft: #d1fae5;
+  --info: #0284c7;
+  --info-soft: #e0f2fe;
+  --capital: #0284c7;
+  --capital-soft: #e0f2fe;
+  --warning: #d97706;
+  --warning-soft: #fef3c7;
+  --chart-1: #0284c7;
+  --chart-2: #059669;
+  --chart-3: #d97706;
+  --chart-4: #0ea5e9;
+  --chart-5: #e11d48;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f172a;
+  --sidebar-primary: #0284c7;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e0f2fe;
+  --sidebar-accent-foreground: #0c4a6e;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #0284c7;
 }
 
 .dark {
-  --background: oklch(0.148 0.004 228.8);
-  --foreground: oklch(0.987 0.002 197.1);
-  --card: oklch(0.218 0.008 223.9);
-  --card-foreground: oklch(0.987 0.002 197.1);
-  --popover: oklch(0.218 0.008 223.9);
-  --popover-foreground: oklch(0.987 0.002 197.1);
-  --primary: oklch(0.424 0.199 265.638);
-  --primary-foreground: oklch(0.97 0.014 254.604);
-  --secondary: oklch(0.274 0.006 286.033);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.275 0.011 216.9);
-  --muted-foreground: oklch(0.723 0.014 214.4);
-  --accent: oklch(0.275 0.011 216.9);
-  --accent-foreground: oklch(0.987 0.002 197.1);
-  --destructive: oklch(0.704 0.191 22.216);
+  --background: #0f172a;
+  --foreground: #f8fafc;
+  --card: #1e293b;
+  --card-foreground: #f8fafc;
+  --popover: #1e293b;
+  --popover-foreground: #f8fafc;
+  --primary: #38bdf8;
+  --primary-foreground: #0f172a;
+  --secondary: #0c4a6e;
+  --secondary-foreground: #e0f2fe;
+  --muted: #1e293b;
+  --muted-foreground: #94a3b8;
+  --accent: #0c4a6e;
+  --accent-foreground: #e0f2fe;
+  --destructive: #fb7185;
   --destructive-foreground: #ffffff;
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.56 0.021 213.5);
-  --income: #6ee7a0;
-  --income-soft: #133320;
-  --destructive-soft: #3a1619;
-  --success: #6ee7a0;
-  --success-soft: #133320;
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 15%);
+  --ring: #38bdf8;
+  --income: #34d399;
+  --income-soft: #064e3b;
+  --destructive-soft: #4c0519;
+  --success: #34d399;
+  --success-soft: #064e3b;
   --info: #7dd3fc;
-  --info-soft: #102e40;
+  --info-soft: #0c4a6e;
   --capital: #7dd3fc;
-  --capital-soft: #102e40;
-  --warning: #fde047;
-  --warning-soft: #33290e;
-  --chart-1: oklch(0.879 0.169 91.605);
-  --chart-2: oklch(0.769 0.188 70.08);
-  --chart-3: oklch(0.666 0.179 58.318);
-  --chart-4: oklch(0.555 0.163 48.998);
-  --chart-5: oklch(0.473 0.137 46.201);
-  --sidebar: oklch(0.218 0.008 223.9);
-  --sidebar-foreground: oklch(0.987 0.002 197.1);
-  --sidebar-primary: oklch(0.623 0.214 259.815);
-  --sidebar-primary-foreground: oklch(0.97 0.014 254.604);
-  --sidebar-accent: oklch(0.275 0.011 216.9);
-  --sidebar-accent-foreground: oklch(0.987 0.002 197.1);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.56 0.021 213.5);
+  --capital-soft: #0c4a6e;
+  --warning: #fbbf24;
+  --warning-soft: #451a03;
+  --chart-1: #38bdf8;
+  --chart-2: #34d399;
+  --chart-3: #fbbf24;
+  --chart-4: #7dd3fc;
+  --chart-5: #fb7185;
+  --sidebar: #1e293b;
+  --sidebar-foreground: #f8fafc;
+  --sidebar-primary: #38bdf8;
+  --sidebar-primary-foreground: #0f172a;
+  --sidebar-accent: #0c4a6e;
+  --sidebar-accent-foreground: #e0f2fe;
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: #38bdf8;
 }
 
 @theme inline {
@@ -250,6 +251,52 @@
 
 @layer utilities {
   .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .surface-raised {
+    background-color: var(--card);
+    border: 1px solid color-mix(in srgb, var(--foreground) 8%, transparent);
+    box-shadow: 0 1px 2px 0 color-mix(in srgb, var(--foreground) 12%, transparent);
+  }
+}
+
+@media print {
+  @page {
+    margin: 4mm;
+  }
+
+  body {
+    background: white !important;
+    color: black !important;
+    font-size: 12px;
+  }
+
+  .no-print,
+  [data-slot='sidebar'],
+  [data-slot='sidebar-wrapper'],
+  header,
+  nav {
+    display: none !important;
+  }
+
+  .print-thermal-58 {
+    width: 58mm;
+    max-width: 58mm;
+  }
+
+  .print-thermal-80 {
+    width: 80mm;
+    max-width: 80mm;
+  }
+
+  .print-thermal-58,
+  .print-thermal-80 {
     font-variant-numeric: tabular-nums;
   }
 }

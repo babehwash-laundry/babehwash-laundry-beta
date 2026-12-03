@@ -2,7 +2,7 @@
 
 - **Wave**: 2
 - **Depends On**: Task 02, Task 03
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -43,9 +43,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Submit order menghasilkan `order_number` + QR, menghitung total di server, dan mengurangi stok inventori sesuai resep layanan.
-- [ ] Approve void hanya bisa dilakukan `owner`/`admin` dan mengembalikan stok via `void_reversal`.
-- [ ] `routes/orders.test.ts` lulus seluruhnya.
+- [x] Submit order menghasilkan `order_number` + QR, menghitung total di server, dan mengurangi stok inventori sesuai resep layanan.
+- [x] Approve void hanya bisa dilakukan `owner`/`admin` dan mengembalikan stok via `void_reversal`.
+- [x] `routes/orders.test.ts` lulus seluruhnya.
 
 ## Verification
 

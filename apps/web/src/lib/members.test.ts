@@ -132,6 +132,7 @@ describe('members API client', () => {
       email: 'budi@example.com',
       fullName: 'Budi Santoso',
       role: 'admin',
+      outletId: null,
       avatarPreset: 'preset-01',
       hasCustomAvatar: false,
       avatarUrl: '/avatars/preset-01.webp',

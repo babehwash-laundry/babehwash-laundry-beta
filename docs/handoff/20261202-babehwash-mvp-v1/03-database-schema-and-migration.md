@@ -2,7 +2,7 @@
 
 - **Wave**: 1
 - **Depends On**: None
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -22,7 +22,8 @@ Menambahkan skema Drizzle dan migrasi SQL `0001_laundry_mvp.sql` lengkap dengan 
 Only create or modify files listed here to keep parallel execution conflict-free:
 
 - `apps/api/src/db/schema.ts`
-- `apps/api/drizzle/0001_laundry_mvp.sql`
+- `apps/api/drizzle/0001_extend_app_role.sql` (enum commit required before policies)
+- `apps/api/drizzle/0002_laundry_mvp.sql`
 - `apps/api/drizzle/meta/_journal.json`
 - `apps/api/src/db/seed.ts`
 - `apps/api/src/env.ts`

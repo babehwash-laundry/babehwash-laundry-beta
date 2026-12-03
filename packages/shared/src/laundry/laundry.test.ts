@@ -1,0 +1,138 @@
+import { describe, expect, it } from 'vitest'
+import {
+  CreateCustomerInputDTOSchema,
+  CreateOrderInputDTOSchema,
+  PRODUCTION_STAGE_LIST,
+  ProductionCheckInputDTOSchema,
+  ProductionOrderDetailDTOSchema,
+  ProductionStageDTOSchema,
+} from './index'
+
+const outletId = '10000000-0000-4000-8000-000000000010'
+const customerId = '10000000-0000-4000-8000-000000000011'
+const serviceId = '10000000-0000-4000-8000-000000000012'
+const paymentMethodId = '10000000-0000-4000-8000-000000000013'
+const orderId = '10000000-0000-4000-8000-000000000014'
+
+describe('laundry contracts', () => {
+  it('exposes twelve production stages and validates stage literals', () => {
+    expect(PRODUCTION_STAGE_LIST).toHaveLength(12)
+    expect(PRODUCTION_STAGE_LIST[0]).toBe('input')
+    expect(PRODUCTION_STAGE_LIST[11]).toBe('rak_penyimpanan')
+    expect(ProductionStageDTOSchema.safeParse('cuci').success).toBe(true)
+    expect(ProductionStageDTOSchema.safeParse('steam').success).toBe(false)
+  })
+
+  it('requires customer fullName and whatsappNumber', () => {
+    const valid = CreateCustomerInputDTOSchema.parse({
+      fullName: 'Siti Aminah',
+      whatsappNumber: '6281234567890',
+    })
+    expect(valid.fullName).toBe('Siti Aminah')
+    expect(valid.whatsappNumber).toBe('6281234567890')
+
+    expect(CreateCustomerInputDTOSchema.safeParse({ fullName: 'Siti' }).success).toBe(false)
+    expect(
+      CreateCustomerInputDTOSchema.safeParse({
+        fullName: '',
+        whatsappNumber: '6281234567890',
+      }).success,
+    ).toBe(false)
+    expect(
+      CreateCustomerInputDTOSchema.safeParse({
+        fullName: 'Siti',
+        whatsappNumber: 'abc',
+      }).success,
+    ).toBe(false)
+  })
+
+  it('requires at least one order line on create order', () => {
+    const valid = CreateOrderInputDTOSchema.parse({
+      outletId,
+      customerId,
+      fulfillmentType: 'in_store',
+      paymentTiming: 'pay_now',
+      lines: [{ serviceId, quantity: 2 }],
+      initialPayment: { paymentMethodId, amount: 25000 },
+    })
+    expect(valid.lines).toHaveLength(1)
+
+    expect(
+      CreateOrderInputDTOSchema.safeParse({
+        outletId,
+        customerId,
+        fulfillmentType: 'in_store',
+        paymentTiming: 'pay_later',
+        lines: [],
+      }).success,
+    ).toBe(false)
+  })
+
+  it('requires rackCode when completing rak_penyimpanan stage', () => {
+    expect(
+      ProductionCheckInputDTOSchema.safeParse({
+        orderId,
+        stage: 'cuci',
+      }).success,
+    ).toBe(true)
+
+    expect(
+      ProductionCheckInputDTOSchema.safeParse({
+        orderId,
+        stage: 'rak_penyimpanan',
+      }).success,
+    ).toBe(false)
+
+    expect(
+      ProductionCheckInputDTOSchema.parse({
+        orderId,
+        stage: 'rak_penyimpanan',
+        rackCode: 'A-12',
+      }).rackCode,
+    ).toBe('A-12')
+  })
+
+  it('ProductionOrderDetailDTOSchema keeps requiredStages and stageLogs', () => {
+    const detail = ProductionOrderDetailDTOSchema.parse({
+      orderId,
+      orderNumber: 'BW-001',
+      outletId,
+      customerName: 'Siti Aminah',
+      customerWhatsapp: '6281234567890',
+      status: 'in_production',
+      qrCodePayload: 'BW-001',
+      rackCode: null,
+      requiredStages: ['input', 'cuci', 'rak_penyimpanan'],
+      completedStages: ['input'],
+      remainingStages: ['cuci', 'rak_penyimpanan'],
+      stageLogs: [
+        {
+          stage: 'input',
+          completedBy: customerId,
+          completedByName: 'Kasir Utama',
+          completedAt: '2026-03-01T03:00:00.000Z',
+          rackCode: null,
+        },
+      ],
+      lines: [
+        {
+          id: serviceId,
+          serviceId,
+          serviceName: 'Cuci Satuan',
+          workflowSteps: ['input', 'cuci', 'rak_penyimpanan'],
+          items: [],
+        },
+      ],
+      createdAt: '2026-03-01T02:00:00.000Z',
+    })
+
+    expect(detail.requiredStages).toEqual(['input', 'cuci', 'rak_penyimpanan'])
+    expect(detail.stageLogs).toHaveLength(1)
+    expect(
+      ProductionOrderDetailDTOSchema.safeParse({
+        ...detail,
+        requiredStages: undefined,
+      }).success,
+    ).toBe(false)
+  })
+})

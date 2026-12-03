@@ -30,6 +30,7 @@ export async function deleteMember({
         id: true,
         role: true,
         userId: true,
+        outletId: true,
       },
       with: {
         user: {
@@ -106,6 +107,7 @@ export async function deleteMember({
           email: current.user.email,
           fullName: current.user.fullName,
           role: current.role,
+          outletId: current.outletId ?? null,
         }),
         metadata: {
           userId: current.userId,

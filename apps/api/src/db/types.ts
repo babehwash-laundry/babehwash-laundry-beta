@@ -3,13 +3,20 @@ import {
   AvatarPresetDTOSchema,
   type AvatarPresetIdDTO,
 } from '@babehwash-laundry-beta/shared/auth'
+import type { AuditLogDTO, AuditLogListParamsDTO } from '@babehwash-laundry-beta/shared/contracts'
+import type { CustomersRepository } from '../repositories/customers/types'
+import type { DeliveriesRepository } from '../repositories/deliveries/types'
+import type { CreateMemberInput } from '../repositories/members/createMember'
+import type { OrganizationMemberDTO } from '../repositories/members/findMemberList'
+import type { MembershipOutletBinding } from '../repositories/members/findMembershipOutletBindings'
+import type { UpdateMemberInput } from '../repositories/members/updateMember'
 import type {
-  AuditLogDTO,
-  AuditLogListParamsDTO,
-  CreateMemberRequestBodyDTO,
-  MemberDTO,
-  UpdateMemberRequestBodyDTO,
-} from '@babehwash-laundry-beta/shared/contracts'
+  CreateNotificationLogInput,
+  NotificationLogDTO,
+  OrderReceiptContext,
+} from '../repositories/notifications/types'
+import type { OrdersRepository } from '../repositories/orders/types'
+import type { ProductionRepository } from '../repositories/production/types'
 
 export type Page<T> = {
   items: T[]
@@ -105,6 +112,7 @@ export function memberSnapshot(member: {
   email: string
   fullName: string | null
   role: string
+  outletId?: string | null
 }): Record<string, unknown> {
   return {
     id: member.id,
@@ -113,8 +121,20 @@ export function memberSnapshot(member: {
     email: member.email,
     fullName: member.fullName,
     role: member.role,
+    outletId: member.outletId ?? null,
   }
 }
+
+export type NotificationsRepository = {
+  createNotificationLog(input: CreateNotificationLogInput): Promise<NotificationLogDTO>
+  listNotificationLogsByOrder(
+    organizationId: string,
+    orderId: string,
+  ): Promise<NotificationLogDTO[]>
+  findOrderReceiptContext(organizationId: string, orderId: string): Promise<OrderReceiptContext>
+}
+
+export type { CreateMemberInput, OrganizationMemberDTO, UpdateMemberInput, MembershipOutletBinding }
 
 export function userProfileSnapshot(user: UserAvatarRecord): Record<string, unknown> {
   return {
@@ -175,23 +195,31 @@ export type AppRepository = {
     actor?: AuditActor,
   ): Promise<UserAvatarUpdateResult | null>
 
-  listMembers(organizationId: string): Promise<MemberDTO[]>
+  listMembers(organizationId: string): Promise<OrganizationMemberDTO[]>
   createMember(
     organizationId: string,
-    input: CreateMemberRequestBodyDTO,
+    input: CreateMemberInput,
     actor?: AuditActor,
-  ): Promise<MemberDTO>
+  ): Promise<OrganizationMemberDTO>
   updateMember(
     organizationId: string,
     memberId: string,
-    input: UpdateMemberRequestBodyDTO,
+    input: UpdateMemberInput,
     actor?: AuditActor,
-  ): Promise<MemberDTO | null>
+  ): Promise<OrganizationMemberDTO | null>
   deleteMember(
     organizationId: string,
     memberId: string,
     actor?: AuditActor,
   ): Promise<DeleteMemberResult>
+  listMembershipOutletBindings(userId: string): Promise<MembershipOutletBinding[]>
 
   listAuditLogs(organizationId: string, query: AuditLogListParamsDTO): Promise<Page<AuditLogDTO>>
+
+  /** Wave 2 domain repositories composed for injection/tests and Worker consistency. */
+  customers: CustomersRepository
+  orders: OrdersRepository
+  production: ProductionRepository
+  deliveries: DeliveriesRepository
+  notifications: NotificationsRepository
 }

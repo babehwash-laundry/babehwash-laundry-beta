@@ -10,6 +10,7 @@ export type MembershipWithUserRow = {
   organizationId: string
   userId: string
   role: RoleDTO
+  outletId: string | null
   user: {
     email: string
     fullName: string | null
@@ -18,7 +19,10 @@ export type MembershipWithUserRow = {
   }
 }
 
-export function toMemberDTO(row: MembershipWithUserRow): MemberDTO {
+/** Organization member row mapped to the shared MemberDTO contract (includes outletId). */
+export type OrganizationMemberDTO = MemberDTO
+
+export function toMemberDTO(row: MembershipWithUserRow): OrganizationMemberDTO {
   return {
     id: row.id,
     organizationId: row.organizationId,
@@ -26,6 +30,7 @@ export function toMemberDTO(row: MembershipWithUserRow): MemberDTO {
     email: row.user.email,
     fullName: row.user.fullName,
     role: row.role,
+    outletId: row.outletId,
     ...buildAvatarFields({
       avatarPreset: row.user.avatarPreset,
       avatarObjectKey: row.user.avatarObjectKey,
@@ -42,7 +47,7 @@ export async function findMemberList({
 }: {
   db: Database
   organizationId: string
-}): Promise<MemberDTO[]> {
+}): Promise<OrganizationMemberDTO[]> {
   const membershipRowList = await db.query.memberships.findMany({
     where: eq(memberships.organizationId, organizationId),
     columns: {
@@ -50,6 +55,7 @@ export async function findMemberList({
       organizationId: true,
       userId: true,
       role: true,
+      outletId: true,
     },
     with: {
       user: {
@@ -63,7 +69,7 @@ export async function findMemberList({
     },
   })
 
-  const memberList: MemberDTO[] = []
+  const memberList: OrganizationMemberDTO[] = []
   for (const membershipRow of membershipRowList) {
     if (!membershipRow.user) continue
     memberList.push(
@@ -72,6 +78,7 @@ export async function findMemberList({
         organizationId: membershipRow.organizationId,
         userId: membershipRow.userId,
         role: membershipRow.role,
+        outletId: membershipRow.outletId ?? null,
         user: membershipRow.user,
       }),
     )

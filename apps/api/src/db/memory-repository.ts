@@ -6,6 +6,19 @@ import type {
   MemberDTO,
 } from '@babehwash-laundry-beta/shared/contracts'
 import { RepositoryError } from '../http/errors'
+import { createMemoryCustomersRepository } from '../repositories/customers/createMemoryCustomersRepository'
+import { createMemoryDeliveriesRepository } from '../repositories/deliveries'
+import type { CreateMemberInput } from '../repositories/members/createMember'
+import type { OrganizationMemberDTO } from '../repositories/members/findMemberList'
+import type { MembershipOutletBinding } from '../repositories/members/findMembershipOutletBindings'
+import type { UpdateMemberInput } from '../repositories/members/updateMember'
+import type {
+  CreateNotificationLogInput,
+  NotificationLogDTO,
+  OrderReceiptContext,
+} from '../repositories/notifications/types'
+import { createMemoryOrdersRepository } from '../repositories/orders/createMemoryOrdersRepository'
+import { createMemoryProductionRepository } from '../repositories/production'
 import {
   buildAvatarFields,
   jakartaDayStart,
@@ -15,6 +28,7 @@ import {
   type AppRepository,
   type AuditActor,
   type DeleteMemberResult,
+  type NotificationsRepository,
   type UserAvatarRecord,
 } from './types'
 
@@ -25,13 +39,51 @@ export type MemoryMemberSeed = {
   email: string
   fullName: string | null
   role: MemberDTO['role']
+  outletId?: string | null
   avatarPreset?: MemberDTO['avatarPreset']
   avatarObjectKey?: string | null
 }
 
+function createMemoryNotificationsRepository(): NotificationsRepository {
+  const logs: NotificationLogDTO[] = []
+  const receipts = new Map<string, OrderReceiptContext>()
+
+  return {
+    async createNotificationLog(input: CreateNotificationLogInput) {
+      const row: NotificationLogDTO = {
+        id: randomUUID(),
+        organizationId: input.organizationId,
+        orderId: input.orderId ?? null,
+        channel: input.channel ?? 'whatsapp',
+        destination: input.destination,
+        payload: input.payload ?? null,
+        status: input.status,
+        providerResponse: input.providerResponse ?? null,
+        createdBy: input.createdBy ?? null,
+        createdAt: new Date().toISOString(),
+      }
+      logs.unshift(row)
+      return row
+    },
+    async listNotificationLogsByOrder(organizationId, orderId) {
+      return logs.filter(
+        (entry) => entry.organizationId === organizationId && entry.orderId === orderId,
+      )
+    },
+    async findOrderReceiptContext(organizationId, orderId) {
+      const key = `${organizationId}:${orderId}`
+      const receipt = receipts.get(key)
+      if (!receipt) {
+        throw new RepositoryError('not_found', 'Order tidak ditemukan')
+      }
+      return receipt
+    },
+  }
+}
+
 export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }): AppRepository {
   const users = new Map<string, UserAvatarRecord>()
-  const members = new Map<string, MemberDTO & { avatarObjectKey: string | null }>()
+  const members = new Map<string, OrganizationMemberDTO & { avatarObjectKey: string | null }>()
   const auditLogs: AuditLogDTO[] = []
 
   for (const item of seed?.members ?? []) {
@@ -52,6 +104,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
       email: item.email,
       fullName: item.fullName,
       role: item.role,
+      outletId: item.outletId ?? null,
       ...buildAvatarFields({
         avatarPreset,
         avatarObjectKey,
@@ -148,7 +201,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
         .map(({ avatarObjectKey: _ignored, ...rest }) => rest)
     },
 
-    async createMember(organizationId, input, actor) {
+    async createMember(organizationId, input: CreateMemberInput, actor) {
       const emailLower = input.email.toLowerCase()
       const duplicate = [...members.values()].find(
         (m) => m.organizationId === organizationId && m.email.toLowerCase() === emailLower,
@@ -166,13 +219,14 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
         avatarObjectKey: null,
       }
       users.set(userId, record)
-      const member: MemberDTO & { avatarObjectKey: string | null } = {
+      const member: OrganizationMemberDTO & { avatarObjectKey: string | null } = {
         id,
         organizationId,
         userId,
         email: emailLower,
         fullName: input.fullName,
         role: input.role,
+        outletId: input.outletId === undefined ? null : input.outletId,
         ...buildAvatarFields({
           avatarPreset: 'preset-01',
           avatarObjectKey: null,
@@ -194,7 +248,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
       return dto
     },
 
-    async updateMember(organizationId, memberId, input, actor) {
+    async updateMember(organizationId, memberId, input: UpdateMemberInput, actor) {
       const existing = members.get(memberId)
       if (!existing || existing.organizationId !== organizationId) return null
       const updated = {
@@ -202,6 +256,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
         fullName: input.fullName !== undefined ? input.fullName : existing.fullName,
         email: input.email !== undefined ? input.email.toLowerCase() : existing.email,
         role: input.role !== undefined ? input.role : existing.role,
+        outletId: input.outletId !== undefined ? input.outletId : existing.outletId,
       }
       members.set(memberId, updated)
       const user = users.get(existing.userId)
@@ -247,6 +302,16 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
       }
     },
 
+    async listMembershipOutletBindings(userId): Promise<MembershipOutletBinding[]> {
+      return [...members.values()]
+        .filter((member) => member.userId === userId)
+        .map((member) => ({
+          organizationId: member.organizationId,
+          role: member.role,
+          outletId: member.outletId,
+        }))
+    },
+
     async listAuditLogs(organizationId, query) {
       const limit = query.limit ?? 10
       const offset = query.offset ?? 0
@@ -270,5 +335,16 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
         total: filtered.length,
       }
     },
+
+    customers: createMemoryCustomersRepository(),
+    orders: createMemoryOrdersRepository({
+      outlets: [],
+      services: [],
+      customers: [],
+      paymentMethods: [],
+    }),
+    production: createMemoryProductionRepository(),
+    deliveries: createMemoryDeliveriesRepository(),
+    notifications: createMemoryNotificationsRepository(),
   }
 }

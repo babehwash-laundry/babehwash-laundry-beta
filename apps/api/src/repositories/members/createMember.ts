@@ -2,9 +2,8 @@ import { pickRandomAvatarPreset } from '@babehwash-laundry-beta/shared/auth'
 import {
   defaultFullNameFromEmail,
   type CreateMemberRequestBodyDTO,
-  type MemberDTO,
 } from '@babehwash-laundry-beta/shared/contracts'
-import { sql } from 'drizzle-orm'
+import { and, eq, isNull, sql } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import {
   actorUserIdOf,
@@ -12,9 +11,12 @@ import {
   writeAuditLog,
   type DbExecutor,
 } from '../../db/repository-helpers'
-import { memberships, users } from '../../db/schema'
+import { memberships, outlets, users } from '../../db/schema'
 import { buildAvatarFields, memberSnapshot, type AuditActor } from '../../db/types'
 import { isConstraintError, RepositoryError } from '../../http/errors'
+import type { OrganizationMemberDTO } from './findMemberList'
+
+export type CreateMemberInput = CreateMemberRequestBodyDTO
 
 export async function hasFullAuthSchema(executor: DbExecutor): Promise<boolean> {
   const rowList = await executor.execute(sql`
@@ -39,14 +41,29 @@ export async function createMember({
 }: {
   db: Database
   organizationId: string
-  input: CreateMemberRequestBodyDTO
+  input: CreateMemberInput
   actor?: AuditActor | undefined
-}): Promise<MemberDTO> {
+}): Promise<OrganizationMemberDTO> {
   const email = input.email.trim().toLowerCase()
   const fullName = input.fullName.trim() || defaultFullNameFromEmail(email)
   const actorUserId = actorUserIdOf({ actor })
+  const outletId = input.outletId === undefined ? null : input.outletId
 
   return db.transaction(async (tx) => {
+    if (outletId) {
+      const outlet = await tx.query.outlets.findFirst({
+        where: and(
+          eq(outlets.id, outletId),
+          eq(outlets.organizationId, organizationId),
+          isNull(outlets.deletedAt),
+        ),
+        columns: { id: true },
+      })
+      if (!outlet) {
+        throw new RepositoryError('not_found', 'Outlet tidak ditemukan')
+      }
+    }
+
     const duplicatePublic = await tx.query.users.findFirst({
       where: sql`lower(btrim(${users.email})) = ${email}`,
       columns: { id: true },
@@ -187,6 +204,7 @@ export async function createMember({
           organizationId,
           userId: user.id,
           role: input.role,
+          outletId,
           createdBy: actorUserId,
         })
         .returning({
@@ -194,12 +212,17 @@ export async function createMember({
           organizationId: memberships.organizationId,
           userId: memberships.userId,
           role: memberships.role,
+          outletId: memberships.outletId,
         })
       const membershipRow = insertedMembershipList[0]
       if (!membershipRow) throw new RepositoryError('conflict', 'Anggota gagal disimpan')
 
-      const created: MemberDTO = {
-        ...membershipRow,
+      const created: OrganizationMemberDTO = {
+        id: membershipRow.id,
+        organizationId: membershipRow.organizationId,
+        userId: membershipRow.userId,
+        role: membershipRow.role,
+        outletId: membershipRow.outletId ?? null,
         email: user.email,
         fullName: user.fullName,
         ...buildAvatarFields({

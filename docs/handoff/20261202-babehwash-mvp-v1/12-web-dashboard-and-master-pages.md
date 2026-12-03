@@ -2,7 +2,7 @@
 
 - **Wave**: 4
 - **Depends On**: Task 04, Task 10
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -45,9 +45,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Seluruh menu Core Data pada diagram (Outlet, S&K, Layanan, Parfum, Item, Inventori, Metode Bayar, Karyawan) tersedia dan fungsional.
-- [ ] Role operasional otomatis diarahkan ke halaman kerjanya saat membuka `/`.
-- [ ] `lint`, `lint:tw`, dan `typecheck` lulus.
+- [x] Seluruh menu Core Data pada diagram (Outlet, S&K, Layanan, Parfum, Item, Inventori, Metode Bayar, Karyawan) tersedia dan fungsional.
+- [x] Role operasional otomatis diarahkan ke halaman kerjanya saat membuka `/`.
+- [x] `lint`, `lint:tw`, dan `typecheck` lulus.
 
 ## Verification
 

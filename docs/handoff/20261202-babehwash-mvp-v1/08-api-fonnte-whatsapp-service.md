@@ -2,7 +2,7 @@
 
 - **Wave**: 2
 - **Depends On**: Task 02, Task 03
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -34,9 +34,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Normalisasi nomor WA (`08...`, `+628...`, `628...`) dan format payload Fonnte teruji.
-- [ ] Setiap pengiriman tercatat di `notification_logs`.
-- [ ] `apps/api/src/services/fonnte.test.ts` lulus seluruhnya.
+- [x] Normalisasi nomor WA (`08...`, `+628...`, `628...`) dan format payload Fonnte teruji.
+- [x] Setiap pengiriman tercatat di `notification_logs`.
+- [x] `apps/api/src/services/fonnte.test.ts` lulus seluruhnya.
 
 ## Verification
 

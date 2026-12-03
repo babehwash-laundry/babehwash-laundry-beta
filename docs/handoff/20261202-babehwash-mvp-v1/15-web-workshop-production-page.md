@@ -2,7 +2,7 @@
 
 - **Wave**: 4
 - **Depends On**: Task 04, Task 10, Task 11
-- **Status**: Todo
+- **Status**: Done
 
 ## Objective
 
@@ -35,9 +35,9 @@ Only create or modify files listed here to keep parallel execution conflict-free
 
 ## Acceptance Criteria
 
-- [ ] Pegawai Workshop dapat memindai QR atau mengetik nomor order untuk langsung membuka checklist order.
-- [ ] Checklist hanya menampilkan tahapan sesuai konfigurasi layanan dan mencatat timestamp + nama pegawai.
-- [ ] Input kode rak penyimpanan tersimpan dan mengubah status order menjadi `ready`.
+- [x] Pegawai Workshop dapat memindai QR atau mengetik nomor order untuk langsung membuka checklist order.
+- [x] Checklist hanya menampilkan tahapan sesuai konfigurasi layanan dan mencatat timestamp + nama pegawai.
+- [x] Input kode rak penyimpanan tersimpan dan mengubah status order menjadi `ready`.
 
 ## Verification
 
