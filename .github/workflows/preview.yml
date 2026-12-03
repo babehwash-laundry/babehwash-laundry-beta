@@ -57,30 +57,59 @@ jobs:
 
           if [ -n "${CLOUDFLARE_API_TOKEN:-}" ] && [ -n "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
             ALIAS="pr-${PR_NUMBER}"
+            NEEDS_INITIAL_DEPLOY=false
 
-            echo "Uploading @starter/api preview version (${ALIAS})..."
-            bun --cwd apps/api wrangler versions upload \
-              --preview-alias "${ALIAS}" \
-              --tag "${ALIAS}" \
-              --message "Preview PR #${PR_NUMBER}"
+            upload_preview() {
+              local pkg_dir="$1"
+              local pkg_label="$2"
+              echo "Uploading ${pkg_label} staging preview version (${ALIAS})..."
+              set +e
+              local output
+              output=$(bun --cwd "${pkg_dir}" wrangler versions upload \
+                --env staging \
+                --preview-alias "${ALIAS}" \
+                --tag "${ALIAS}" \
+                --message "Preview PR #${PR_NUMBER}" 2>&1)
+              local status=$?
+              set -e
+              echo "${output}"
+              if [ "${status}" -ne 0 ]; then
+                if echo "${output}" | grep -qi "does not yet exist"; then
+                  NEEDS_INITIAL_DEPLOY=true
+                  return 0
+                fi
+                return "${status}"
+              fi
+            }
 
-            echo "Uploading @starter/web preview version (${ALIAS})..."
-            bun --cwd apps/web wrangler versions upload \
-              --preview-alias "${ALIAS}" \
-              --tag "${ALIAS}" \
-              --message "Preview PR #${PR_NUMBER}"
+            upload_preview "apps/api" "@starter/api"
+            if [ "${NEEDS_INITIAL_DEPLOY}" = "false" ]; then
+              upload_preview "apps/web" "@starter/web"
+            fi
 
-            {
-              echo "- **Mode**: Live Cloudflare Preview Upload"
-              echo "- **Preview Alias**: \`${ALIAS}\`"
-              echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@starter/api\`), \`babehwash-laundry-beta-web\` (\`@starter/web\`)"
-              echo "- **Status**: Versi preview berhasil diunggah via \`wrangler versions upload\`."
-            } >> "$GITHUB_STEP_SUMMARY"
+            if [ "${NEEDS_INITIAL_DEPLOY}" = "true" ]; then
+              echo "Staging Worker(s) have not been deployed once yet; falling back to --env staging --dry-run."
+              bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
+              bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+
+              {
+                echo "- **Mode**: Initial-Deploy Dry-Run Fallback (\`wrangler deploy --env staging --dry-run\`)"
+                echo "- **Status**: \`@starter/api\` dan \`@starter/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
+                echo "- **Catatan**: Worker staging (\`babehwash-laundry-beta-api-staging\`, \`babehwash-laundry-beta-web-staging\`) belum pernah di-deploy pertama kali, sehingga \`wrangler versions upload --env staging\` dilewati. Merge sekali ke \`staging\` agar \`deploy-staging.yml\` membuat Worker awal."
+              } >> "$GITHUB_STEP_SUMMARY"
+            else
+              {
+                echo "- **Mode**: Live Cloudflare Staging Preview Upload"
+                echo "- **Preview Alias**: \`${ALIAS}\`"
+                echo "- **Workers**: \`babehwash-laundry-beta-api-staging\` (\`@starter/api\`), \`babehwash-laundry-beta-web-staging\` (\`@starter/web\`)"
+                echo "- **Status**: Versi preview berhasil diunggah via \`wrangler versions upload --env staging\`."
+              } >> "$GITHUB_STEP_SUMMARY"
+            fi
           else
-            echo "Cloudflare credentials not configured; running dry-run bundle verification."
+            echo "Cloudflare credentials not configured; running staging dry-run bundle verification."
 
-            bun --cwd apps/api wrangler deploy --dry-run --outdir dist
-            bun --cwd apps/web wrangler deploy --dry-run --outdir dist
+            bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
+            bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
 
             {
               echo "- **Mode**: Bundle Verification Dry-Run (\`wrangler deploy --dry-run\`)"
