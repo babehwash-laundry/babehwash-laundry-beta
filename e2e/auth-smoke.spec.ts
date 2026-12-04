@@ -1,4 +1,71 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+
+/**
+ * Auth smoke (BFF / ADR 0009).
+ *
+ * Automated coverage (local `bun run test:e2e`):
+ * - Public nav: login / signup / forgot-password / 404 / unauth redirect
+ * - No browser traffic to `*.supabase.co` on public pages
+ * - HTML/JS responses do not embed `VITE_SUPABASE_*` or `sb_publishable_`
+ * - `GET /api/auth/session` is unauthenticated without cookies
+ * - Optional password login when `E2E_AUTH_EMAIL` + `E2E_AUTH_PASSWORD` are set
+ *
+ * Manual staging checklist (do not run against prod):
+ * 1. DevTools → Application → Cookies: access/refresh are HttpOnly (`babehwash_*` or `__Host-babehwash_*`)
+ * 2. Network: login/signup/refresh never call `*.supabase.co` from the browser; only same-origin `/api/auth/*`
+ * 3. After login, `GET /api/auth/session` returns `{ authenticated: true, ... }` without tokens
+ * 4. Logout clears session cookies; protected routes redirect to `/login`
+ * 5. OAuth Google (if enabled): start → provider → `/api/auth/callback` sets cookies server-side
+ */
+
+const env =
+  (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
+
+const e2eAuthEmail = env.E2E_AUTH_EMAIL?.trim()
+const e2eAuthPassword = env.E2E_AUTH_PASSWORD?.trim()
+const hasE2eCredentials = Boolean(e2eAuthEmail && e2eAuthPassword)
+
+async function assertNoClientSupabaseExposure(page: Page) {
+  const supabaseRequests: string[] = []
+  page.on('request', (request) => {
+    const url = request.url()
+    if (/supabase\.co/i.test(url) || /\/auth\/v1\//i.test(url)) {
+      supabaseRequests.push(url)
+    }
+  })
+
+  await page.goto('/login')
+  await expect(page.getByRole('heading', { name: 'Masuk' })).toBeVisible()
+
+  const html = await page.content()
+  expect(html).not.toMatch(/VITE_SUPABASE_/i)
+  expect(html).not.toMatch(/sb_publishable_/i)
+
+  const scriptUrls = await page
+    .locator('script[src]')
+    .evaluateAll((nodes) =>
+      nodes
+        .map((node) => (node as HTMLScriptElement).src)
+        .filter((src) => Boolean(src) && !src.includes('chrome-extension')),
+    )
+
+  for (const src of scriptUrls.slice(0, 12)) {
+    const response = await page.request.get(src)
+    if (!response.ok()) continue
+    const body = await response.text()
+    expect(body, `client bundle must not embed VITE_SUPABASE_ (${src})`).not.toMatch(
+      /VITE_SUPABASE_/i,
+    )
+    expect(body, `client bundle must not embed publishable key (${src})`).not.toMatch(
+      /sb_publishable_/i,
+    )
+  }
+
+  expect(
+    supabaseRequests,
+    `browser must not call Supabase Auth directly: ${supabaseRequests.join(', ')}`,
+  ).toEqual([])
+}
 
 test.describe('Auth & routing smoke', () => {
   test('redirects unauthenticated root access to /login', async ({ page }) => {
@@ -40,5 +107,73 @@ test.describe('Auth & routing smoke', () => {
     await expect(page.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible()
     await expect(page.getByText('Halaman yang Anda buka tidak tersedia.')).toBeVisible()
     await expect(page.getByRole('link', { name: 'Kembali ke dasbor' })).toBeVisible()
+  })
+
+  test('does not expose Supabase keys or call Supabase from the browser on public pages', async ({
+    page,
+  }) => {
+    await assertNoClientSupabaseExposure(page)
+  })
+
+  test('auth session endpoint reports unauthenticated without cookies', async ({ request }) => {
+    const response = await request.get('/api/auth/session')
+    expect(response.ok()).toBeTruthy()
+
+    const cacheControl = response.headers()['cache-control'] ?? ''
+    expect(cacheControl.toLowerCase()).toMatch(/no-store/)
+
+    const body = (await response.json()) as {
+      authenticated?: boolean
+      access_token?: unknown
+      refresh_token?: unknown
+      accessToken?: unknown
+      refreshToken?: unknown
+    }
+
+    expect(body.authenticated).toBe(false)
+    expect(body.access_token ?? body.accessToken).toBeUndefined()
+    expect(body.refresh_token ?? body.refreshToken).toBeUndefined()
+  })
+
+  test('password login via BFF sets HttpOnly session cookies when credentials exist', async ({
+    page,
+  }) => {
+    test.skip(
+      !hasE2eCredentials,
+      'Set E2E_AUTH_EMAIL and E2E_AUTH_PASSWORD to exercise BFF login against a real Auth backend.',
+    )
+
+    await page.goto('/login')
+    await page.getByLabel(/^Email/).fill(e2eAuthEmail!)
+    await page.getByLabel(/^Kata sandi/).fill(e2eAuthPassword!)
+
+    await Promise.all([
+      page.waitForURL((url) => !url.pathname.startsWith('/login'), { timeout: 30_000 }),
+      page.getByRole('button', { name: 'Masuk' }).click(),
+    ])
+
+    const cookies = await page.context().cookies()
+    const access = cookies.find(
+      (cookie) => cookie.name === 'babehwash_access' || cookie.name === '__Host-babehwash_access',
+    )
+    const refresh = cookies.find(
+      (cookie) => cookie.name === 'babehwash_refresh' || cookie.name === '__Host-babehwash_refresh',
+    )
+
+    expect(access, 'expected access session cookie after BFF login').toBeTruthy()
+    expect(refresh, 'expected refresh session cookie after BFF login').toBeTruthy()
+    expect(access?.httpOnly).toBe(true)
+    expect(refresh?.httpOnly).toBe(true)
+
+    const sessionResponse = await page.request.get('/api/auth/session')
+    expect(sessionResponse.ok()).toBeTruthy()
+    const session = (await sessionResponse.json()) as {
+      authenticated?: boolean
+      access_token?: unknown
+      refresh_token?: unknown
+    }
+    expect(session.authenticated).toBe(true)
+    expect(session.access_token).toBeUndefined()
+    expect(session.refresh_token).toBeUndefined()
   })
 })

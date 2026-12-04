@@ -1,0 +1,16 @@
+# Babehwash Laundry Beta — Web BFF server env (copy to apps/web/.dev.vars)
+# Used by Cloudflare Vite plugin / wrangler for TanStack Start server routes.
+# NEVER prefix these with VITE_ — they must stay off the client bundle.
+# Full setup SOP: ../../docs/ENVIRONMENT_SETUP.md
+#
+# Staging/prod: wrangler --profile <profile> secret put SUPABASE_URL --cwd apps/web
+#               wrangler --profile <profile> secret put SUPABASE_PUBLISHABLE_KEY --cwd apps/web
+# (add --env staging for the staging Worker)
+
+# MODE 1: Local + Docker (Supabase CLI)
+# SUPABASE_URL=http://127.0.0.1:3762
+# SUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_LOCAL_PUBLISHABLE_KEY
+
+# MODE 2: Local + Remote Staging (Recommended)
+SUPABASE_URL=https://hplixysclbyrqltilplo.supabase.co
+SUPABASE_PUBLISHABLE_KEY=REPLACE_WITH_STG_SB_PUBLISHABLE_KEY

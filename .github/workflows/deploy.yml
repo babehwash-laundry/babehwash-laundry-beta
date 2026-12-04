@@ -61,9 +61,8 @@ jobs:
 
       - name: Build packages
         env:
+          # Prefer same-origin /api. NEVER bake VITE_SUPABASE_* — BFF secrets go to the web Worker.
           VITE_API_URL: ${{ vars.PROD_VITE_API_URL || '/api' }}
-          VITE_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PROD_SUPABASE_PUBLISHABLE_KEY || secrets.PROD_SUPABASE_ANON_KEY }}
         run: bun run build
 
       - name: Run database migrations
@@ -83,13 +82,22 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PROD_SUPABASE_URL: ${{ secrets.PROD_SUPABASE_URL }}
+          PROD_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PROD_SUPABASE_PUBLISHABLE_KEY || secrets.PROD_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
 
-          echo "Deploying @starter/api (babehwash-laundry-beta-api)..."
+          echo "Syncing API Worker SUPABASE_URL (JWKS)..."
+          printf '%s' "${PROD_SUPABASE_URL}" | bun --cwd apps/api wrangler secret put SUPABASE_URL
+
+          echo "Syncing web BFF Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
+          printf '%s' "${PROD_SUPABASE_URL}" | bun --cwd apps/web wrangler secret put SUPABASE_URL
+          printf '%s' "${PROD_SUPABASE_PUBLISHABLE_KEY}" | bun --cwd apps/web wrangler secret put SUPABASE_PUBLISHABLE_KEY
+
+          echo "Deploying @babehwash-laundry-beta/api (babehwash-laundry-beta-api)..."
           bun --cwd apps/api wrangler deploy
 
-          echo "Deploying @starter/web (babehwash-laundry-beta-web)..."
+          echo "Deploying @babehwash-laundry-beta/web (babehwash-laundry-beta-web)..."
           bun --cwd apps/web wrangler deploy
 
           {
@@ -97,6 +105,7 @@ jobs:
             echo ""
             echo "- **Commit**: \`${GITHUB_SHA}\`"
             echo "- **Ref**: \`${GITHUB_REF_NAME}\`"
-            echo "- **Workers**: \`babehwash-laundry-beta-api\` (\`@starter/api\`), \`babehwash-laundry-beta-web\` (\`@starter/web\`)"
+            echo "- **Workers**: \`babehwash-laundry-beta-api\`, \`babehwash-laundry-beta-web\`"
+            echo "- **Web BFF secrets**: \`SUPABASE_URL\`, \`SUPABASE_PUBLISHABLE_KEY\` (runtime; not Vite)"
             echo "- **Status**: Deploy produksi berhasil via \`wrangler deploy\`."
           } >> "$GITHUB_STEP_SUMMARY"

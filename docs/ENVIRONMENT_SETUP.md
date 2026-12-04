@@ -59,16 +59,20 @@ cp apps/api/.env.example apps/api/.dev.vars
 cp apps/api/.env.example apps/api/.env.local
 ```
 
-### Langkah 2: Isi `apps/web/.env.local`
+### Langkah 2: Isi env web (client + BFF server-only)
 
-- **Jalur Dashboard:** Buka proyek Staging di Supabase → **Project Settings → API Keys** → salin **Project URL** dan **Publishable key (`sb_publishable_...`)**.
-  _(Agent juga dapat mengisi otomatis via MCP `supabase-babehwash-laundry-beta-stg` → `get_project_url` & `get_publishable_keys`.)_
+- **Client (`apps/web/.env.local`):** Jangan taruh `VITE_SUPABASE_*`. Browser memakai same-origin `/api` (BFF proxy).
+- **BFF server-only:** `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` di `apps/web/.dev.vars` (lihat `.dev.vars.example`). **NEVER** prefix `VITE_`.
+- **Redirect URLs:** sertakan `http://localhost:3760/api/auth/callback` (dan origin staging/prod yang sama pola `/api/auth/callback`).
 - **Docs resmi:** [Supabase API Keys](https://supabase.com/docs/guides/api/api-keys)
 
 ```env
+# apps/web/.env.local
 VITE_API_URL=http://localhost:3761
-VITE_SUPABASE_URL=https://hplixysclbyrqltilplo.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
+
+# apps/web/.dev.vars (NOT VITE_*)
+SUPABASE_URL=https://hplixysclbyrqltilplo.supabase.co
+SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
 ```
 
 ### Langkah 3: Isi `apps/api/.dev.vars` dan `apps/api/.env.local`
@@ -167,8 +171,8 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 
 | Nama                               | Jenis    | Keterangan                                                                                                 |
 | :--------------------------------- | :------- | :--------------------------------------------------------------------------------------------------------- |
-| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging (atau fallback Variable `PREVIEW_VITE_SUPABASE_URL`)                                  |
-| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key (`sb_publishable_...`) Supabase Staging (atau fallback `PREVIEW_SUPABASE_PUBLISHABLE_KEY`) |
+| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging — synced to **API** (JWKS) + **web BFF** via `wrangler secret put` (not `VITE_`)      |
+| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key for **web BFF only** (`sb_publishable_...`; fallback `PREVIEW_SUPABASE_PUBLISHABLE_KEY`)   |
 | `STAGING_MIGRATE_DATABASE_URL`     | Secret   | **Supabase Staging → Connect → Session pooler (`:5432`)** (wajib jika `ENABLE_DB_MIGRATE=true`)            |
 | `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional, default `/api` via Service Binding)                                             |
 | `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy di `deploy-staging.yml` dan `deploy.yml`          |

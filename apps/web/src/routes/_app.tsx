@@ -6,7 +6,6 @@ import { activeRole, routeAccess } from '@/lib/access'
 import { restoreSession } from '@/lib/auth-client'
 import { SessionExpiredError, meQueryOptions, writeCachedMeSnapshot } from '@/lib/me'
 import { clearClientSession, currentInternalPath, sessionGate } from '@/lib/session'
-import { syncSessionCookie } from '@/lib/session-cookie'
 import { getSsrBootstrap, getSsrSidebarOpen } from '@/lib/ssr-data'
 import { profileStore } from '@/stores/profile'
 
@@ -73,7 +72,6 @@ export const Route = createFileRoute('/_app')({
       const role = activeRole(me)
       const access = routeAccess(role, location.pathname)
       profileStore.current.set({ me, role, access })
-      void syncSessionCookie(gate.session, me.activeOrganizationId)
 
       const queryState = context.queryClient.getQueryState(options.queryKey)
       if (queryState?.dataUpdatedAt === 0) {
@@ -84,7 +82,6 @@ export const Route = createFileRoute('/_app')({
             const currentPath = currentInternalPath(location.pathname) ?? location.pathname
             const freshAccess = routeAccess(freshRole, currentPath)
             profileStore.current.set({ me: freshMe, role: freshRole, access: freshAccess })
-            void syncSessionCookie(gate.session, freshMe.activeOrganizationId)
           })
           .catch((bgError) => {
             if (bgError instanceof SessionExpiredError) {

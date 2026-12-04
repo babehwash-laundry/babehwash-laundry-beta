@@ -1,6 +1,6 @@
 # 0002: HttpOnly Cookie Session Bridge untuk SSR TanStack Start
 
-- **Status**: Accepted
+- **Status**: Superseded by [0009](./0009-bff-httponly-auth-session.md)
 - **Date**: 2026-12-02
 
 ## Context

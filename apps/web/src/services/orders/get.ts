@@ -8,7 +8,7 @@ import {
   paginatedResponseSchema,
 } from '@babehwash-laundry-beta/shared/contracts'
 import { z } from 'zod/v4-mini'
-import { getApiBaseUrl } from '@/lib/api'
+import { getClientApiBaseUrl } from '@/services/http'
 import { apiCall, resolveOrganizationEndpoint } from '@/services/http'
 
 function buildOrderListQuery(params: {
@@ -116,7 +116,7 @@ export async function getOrderSummary(
 /** Fetches a public digital receipt by token (no auth). */
 export async function getPublicReceipt(params: PublicReceiptParamsDTO): Promise<PublicReceiptDTO> {
   return await apiCall({
-    url: `${getApiBaseUrl()}/public/receipts/${encodeURIComponent(params.token)}`,
+    url: `${getClientApiBaseUrl()}/public/receipts/${encodeURIComponent(params.token)}`,
     schema: PublicReceiptDTOSchema,
     init: { method: 'GET' },
   })

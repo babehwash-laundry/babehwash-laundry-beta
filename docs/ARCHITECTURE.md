@@ -17,16 +17,16 @@ flowchart LR
 
 ## Runtime Layers
 
-- **Web (`apps/web`):** React 19 and TanStack Start deployed as a Cloudflare Worker (local dev on `:3760`). Route loaders perform non-blocking SSR prefetch using the `HttpOnly` session bridge cookie, while client mutations send `Authorization: Bearer <jwt>` directly to the API worker.
+- **Web (`apps/web`):** React 19 and TanStack Start deployed as a Cloudflare Worker (local dev on `:3760`). Auth BFF holds access/refresh in HttpOnly cookies; browser calls same-origin `/api/...` and the proxy injects Bearer to the API worker.
 - **API (`apps/api`):** Hono on Cloudflare Workers (local dev on `:3761`). Validates inputs with `zod/v4-mini`, verifies Supabase JWTs via `ES256` JWKS (never `service_role`), and delegates data access to modular Drizzle repositories with in-memory implementations for unit tests.
-- **Shared (`packages/shared`):** Shared Zod schemas, RBAC permission checks (`owner`, `admin`, `viewer`), and environment-driven locale/timezone helpers (`@babehwash-laundry-beta/shared/locale`).
+- **Shared (`packages/shared`):** Shared Zod schemas, laundry RBAC (six roles), and environment-driven locale/timezone helpers (`@babehwash-laundry-beta/shared/locale`).
 
-## Auth & SSR Cookie Bridge
+## Auth BFF (HttpOnly Session)
 
-1. The browser signs in through Supabase Auth and receives an `ES256` access token.
-2. The frontend syncs the session to the `HttpOnly` cookie bridge (`POST /api/auth/session` on login/refresh, `DELETE /api/auth/session` on sign-out).
-3. During SSR, TanStack Start reads the `HttpOnly` cookie and forwards it to the API worker so protected routes render with initial data and zero layout shift.
-4. Every database query executes inside a scoped PostgreSQL transaction that sets `request.jwt.claims` and `role`, enforcing RLS policies per user and organization.
+1. The browser signs in through same-origin `/api/auth/*` (web BFF). Tokens never enter JavaScript; only public session metadata is returned.
+2. Access/refresh live in HttpOnly cookies (`babehwash_access` / `__Host-babehwash_access`, refresh, PKCE). Legacy `babehwash_laundry_beta_session` is cleared on logout.
+3. Same-origin `/api/$` proxy reads the access cookie (refreshing when near expiry or on upstream 401), injects `Authorization: Bearer`, and strips `Cookie` before the API worker.
+4. Every database query executes inside a scoped PostgreSQL transaction that sets `request.jwt.claims` and `role`, enforcing RLS policies per user and organization. See [ADR 0009](./adr/0009-bff-httponly-auth-session.md).
 
 ## Database & Storage
 
@@ -39,6 +39,7 @@ flowchart LR
 - [Troubleshooting Guide](./TROUBLESHOOTING.md)
 - [ADR Index](./adr/README.md)
 - [ADR 0001 — ES256 JWKS & PostgreSQL RLS](./adr/0001-auth-es256-jwks-and-rls.md)
-- [ADR 0002 — SSR HttpOnly Cookie Bridge](./adr/0002-ssr-httponly-cookie-bridge.md)
+- [ADR 0002 — SSR HttpOnly Cookie Bridge](./adr/0002-ssr-httponly-cookie-bridge.md) (superseded by 0009)
 - [ADR 0003 — Hyperdrive & Drizzle Modular Repositories](./adr/0003-hyperdrive-drizzle-modular-repos.md)
 - [ADR 0004 — R2 WebP Compression Pipeline](./adr/0004-r2-webp-compression-pipeline.md)
+- [ADR 0009 — BFF HttpOnly Auth Session](./adr/0009-bff-httponly-auth-session.md)

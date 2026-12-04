@@ -12,18 +12,26 @@ export const loginCopy = {
   network: 'Tidak bisa menghubungi server. Coba lagi.',
   expired: 'Sesi Anda sudah berakhir. Masuk kembali.',
   config: 'Layanan masuk belum terkonfigurasi. Hubungi administrator.',
+  rateLimit: 'Terlalu banyak percobaan. Coba lagi nanti.',
   unknown: 'Tidak bisa masuk. Coba lagi.',
   profile: 'Tidak bisa memuat profil. Coba lagi.',
   profileUnavailable: 'Profil pengguna belum tersedia saat ini. Coba lagi nanti.',
   forbidden: 'Anda tidak punya akses untuk sumber daya ini.',
 } as const
 
-export const LOGIN_FAILURE_KIND_LIST = ['credentials', 'network', 'config', 'unknown'] as const
+export const LOGIN_FAILURE_KIND_LIST = [
+  'credentials',
+  'network',
+  'config',
+  'rateLimit',
+  'unknown',
+] as const
 
 export const LoginFailureKindDTOSchema = z.union([
   z.literal('credentials'),
   z.literal('network'),
   z.literal('config'),
+  z.literal('rateLimit'),
   z.literal('unknown'),
 ])
 
@@ -33,6 +41,7 @@ export function loginFailureMessage(kind: LoginFailureKind) {
   if (kind === 'credentials') return loginCopy.credentials
   if (kind === 'network') return loginCopy.network
   if (kind === 'config') return loginCopy.config
+  if (kind === 'rateLimit') return loginCopy.rateLimit
   return loginCopy.unknown
 }
 
@@ -46,11 +55,36 @@ export class LoginError extends Error {
   }
 }
 
+function looksLikeRateLimitMessage(message: string) {
+  return (
+    message.includes('rate limit') ||
+    message.includes('rate_limit') ||
+    message.includes('too many') ||
+    message.includes('terlalu banyak') ||
+    message.includes('over_email_send_rate_limit') ||
+    message.includes('email rate limit') ||
+    message.includes('429')
+  )
+}
+
 export function classifyLoginError(
-  error: { message?: string; status?: number } | null | undefined,
+  error: { message?: string; status?: number; code?: string } | null | undefined,
 ) {
   if (!error) return 'unknown' satisfies LoginFailureKind
+  if (error.status === 503) return 'config' satisfies LoginFailureKind
+  if (error.status === 429) return 'rateLimit' satisfies LoginFailureKind
+
   const message = (error.message ?? '').toLowerCase()
+  const code = (error.code ?? '').toLowerCase()
+  if (
+    code === 'rate_limited' ||
+    code.includes('over_email_send_rate_limit') ||
+    looksLikeRateLimitMessage(message) ||
+    looksLikeRateLimitMessage(code)
+  ) {
+    return 'rateLimit' satisfies LoginFailureKind
+  }
+
   if (
     message.includes('failed to fetch') ||
     message.includes('network') ||
@@ -60,6 +94,7 @@ export function classifyLoginError(
     return 'network' satisfies LoginFailureKind
   }
   if (
+    error.status === 401 ||
     message.includes('invalid login') ||
     message.includes('invalid credentials') ||
     message.includes('email or password')
@@ -73,6 +108,7 @@ export function classifyThrown(error: unknown): LoginFailureKind {
   if (error instanceof LoginError) return error.kind
   if (error instanceof Error) {
     const message = error.message.toLowerCase()
+    if (looksLikeRateLimitMessage(message)) return 'rateLimit'
     if (
       message.includes('failed to fetch') ||
       message.includes('network') ||

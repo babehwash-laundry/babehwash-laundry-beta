@@ -1,11 +1,17 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { applySupabaseSession, isLogoutInProgress } from '@/lib/auth-client'
-import { clearClientSession, isSessionExpired } from '@/lib/session'
-import { getSupabase } from '@/lib/supabase'
+import {
+  applyPublicSession,
+  isLogoutInProgress,
+  refreshAuthSession,
+  signOut,
+} from '@/lib/auth-client'
+import { isSessionExpired, isSessionNearExpiry } from '@/lib/session'
 import { profileStore } from '@/stores/profile'
 import { sessionStore } from '@/stores/session'
+
+const KEEPALIVE_INTERVAL_MS = 15_000
 
 export function SessionWatch() {
   const navigate = useNavigate()
@@ -14,63 +20,64 @@ export function SessionWatch() {
 
   useEffect(() => {
     let cancelled = false
+    let refreshing = false
 
     const navigateToExpiredLogin = () => {
       if (isLogoutInProgress()) return
-      clearClientSession({ keepProfile: true })
       queryClient.clear()
-      void navigate({
-        to: '/login',
-        search: { reason: 'session-expired', redirect: activePathname },
-        replace: true,
-      }).finally(() => {
-        profileStore.current.set(null)
+      void signOut({ keepProfile: true }).finally(() => {
+        if (cancelled) return
+        void navigate({
+          to: '/login',
+          search: { reason: 'session-expired', redirect: activePathname },
+          replace: true,
+        }).finally(() => {
+          profileStore.current.set(null)
+        })
       })
     }
 
-    const timer = window.setInterval(() => {
+    const keepalive = () => {
+      if (cancelled || refreshing || isLogoutInProgress()) return
       const currentSession = sessionStore.current.peek()
-      if (currentSession && isSessionExpired(currentSession, Date.now())) {
+      if (!currentSession) return
+
+      if (isSessionExpired(currentSession, Date.now())) {
         navigateToExpiredLogin()
+        return
       }
-    }, 15_000)
 
-    let unsubscribe = () => {}
-    let cancelIdle: (() => void) | null = null
+      if (!isSessionNearExpiry(currentSession, Date.now())) return
 
-    const attachSupabaseListener = () => {
-      void getSupabase()
-        .then((supabase) => {
-          if (cancelled || !supabase) return
-          const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
-            if (event === 'SIGNED_OUT') {
-              navigateToExpiredLogin()
-              return
-            }
-            if ((event === 'TOKEN_REFRESHED' || event === 'SIGNED_IN') && session) {
-              const nextSession = applySupabaseSession(session)
-              if (!nextSession) {
-                navigateToExpiredLogin()
-                return
-              }
-              void queryClient.invalidateQueries({ queryKey: ['me'] })
-            }
-          })
-          unsubscribe = () => authListener.subscription.unsubscribe()
+      refreshing = true
+      void refreshAuthSession()
+        .then((refreshed) => {
+          if (cancelled) return
+          if (!refreshed) {
+            navigateToExpiredLogin()
+            return
+          }
+          const next = applyPublicSession(refreshed)
+          if (!next) {
+            navigateToExpiredLogin()
+            return
+          }
+          void queryClient.invalidateQueries({ queryKey: ['me'] })
         })
         .catch(() => {
-          // Keep polling fallback active if dynamic Supabase import fails
+          if (!cancelled) navigateToExpiredLogin()
+        })
+        .finally(() => {
+          refreshing = false
         })
     }
 
-    const timeoutId = window.setTimeout(attachSupabaseListener, 3000)
-    cancelIdle = () => window.clearTimeout(timeoutId)
+    const timer = window.setInterval(keepalive, KEEPALIVE_INTERVAL_MS)
+    keepalive()
 
     return () => {
       cancelled = true
       window.clearInterval(timer)
-      cancelIdle?.()
-      unsubscribe()
     }
   }, [activePathname, navigate, queryClient])
 

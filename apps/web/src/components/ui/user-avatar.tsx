@@ -1,8 +1,8 @@
 import { avatarPresetPath, type AvatarPresetIdDTO } from '@babehwash-laundry-beta/shared/auth'
 import { useEffect, useState } from 'react'
 import { initials } from '@/lib/access'
-import { getApiBaseUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
+import { getClientApiBaseUrl } from '@/services/http'
 import { sessionStore } from '@/stores/session'
 
 export type UserAvatarSize = 'sm' | 'md' | 'lg' | 'xl'
@@ -48,8 +48,8 @@ export function UserAvatar({
       return
     }
 
-    const token = sessionStore.current.peek()?.accessToken
-    if (!token) {
+    const session = sessionStore.current.peek()
+    if (!session) {
       return
     }
 
@@ -59,8 +59,8 @@ export function UserAvatar({
 
     void (async () => {
       try {
-        const response = await fetch(`${getApiBaseUrl()}${normalizedUrl}`, {
-          headers: { Authorization: `Bearer ${token}` },
+        const response = await fetch(`${getClientApiBaseUrl()}${normalizedUrl}`, {
+          credentials: 'same-origin',
           cache: 'no-store',
           signal: controller.signal,
         })

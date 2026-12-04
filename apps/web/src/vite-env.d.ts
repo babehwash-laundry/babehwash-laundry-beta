@@ -2,10 +2,6 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string
-  readonly VITE_SUPABASE_URL?: string
-  readonly VITE_SUPABASE_PUBLISHABLE_KEY?: string
-  /** @deprecated Legacy Supabase anon JWT key (deprecated early 2027). Use VITE_SUPABASE_PUBLISHABLE_KEY. */
-  readonly VITE_SUPABASE_ANON_KEY?: string
 }
 
 interface ImportMeta {
@@ -17,6 +13,10 @@ declare module 'cloudflare:workers' {
     API?: {
       fetch: typeof fetch
     }
+    /** Server-only Supabase project URL for BFF Auth REST (not VITE_). */
+    SUPABASE_URL?: string
+    /** Server-only publishable key for BFF Auth REST (not VITE_). */
+    SUPABASE_PUBLISHABLE_KEY?: string
     [key: string]: unknown
   }
 }

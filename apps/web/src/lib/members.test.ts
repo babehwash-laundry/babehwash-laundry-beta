@@ -120,9 +120,9 @@ describe('members API client', () => {
     const memberId = '10000000-0000-4000-8000-000000000091'
     const userId = '10000000-0000-4000-8000-000000000002'
     sessionStore.current.set({
-      accessToken: 'tok',
-      expiresAt: null,
       email: 'owner@example.com',
+      expiresAt: null,
+      organizationId: orgId,
     })
 
     const memberPayload = {

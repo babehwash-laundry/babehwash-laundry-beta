@@ -38,9 +38,8 @@ jobs:
       - name: Build packages
         env:
           CLOUDFLARE_ENV: staging
-          VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || 'http://127.0.0.1:3080' }}
-          VITE_SUPABASE_URL: ${{ vars.PREVIEW_VITE_SUPABASE_URL || 'http://127.0.0.1:3081' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
+          # Prefer same-origin /api; optional preview override only. NEVER bake VITE_SUPABASE_*.
+          VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || '/api' }}
         run: bun run build
 
       - name: Deploy or verify preview bundles

@@ -28,12 +28,6 @@ function createMemoryStorage() {
   }
 }
 
-function buildUnsignedJwt(payload: Record<string, unknown>): string {
-  const header = Buffer.from(JSON.stringify({ alg: 'ES256', typ: 'JWT' })).toString('base64url')
-  const body = Buffer.from(JSON.stringify(payload)).toString('base64url')
-  return `${header}.${body}.sig`
-}
-
 afterEach(() => {
   sessionStore.current.set(null)
   vi.unstubAllGlobals()
@@ -95,23 +89,19 @@ describe('interpretMeResponse', () => {
 })
 
 describe('sessionStorage MeResponse snapshot & non-blocking meQueryOptions', () => {
-  it('persists MeResponse snapshot based on userId and exp without storing access token', () => {
+  it('persists MeResponse snapshot without storing access tokens', () => {
     const storage = createMemoryStorage()
     const exp = 1_900_000_000
-    const jwt = buildUnsignedJwt({
-      sub: meBody.user.id,
-      exp,
-    })
     const session: ClientSession = {
-      accessToken: jwt,
-      expiresAt: exp,
       email: meBody.user.email,
+      expiresAt: exp,
+      organizationId: meBody.activeOrganizationId,
     }
 
     writeCachedMeSnapshot(meBody, session, storage)
     const raw = storage.getItem(meSnapshotStorageKey)
     expect(raw).toBeTruthy()
-    expect(raw).not.toContain(jwt)
+    expect(raw).not.toMatch(/eyJ/)
 
     const loaded = readCachedMeSnapshot({
       session,
@@ -120,7 +110,6 @@ describe('sessionStorage MeResponse snapshot & non-blocking meQueryOptions', () 
     })
     expect(loaded).toEqual(meBody)
 
-    // Expired JWT exp invalidates and clears snapshot
     const expired = readCachedMeSnapshot({
       session,
       storage,
@@ -130,24 +119,23 @@ describe('sessionStorage MeResponse snapshot & non-blocking meQueryOptions', () 
     expect(storage.getItem(meSnapshotStorageKey)).toBeNull()
   })
 
-  it('rejects snapshot when userId or exp in JWT changes', () => {
+  it('rejects snapshot when email changes', () => {
     const storage = createMemoryStorage()
     const exp = 1_900_000_000
     const session1: ClientSession = {
-      accessToken: buildUnsignedJwt({ sub: meBody.user.id, exp }),
-      expiresAt: exp,
       email: meBody.user.email,
+      expiresAt: exp,
+      organizationId: null,
     }
     writeCachedMeSnapshot(meBody, session1, storage)
 
-    const differentUserSession: ClientSession = {
-      accessToken: buildUnsignedJwt({ sub: '10000000-0000-4000-8000-000000000099', exp }),
-      expiresAt: exp,
-      email: meBody.user.email,
-    }
     expect(
       readCachedMeSnapshot({
-        session: differentUserSession,
+        session: {
+          email: 'other@example.com',
+          expiresAt: exp,
+          organizationId: null,
+        },
         storage,
         now: (exp - 60) * 1000,
       }),
@@ -161,16 +149,15 @@ describe('sessionStorage MeResponse snapshot & non-blocking meQueryOptions', () 
     const storage = createMemoryStorage()
     const exp = Math.floor(Date.now() / 1000) + 3600
     const session: ClientSession = {
-      accessToken: buildUnsignedJwt({ sub: meBody.user.id, exp }),
-      expiresAt: exp,
       email: meBody.user.email,
+      expiresAt: exp,
+      organizationId: null,
     }
     sessionStore.current.set(session)
     vi.stubGlobal('window', { sessionStorage: storage })
     writeCachedMeSnapshot(meBody, session, storage)
 
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
+    const fetchMock = vi.spyOn(globalThis, 'fetch')
 
     const queryClient = new QueryClient({
       defaultOptions: { queries: { staleTime: 30_000 } },
@@ -228,9 +215,7 @@ describe('Same-Origin API Proxy (/api/*) & resolveApiBaseUrl', () => {
     expect(res.status).toBe(200)
     expect(res.headers.get('cache-control')).toBe('no-store')
     const body = (await res.json()) as { url: string; auth: string; host: string | null }
-    expect(body.url).toBe(
-      `https://${'babehwash-laundry-beta'.toLowerCase()}-api.internal/me?check=1`,
-    )
+    expect(body.url).toBe('https://babehwash-laundry-beta-api.internal/me?check=1')
     expect(body.auth).toBe('Bearer test-jwt')
     expect(body.host).toBeNull()
   })

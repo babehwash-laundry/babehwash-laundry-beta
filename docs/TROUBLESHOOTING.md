@@ -17,13 +17,16 @@ Common issues across local development, staging, and production deployments. For
 
 ## 2. Session Cookie Issues on `localhost`
 
-**Symptoms:** SSR renders an unauthenticated state or redirects to `/login` even though the browser is signed in, or `POST /api/auth/session` appears to succeed without persisting the cookie.
+**Symptoms:** SSR renders an unauthenticated state or redirects to `/login` even though login appeared to succeed, or `POST /api/auth/login` / `GET /api/auth/session` does not show HttpOnly cookies in DevTools.
 
 **Causes & Fixes:**
 
-- **Host mismatch (`localhost` vs `127.0.0.1`):** Browsers treat `localhost` and `127.0.0.1` as different cookie hosts. Open both the web app and `VITE_API_URL` consistently on `localhost` (recommended: `http://localhost:3760` and `http://localhost:3761`).
-- **`Secure` cookie flag on HTTP:** Production Workers set `Secure` cookies over HTTPS. Ensure `ENVIRONMENT=development` or `ENVIRONMENT=staging` in `apps/api/.dev.vars` when running locally over HTTP.
-- **Stale session snapshot:** After switching Supabase projects or user accounts, clear browser cookies and `sessionStorage` for `localhost:3760`.
+- **Wrong auth surface:** Login must go through same-origin `/api/auth/*` on the web worker. The browser must not call `*.supabase.co/auth` or hold tokens in `localStorage`.
+- **Missing BFF secrets:** `apps/web/.dev.vars` (local) or wrangler secrets must include `SUPABASE_URL` + `SUPABASE_PUBLISHABLE_KEY` (not `VITE_SUPABASE_*`).
+- **Host mismatch (`localhost` vs `127.0.0.1`):** Open the app consistently on `http://localhost:3760`.
+- **OAuth / email callback:** Confirm Supabase Redirect URLs include `http://localhost:3760/api/auth/callback`.
+- **Stale session snapshot:** Clear browser cookies and `sessionStorage` for `localhost:3760` after switching projects.
+- **Email rate limit (429):** Supabase default email quota (~2/hour). UI should show *"Terlalu banyak percobaan. Coba lagi nanti."* — not a generic login failure.
 
 ## 3. Cloudflare Hyperdrive Cache & Connection Errors
 
@@ -45,6 +48,6 @@ Common issues across local development, staging, and production deployments. For
 
 **Checks:**
 
-1. **Token validity & JWKS:** Verify `SUPABASE_URL` in `apps/api/.dev.vars` matches `VITE_SUPABASE_URL` in `apps/web/.env.local` so the `ES256` JWKS endpoint matches the issued JWT.
+1. **Token validity & JWKS:** Verify `SUPABASE_URL` on the **API** worker matches `SUPABASE_URL` on the **web** BFF (server-only / wrangler secrets). There must be **no** client `VITE_SUPABASE_*`.
 2. **Organization context:** Multi-tenant endpoints require an active organization membership (`owner`, `admin`, or `viewer`) and a matching `organizationId` / `x-organization-id` header.
 3. **Scoped transaction helper:** Ensure repository methods run inside the API's RLS-aware transaction wrapper so `request.jwt.claims` and `role` are set before queries execute.
