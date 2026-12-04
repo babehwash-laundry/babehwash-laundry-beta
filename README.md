@@ -39,6 +39,7 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 | `bun run lint`             | Run `oxlint` across the repository                                                         |
 | `bun run lint:tw`          | Run Tailwind utility class checks                                                          |
 | `bun run format:check`     | Verify Prettier formatting                                                                 |
+| `bun install`              | Install dependencies and enable `.githooks/pre-commit` (Prettier on staged files)          |
 | `bun run typecheck`        | Generate TanStack routes and run `tsc --noEmit`                                            |
 | `bun run test`             | Run Vitest unit tests (isolated via in-memory repository)                                  |
 | `bun run test:e2e`         | Run Playwright smoke E2E tests (run `bunx playwright install chromium` once first)         |
