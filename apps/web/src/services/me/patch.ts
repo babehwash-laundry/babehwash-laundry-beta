@@ -1,14 +1,7 @@
 import { MeResponseDTOSchema, mePath } from '@babehwash-laundry-beta/shared/auth'
 import { UpdateProfileRequestBodyDTOSchema } from '@babehwash-laundry-beta/shared/contracts'
 import { z } from 'zod/v4-mini'
-import { getApiBaseUrl } from '@/lib/api'
-import { ApiClientRequestError, apiCall } from '@/services/http'
-
-export const UpdateProfileParamsDTOSchema = z.object({
-  accessToken: z.optional(z.string().check(z.minLength(1))),
-})
-
-export type UpdateProfileParamsDTO = z.infer<typeof UpdateProfileParamsDTOSchema>
+import { ApiClientRequestError, apiCall, getClientApiBaseUrl } from '@/services/http'
 
 export { UpdateProfileRequestBodyDTOSchema }
 export type UpdateProfileRequestBodyDTO = z.infer<typeof UpdateProfileRequestBodyDTOSchema>
@@ -31,7 +24,7 @@ export async function updateProfile(
   }
 
   return await apiCall({
-    url: `${getApiBaseUrl()}${mePath}`,
+    url: `${getClientApiBaseUrl()}${mePath}`,
     schema: UpdateProfileResponseDTOSchema,
     init: {
       method: 'PATCH',

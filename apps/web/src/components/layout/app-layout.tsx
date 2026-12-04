@@ -9,7 +9,6 @@ import { activeRole, routeAccess } from '@/lib/access'
 import { isLogoutInProgress, restoreSession } from '@/lib/auth-client'
 import { SessionExpiredError, meQueryOptions } from '@/lib/me'
 import { clearClientSession, currentInternalPath } from '@/lib/session'
-import { syncSessionCookie } from '@/lib/session-cookie'
 import { useOptionalAppProfile } from '@/lib/use-app-profile'
 import { profileStore } from '@/stores/profile'
 
@@ -53,7 +52,6 @@ export function AppLayout() {
             role,
             access: routeAccess(role, targetPath),
           })
-          void syncSessionCookie(restored.session, me.activeOrganizationId)
         } catch (error) {
           if (cancelled || isLogoutInProgress()) return
           if (!(error instanceof SessionExpiredError)) return

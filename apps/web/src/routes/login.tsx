@@ -15,12 +15,23 @@ export const Route = createFileRoute('/login')({
   ssr: false,
   validateSearch: (
     search: Record<string, unknown>,
-  ): { redirect?: string; reason?: 'session-expired' } => {
+  ): {
+    redirect?: string
+    reason?: 'session-expired'
+    error?: 'rate_limited' | 'config'
+  } => {
     const redirectTo =
       typeof search.redirect === 'string' ? safeInternalPath(search.redirect) : null
-    const next: { redirect?: string; reason?: 'session-expired' } = {}
+    const next: {
+      redirect?: string
+      reason?: 'session-expired'
+      error?: 'rate_limited' | 'config'
+    } = {}
     if (redirectTo) next.redirect = redirectTo
     if (search.reason === 'session-expired') next.reason = 'session-expired'
+    if (search.error === 'rate_limited' || search.error === 'config') {
+      next.error = search.error
+    }
     return next
   },
   beforeLoad: async ({ search }) => {
@@ -60,6 +71,12 @@ function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   const expired = search.reason === 'session-expired'
+  const queryError =
+    search.error === 'rate_limited'
+      ? loginCopy.rateLimit
+      : search.error === 'config'
+        ? loginCopy.config
+        : null
 
   useLayoutEffect(() => {
     document.title = 'Masuk - Babehwash Laundry Beta'
@@ -99,6 +116,16 @@ function LoginPage() {
     </div>
   ) : null
 
+  const queryErrorBanner = queryError ? (
+    <div
+      role="alert"
+      className="flex items-start gap-2.5 rounded-2xl border border-destructive/30 bg-destructive-soft px-4 py-3 text-sm font-medium text-destructive"
+    >
+      <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <p>{queryError}</p>
+    </div>
+  ) : null
+
   const formErrorAlert = formError ? (
     <div
       role="alert"
@@ -127,6 +154,7 @@ function LoginPage() {
 
         <form noValidate className="mt-6 flex flex-col gap-4" onSubmit={submitLoginForm}>
           {expiredBanner}
+          {queryErrorBanner}
           {formErrorAlert}
 
           <FormField label="Email" htmlFor="email" required error={fieldError.email}>

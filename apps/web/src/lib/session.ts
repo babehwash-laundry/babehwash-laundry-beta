@@ -1,16 +1,16 @@
 import { z } from 'zod/v4-mini'
 import { profileStore } from '../stores/profile'
 import { sessionStore } from '../stores/session'
-import { clearSessionCookie } from './session-cookie'
 
 export const sessionStorageKey = 'babehwash-laundry-beta.auth.session'
 export const meSnapshotStorageKey = 'babehwash-laundry-beta.auth.me.snapshot'
 export const dashboardSnapshotStorageKey = 'babehwash-laundry-beta.dashboard.snapshot'
 
+/** Non-secret session metadata only — access/refresh tokens stay in HttpOnly BFF cookies. */
 export const ClientSessionDTOSchema = z.object({
-  accessToken: z.string().check(z.minLength(1)),
+  email: z.string(),
   expiresAt: z.nullable(z.number()),
-  email: z.string().check(z.minLength(1)),
+  organizationId: z.nullable(z.string()),
 })
 
 export type ClientSessionDTO = z.infer<typeof ClientSessionDTOSchema>
@@ -21,6 +21,15 @@ type SessionStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 export function isSessionExpired(session: { expiresAt: number | null }, now: number) {
   if (session.expiresAt == null) return true
   return session.expiresAt * 1000 <= now
+}
+
+export function isSessionNearExpiry(
+  session: { expiresAt: number | null },
+  now = Date.now(),
+  skewMs = 60_000,
+) {
+  if (session.expiresAt == null) return true
+  return session.expiresAt * 1000 <= now + skewMs
 }
 
 export function readStoredSession(storage: Pick<Storage, 'getItem'>): ClientSessionDTO | null {
@@ -115,5 +124,4 @@ export function clearClientSession(options?: { keepProfile?: boolean }) {
     tabStorage.removeItem(meSnapshotStorageKey)
     tabStorage.removeItem(dashboardSnapshotStorageKey)
   }
-  clearSessionCookie()
 }

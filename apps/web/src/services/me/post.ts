@@ -1,14 +1,7 @@
 import { AVATAR_MAX_BYTES, MeResponseDTOSchema, mePath } from '@babehwash-laundry-beta/shared/auth'
 import { ATTACHMENT_IMAGE_MIME_TYPES } from '@babehwash-laundry-beta/shared/contracts'
 import { z } from 'zod/v4-mini'
-import { getApiBaseUrl } from '@/lib/api'
-import { ApiClientRequestError, apiCall } from '@/services/http'
-
-export const UploadAvatarParamsDTOSchema = z.object({
-  accessToken: z.optional(z.string().check(z.minLength(1))),
-})
-
-export type UploadAvatarParamsDTO = z.infer<typeof UploadAvatarParamsDTOSchema>
+import { ApiClientRequestError, apiCall, getClientApiBaseUrl } from '@/services/http'
 
 export const UploadAvatarRequestBodyDTOSchema = z.object({
   file: z.custom<File>((value) => typeof File !== 'undefined' && value instanceof File, {
@@ -47,7 +40,7 @@ export async function uploadAvatar(
   formData.append('file', file)
 
   return await apiCall({
-    url: `${getApiBaseUrl()}${mePath}/avatar`,
+    url: `${getClientApiBaseUrl()}${mePath}/avatar`,
     schema: UploadAvatarResponseDTOSchema,
     init: {
       method: 'POST',

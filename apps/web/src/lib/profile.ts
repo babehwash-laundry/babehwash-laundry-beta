@@ -19,15 +19,15 @@ export class ProfileApiError extends Error {
   }
 }
 
-function assertSessionToken(): void {
-  const token = sessionStore.current.peek()?.accessToken
-  if (!token) {
+function assertAuthenticatedSession(): void {
+  const session = sessionStore.current.peek()
+  if (!session) {
     throw new ProfileApiError(401, 'unauthorized', 'Sesi berakhir. Silakan masuk kembali.')
   }
 }
 
 async function runProfileCall(executor: () => Promise<MeResponseDTO>): Promise<MeResponseDTO> {
-  assertSessionToken()
+  assertAuthenticatedSession()
   try {
     const updatedMe = await executor()
     writeCachedMeSnapshot(updatedMe)

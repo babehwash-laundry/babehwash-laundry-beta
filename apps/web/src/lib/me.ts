@@ -16,16 +16,10 @@ const meSnapshotSchema = z.object({
 
 type SnapshotStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>
 
-function browserSessionStorage(): SnapshotStorage | null {
-  if (typeof window === 'undefined') return null
-  try {
-    return window.sessionStorage
-  } catch {
-    return null
-  }
-}
-
-export function decodeJwtClaims(token: string): { sub?: string; exp?: number } | null {
+/** Decode JWT payload claims without verifying the signature (cookie bridge / diagnostics only). */
+export function decodeJwtClaims(
+  token: string,
+): { sub?: string; exp?: number; email?: string } | null {
   const parts = token.split('.')
   if (parts.length !== 3 || !parts[1]) return null
   try {
@@ -37,7 +31,17 @@ export function decodeJwtClaims(token: string): { sub?: string; exp?: number } |
     return {
       sub: typeof parsed.sub === 'string' && parsed.sub.length > 0 ? parsed.sub : undefined,
       exp: typeof parsed.exp === 'number' && Number.isFinite(parsed.exp) ? parsed.exp : undefined,
+      email: typeof parsed.email === 'string' ? parsed.email : undefined,
     }
+  } catch {
+    return null
+  }
+}
+
+function browserSessionStorage(): SnapshotStorage | null {
+  if (typeof window === 'undefined') return null
+  try {
+    return window.sessionStorage
   } catch {
     return null
   }
@@ -59,11 +63,10 @@ export function writeCachedMeSnapshot(
   storage: Pick<Storage, 'setItem'> | null = browserSessionStorage(),
 ) {
   if (!storage || !session) return
-  const claims = decodeJwtClaims(session.accessToken)
-  const expiresAt = claims?.exp ?? session.expiresAt
+  const expiresAt = session.expiresAt
   if (expiresAt == null || !Number.isFinite(expiresAt)) return
 
-  const userId = claims?.sub ?? me.user.id
+  const userId = me.user.id
   const email = (session.email || me.user.email).trim().toLowerCase()
 
   try {
@@ -92,8 +95,7 @@ export function readCachedMeSnapshot(options?: {
 
   if (!storage || !session) return undefined
 
-  const claims = decodeJwtClaims(session.accessToken)
-  const expiresAt = claims?.exp ?? session.expiresAt
+  const expiresAt = session.expiresAt
   if (expiresAt == null || expiresAt * 1000 <= now) {
     clearCachedMeSnapshot(storage)
     return undefined
@@ -116,11 +118,6 @@ export function readCachedMeSnapshot(options?: {
 
     const snapshot = parsed.data
     if (snapshot.expiresAt !== expiresAt || snapshot.expiresAt * 1000 <= now) {
-      clearCachedMeSnapshot(storage)
-      return undefined
-    }
-
-    if (claims?.sub && (snapshot.userId !== claims.sub || snapshot.me.user.id !== claims.sub)) {
       clearCachedMeSnapshot(storage)
       return undefined
     }
@@ -176,10 +173,10 @@ export async function interpretMeResponse(response: Response): Promise<MeRespons
   return parsed.data
 }
 
-export async function fetchMe(accessToken: string): Promise<MeResponseDTO> {
+export async function fetchMe(): Promise<MeResponseDTO> {
   let me: MeResponseDTO
   try {
-    me = await getMe({ accessToken })
+    me = await getMe()
   } catch (error) {
     if (error instanceof ApiClientRequestError) {
       if (error.status === 401) {
@@ -197,7 +194,7 @@ export async function fetchMe(accessToken: string): Promise<MeResponseDTO> {
   }
 
   const currentSession = sessionStore.current.peek()
-  if (currentSession && currentSession.accessToken === accessToken) {
+  if (currentSession) {
     writeCachedMeSnapshot(me, currentSession)
   }
   return me
@@ -209,12 +206,12 @@ export function meQueryOptions() {
     initialData: () => readCachedMeSnapshot(),
     initialDataUpdatedAt: 0,
     queryFn: () => {
-      const accessToken = sessionStore.current.peek()?.accessToken
-      if (!accessToken) {
+      const session = sessionStore.current.peek()
+      if (!session) {
         clearCachedMeSnapshot()
         throw new SessionExpiredError()
       }
-      return fetchMe(accessToken)
+      return fetchMe()
     },
   })
 }

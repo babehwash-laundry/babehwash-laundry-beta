@@ -1,5 +1,7 @@
 import { z } from 'zod/v4-mini'
 
+/** Browser auth uses same-origin `/api/auth/*` BFF HttpOnly cookies (ADR 0009); NEVER expose access/refresh tokens to client JS. */
+
 /** Peran keanggotaan organisasi. Sama dengan enum database `app_role`. */
 export const ROLE_LIST = ['owner', 'admin', 'cashier', 'workshop', 'courier', 'viewer'] as const
 

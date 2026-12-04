@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   clearStoredSession,
   isSessionExpired,
+  isSessionNearExpiry,
   readStoredSession,
   safeInternalPath,
   sessionGate,
@@ -25,9 +26,9 @@ function memoryStorage(initial: Record<string, string> = {}) {
 }
 
 const session: ClientSession = {
-  accessToken: 'access-token',
-  expiresAt: 1_800_000_000,
   email: 'sari@example.com',
+  expiresAt: 1_800_000_000,
+  organizationId: null,
 }
 
 describe('client session', () => {
@@ -35,6 +36,11 @@ describe('client session', () => {
     expect(isSessionExpired({ expiresAt: null }, 1)).toBe(true)
     expect(isSessionExpired(session, session.expiresAt! * 1000 - 1)).toBe(false)
     expect(isSessionExpired(session, session.expiresAt! * 1000)).toBe(true)
+  })
+
+  it('detects near-expiry within skew window', () => {
+    expect(isSessionNearExpiry(session, session.expiresAt! * 1000 - 30_000, 60_000)).toBe(true)
+    expect(isSessionNearExpiry(session, session.expiresAt! * 1000 - 120_000, 60_000)).toBe(false)
   })
 
   it('clears a previously stored app session', () => {
@@ -53,7 +59,7 @@ describe('client session', () => {
 
     storage.setItem(sessionStorageKey, '{')
     expect(readStoredSession(storage)).toBeNull()
-    storage.setItem(sessionStorageKey, JSON.stringify({ accessToken: '' }))
+    storage.setItem(sessionStorageKey, JSON.stringify({ email: '' }))
     expect(readStoredSession(storage)).toBeNull()
   })
 

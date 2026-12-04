@@ -39,7 +39,7 @@ jobs:
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL || vars.PREVIEW_VITE_SUPABASE_URL }}
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL || secrets.PREVIEW_SUPABASE_URL || vars.PREVIEW_SUPABASE_URL || vars.PREVIEW_VITE_SUPABASE_URL }}
           STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
           STAGING_MIGRATE_DATABASE_URL: ${{ secrets.STAGING_MIGRATE_DATABASE_URL }}
           ENABLE_DB_MIGRATE: ${{ vars.ENABLE_DB_MIGRATE || '' }}
@@ -55,8 +55,8 @@ jobs:
           missing=()
           [ -z "${CLOUDFLARE_API_TOKEN:-}" ] && missing+=("Secret: CLOUDFLARE_API_TOKEN (Account API Token)")
           [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ] && missing+=("Secret: CLOUDFLARE_ACCOUNT_ID")
-          [ -z "${STAGING_SUPABASE_URL:-}" ] && missing+=("Secret/Var: STAGING_SUPABASE_URL or PREVIEW_VITE_SUPABASE_URL")
-          [ -z "${STAGING_SUPABASE_PUBLISHABLE_KEY:-}" ] && missing+=("Secret: STAGING_SUPABASE_PUBLISHABLE_KEY or PREVIEW_SUPABASE_PUBLISHABLE_KEY")
+          [ -z "${STAGING_SUPABASE_URL:-}" ] && missing+=("Secret: STAGING_SUPABASE_URL or PREVIEW_SUPABASE_URL (web BFF + API JWKS; not VITE_)")
+          [ -z "${STAGING_SUPABASE_PUBLISHABLE_KEY:-}" ] && missing+=("Secret: STAGING_SUPABASE_PUBLISHABLE_KEY or PREVIEW_SUPABASE_PUBLISHABLE_KEY (web BFF only)")
           if [ "${ENABLE_DB_MIGRATE:-}" = "true" ] && [ -z "${STAGING_MIGRATE_DATABASE_URL:-}" ]; then
             missing+=("Secret: STAGING_MIGRATE_DATABASE_URL (required when ENABLE_DB_MIGRATE=true)")
           fi
@@ -75,9 +75,8 @@ jobs:
       - name: Build packages
         env:
           CLOUDFLARE_ENV: staging
+          # Prefer same-origin /api. NEVER bake VITE_SUPABASE_* — BFF secrets go to the web Worker.
           VITE_API_URL: ${{ vars.STAGING_VITE_API_URL || vars.PREVIEW_VITE_API_URL || '/api' }}
-          VITE_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL || vars.PREVIEW_VITE_SUPABASE_URL || (steps.mode.outputs.mode == 'dry-run' && 'https://placeholder.supabase.co') || '' }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY || (steps.mode.outputs.mode == 'dry-run' && 'sb_publishable_placeholder') || '' }}
         run: bun run build
 
       - name: Run database migrations
@@ -99,14 +98,23 @@ jobs:
           CLOUDFLARE_ENV: staging
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STAGING_SUPABASE_URL: ${{ secrets.STAGING_SUPABASE_URL || secrets.PREVIEW_SUPABASE_URL || vars.PREVIEW_SUPABASE_URL || vars.PREVIEW_VITE_SUPABASE_URL }}
+          STAGING_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.STAGING_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_PUBLISHABLE_KEY || secrets.PREVIEW_SUPABASE_ANON_KEY }}
         run: |
           set -euo pipefail
 
           if [ "${{ steps.mode.outputs.mode }}" = "live" ]; then
-            echo "Deploying @starter/api (babehwash-laundry-beta-api-staging)..."
+            echo "Syncing API Worker SUPABASE_URL (JWKS)..."
+            printf '%s' "${STAGING_SUPABASE_URL}" | bun --cwd apps/api wrangler secret put SUPABASE_URL --env staging
+
+            echo "Syncing web BFF Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
+            printf '%s' "${STAGING_SUPABASE_URL}" | bun --cwd apps/web wrangler secret put SUPABASE_URL --env staging
+            printf '%s' "${STAGING_SUPABASE_PUBLISHABLE_KEY}" | bun --cwd apps/web wrangler secret put SUPABASE_PUBLISHABLE_KEY --env staging
+
+            echo "Deploying @babehwash-laundry-beta/api (babehwash-laundry-beta-api-staging)..."
             bun --cwd apps/api wrangler deploy --env staging
 
-            echo "Deploying @starter/web (babehwash-laundry-beta-web-staging)..."
+            echo "Deploying @babehwash-laundry-beta/web (babehwash-laundry-beta-web-staging)..."
             bun --cwd apps/web wrangler deploy --env staging
 
             {
@@ -114,7 +122,8 @@ jobs:
               echo ""
               echo "- **Commit**: \`${GITHUB_SHA}\`"
               echo "- **Ref**: \`${GITHUB_REF_NAME}\`"
-              echo "- **Workers**: \`babehwash-laundry-beta-api-staging\` (\`@starter/api\`), \`babehwash-laundry-beta-web-staging\` (\`@starter/web\`)"
+              echo "- **Workers**: \`babehwash-laundry-beta-api-staging\`, \`babehwash-laundry-beta-web-staging\`"
+              echo "- **Web BFF secrets**: \`SUPABASE_URL\`, \`SUPABASE_PUBLISHABLE_KEY\` (runtime; not Vite)"
               echo "- **Status**: Deploy staging berhasil via \`wrangler deploy --env staging\`."
             } >> "$GITHUB_STEP_SUMMARY"
           else
@@ -132,7 +141,7 @@ jobs:
               echo "Tambahkan di **Settings -> Secrets and variables -> Actions**:"
               echo "1. \`CLOUDFLARE_API_TOKEN\` — **Account API Token** (Manage Account -> Account API Tokens -> Create Token) memakai template **Edit Cloudflare Workers**. Deploy Worker baru pertama kali butuh scope account/product-level Admin; tambahkan \`Zone -> Workers Routes: Write\` jika memakai route/custom domain."
               echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare target."
-              echo "3. \`STAGING_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` (format \`sb_publishable_...\`)."
+              echo "3. \`STAGING_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` (format \`sb_publishable_...\`) — diinjeksikan ke **web Worker** (dan API \`SUPABASE_URL\` JWKS) via \`wrangler secret put\`, **bukan** \`VITE_SUPABASE_*\`."
               echo "4. *(Opsional)* \`STAGING_MIGRATE_DATABASE_URL\` (wajib jika \`ENABLE_DB_MIGRATE=true\`) dan Variable \`STAGING_VITE_API_URL\`."
             } >> "$GITHUB_STEP_SUMMARY"
           fi
