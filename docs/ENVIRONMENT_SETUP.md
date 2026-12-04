@@ -169,13 +169,13 @@ Jangan pernah menaruh `DATABASE_URL`, token API pihak ketiga, atau secret lainny
 
 ### Repository Secrets & Variables (Opsional untuk Staging Deploy `staging`)
 
-| Nama                               | Jenis    | Keterangan                                                                                                 |
-| :--------------------------------- | :------- | :--------------------------------------------------------------------------------------------------------- |
-| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging — synced to **API** (JWKS) + **web BFF** via `wrangler secret put` (not `VITE_`)      |
-| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key for **web BFF only** (`sb_publishable_...`; fallback `PREVIEW_SUPABASE_PUBLISHABLE_KEY`)   |
-| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | **Supabase Staging → Connect → Session pooler (`:5432`)** (wajib jika `ENABLE_DB_MIGRATE=true`)            |
-| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional, default `/api` via Service Binding)                                             |
-| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy di `deploy-staging.yml` dan `deploy.yml`          |
+| Nama                               | Jenis    | Keterangan                                                                                               |
+| :--------------------------------- | :------- | :------------------------------------------------------------------------------------------------------- |
+| `STAGING_SUPABASE_URL`             | Secret   | URL Supabase Staging — synced to **API** (JWKS) + **web BFF** via `wrangler secret put` (not `VITE_`)    |
+| `STAGING_SUPABASE_PUBLISHABLE_KEY` | Secret   | Publishable key for **web BFF only** (`sb_publishable_...`; fallback `PREVIEW_SUPABASE_PUBLISHABLE_KEY`) |
+| `STAGING_MIGRATE_DATABASE_URL`     | Secret   | **Supabase Staging → Connect → Session pooler (`:5432`)** (wajib jika `ENABLE_DB_MIGRATE=true`)          |
+| `STAGING_VITE_API_URL`             | Variable | URL API Staging (opsional, default `/api` via Service Binding)                                           |
+| `ENABLE_DB_MIGRATE`                | Variable | Isi `'true'` untuk mewajibkan migrasi Drizzle pra-deploy di `deploy-staging.yml` dan `deploy.yml`        |
 
 ### Repository Secrets & Variables (Opsional untuk PR Preview)
 

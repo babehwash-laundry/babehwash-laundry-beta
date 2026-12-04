@@ -9,7 +9,7 @@
 - Ported template BFF (`apps/web/src/server/auth/**` + `/api/auth/*`); deleted `api.session` + client Supabase bridge.
 - Cookies: `__Host-babehwash_access` / `babehwash_access`, refresh, PKCE; org `babehwash_laundry_beta_org`; legacy clear `babehwash_laundry_beta_session`.
 - Browser HTTP via `getClientApiBaseUrl() = '/api'` + `credentials: 'same-origin'` (no Bearer in JS).
-- `rateLimit` kind + copy *"Terlalu banyak percobaan. Coba lagi nanti."*; BFF `rateLimited()` returns `{ error: { code: 'rate_limited', message } }` + `Retry-After`.
+- `rateLimit` kind + copy _"Terlalu banyak percobaan. Coba lagi nanti."_; BFF `rateLimited()` returns `{ error: { code: 'rate_limited', message } }` + `Retry-After`.
 - Login shows `?error=rate_limited` / `config`.
 - ADR **0009** added; ADR **0002** superseded. Laundry ADR **0006** untouched.
 - Dropped `@supabase/supabase-js` from `apps/web`. CI deploy syncs web Worker secrets.

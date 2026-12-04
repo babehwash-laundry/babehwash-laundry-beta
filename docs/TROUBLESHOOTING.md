@@ -26,7 +26,7 @@ Common issues across local development, staging, and production deployments. For
 - **Host mismatch (`localhost` vs `127.0.0.1`):** Open the app consistently on `http://localhost:3760`.
 - **OAuth / email callback:** Confirm Supabase Redirect URLs include `http://localhost:3760/api/auth/callback`.
 - **Stale session snapshot:** Clear browser cookies and `sessionStorage` for `localhost:3760` after switching projects.
-- **Email rate limit (429):** Supabase default email quota (~2/hour). UI should show *"Terlalu banyak percobaan. Coba lagi nanti."* — not a generic login failure.
+- **Email rate limit (429):** Supabase default email quota (~2/hour). UI should show _"Terlalu banyak percobaan. Coba lagi nanti."_ — not a generic login failure.
 
 ## 3. Cloudflare Hyperdrive Cache & Connection Errors
 
