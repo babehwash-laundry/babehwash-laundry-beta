@@ -25,15 +25,19 @@ import { customersRoutes } from './routes/customers'
 import { deliveriesRoutes } from './routes/deliveries'
 import { healthRoutes } from './routes/health'
 import { inventoryRoutes } from './routes/inventory'
+import { organizationInvitationsRoutes, userInvitationsRoutes } from './routes/invitations'
 import { masterRoutes } from './routes/master'
 import { meRoutes } from './routes/me'
 import { notificationRoutes } from './routes/notifications'
 import { ordersRoutes, publicReceiptRoutes } from './routes/orders'
+import { organizationRootRoutes, organizationSwitchRoutes } from './routes/organizations'
 import { outletRoutes } from './routes/outlets'
 import { productionRoutes } from './routes/production'
 
 function mountOrganizationDomainRoutes(organization: Hono<ApiEnv>) {
   organization.route('/', coreRoutes)
+  organization.route('/', organizationSwitchRoutes)
+  organization.route('/invitations', organizationInvitationsRoutes)
   organization.route('/outlets', outletRoutes)
   organization.route('/', masterRoutes)
   organization.route('/inventory', inventoryRoutes)
@@ -129,7 +133,16 @@ export function createApp(options?: {
 
   app.use('/me', injectMeRepository)
   app.use('/me/*', injectMeRepository)
+  app.use('/organizations', injectMeRepository)
+  app.use('/api/v1/organizations', injectMeRepository)
+  app.use('/invitations/*', injectMeRepository)
+  app.use('/api/v1/invitations/*', injectMeRepository)
+  app.use('/api/v1/me/*', injectMeRepository)
   app.route('/', meRoutes)
+  app.route('/organizations', organizationRootRoutes)
+  app.route('/api/v1/organizations', organizationRootRoutes)
+  app.route('/', userInvitationsRoutes)
+  app.route('/api/v1', userInvitationsRoutes)
 
   const injectOrganizationRepository: MiddlewareHandler<ApiEnv> = async (c, next) => {
     if (options?.repository) {

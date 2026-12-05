@@ -3,9 +3,20 @@ import {
   AvatarPresetDTOSchema,
   type AvatarPresetIdDTO,
 } from '@babehwash-laundry-beta/shared/auth'
-import type { AuditLogDTO, AuditLogListParamsDTO } from '@babehwash-laundry-beta/shared/contracts'
+import type {
+  AcceptInvitationResponse,
+  AuditLogDTO,
+  AuditLogListParamsDTO,
+  CreateInvitationResponse,
+  CreateOrganizationResponse,
+  InvitationSummary,
+} from '@babehwash-laundry-beta/shared/contracts'
 import type { CustomersRepository } from '../repositories/customers/types'
 import type { DeliveriesRepository } from '../repositories/deliveries/types'
+import type {
+  AcceptInvitationParams,
+  CreateInvitationParams,
+} from '../repositories/invitations/types'
 import type { CreateMemberInput } from '../repositories/members/createMember'
 import type { OrganizationMemberDTO } from '../repositories/members/findMemberList'
 import type { MembershipOutletBinding } from '../repositories/members/findMembershipOutletBindings'
@@ -16,6 +27,11 @@ import type {
   OrderReceiptContext,
 } from '../repositories/notifications/types'
 import type { OrdersRepository } from '../repositories/orders/types'
+import type {
+  CreateOrganizationParams,
+  SetActiveOrganizationParams,
+  SetActiveOrganizationResult,
+} from '../repositories/organizations/types'
 import type { ProductionRepository } from '../repositories/production/types'
 
 export type Page<T> = {
@@ -134,7 +150,17 @@ export type NotificationsRepository = {
   findOrderReceiptContext(organizationId: string, orderId: string): Promise<OrderReceiptContext>
 }
 
-export type { CreateMemberInput, OrganizationMemberDTO, UpdateMemberInput, MembershipOutletBinding }
+export type {
+  AcceptInvitationParams,
+  CreateInvitationParams,
+  CreateMemberInput,
+  CreateOrganizationParams,
+  MembershipOutletBinding,
+  OrganizationMemberDTO,
+  SetActiveOrganizationParams,
+  SetActiveOrganizationResult,
+  UpdateMemberInput,
+}
 
 export function userProfileSnapshot(user: UserAvatarRecord): Record<string, unknown> {
   return {
@@ -213,6 +239,12 @@ export type AppRepository = {
     actor?: AuditActor,
   ): Promise<DeleteMemberResult>
   listMembershipOutletBindings(userId: string): Promise<MembershipOutletBinding[]>
+
+  createOrganization(params: CreateOrganizationParams): Promise<CreateOrganizationResponse>
+  setActiveOrganization(params: SetActiveOrganizationParams): Promise<SetActiveOrganizationResult>
+  createInvitation(params: CreateInvitationParams): Promise<CreateInvitationResponse>
+  listPendingInvitationsByEmail(email: string): Promise<InvitationSummary[]>
+  acceptInvitation(params: AcceptInvitationParams): Promise<AcceptInvitationResponse>
 
   listAuditLogs(organizationId: string, query: AuditLogListParamsDTO): Promise<Page<AuditLogDTO>>
 
