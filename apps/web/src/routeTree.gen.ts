@@ -22,6 +22,7 @@ import { Route as AppPosRouteImport } from './routes/_app/pos'
 import { Route as AppProductionRouteImport } from './routes/_app/production'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
+import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as NotaTokenRouteImport } from './routes/nota.$token'
 import { Route as AppMasterInventoryRouteImport } from './routes/_app/master.inventory'
 import { Route as AppMasterItemsRouteImport } from './routes/_app/master.items'
@@ -99,6 +100,11 @@ const ApiSplatRoute = ApiSplatRouteImport.update({
   path: '/api/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InviteTokenRoute = InviteTokenRouteImport.update({
+  id: '/invite/$token',
+  path: '/invite/$token',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const NotaTokenRoute = NotaTokenRouteImport.update({
   id: '/nota/$token',
   path: '/nota/$token',
@@ -173,6 +179,7 @@ export interface FileRoutesByFullPath {
   '/production': typeof AppProductionRoute
   '/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/nota/$token': typeof NotaTokenRoute
   '/master/inventory': typeof AppMasterInventoryRoute
   '/master/items': typeof AppMasterItemsRoute
@@ -197,6 +204,7 @@ export interface FileRoutesByTo {
   '/production': typeof AppProductionRoute
   '/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/nota/$token': typeof NotaTokenRoute
   '/': typeof AppIndexRoute
   '/master/inventory': typeof AppMasterInventoryRoute
@@ -225,6 +233,7 @@ export interface FileRoutesById {
   '/_app/production': typeof AppProductionRoute
   '/_app/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
+  '/invite/$token': typeof InviteTokenRoute
   '/nota/$token': typeof NotaTokenRoute
   '/_app/': typeof AppIndexRoute
   '/_app/master/inventory': typeof AppMasterInventoryRoute
@@ -254,6 +263,7 @@ export interface FileRouteTypes {
     | '/production'
     | '/profile'
     | '/api/$'
+    | '/invite/$token'
     | '/nota/$token'
     | '/master/inventory'
     | '/master/items'
@@ -278,6 +288,7 @@ export interface FileRouteTypes {
     | '/production'
     | '/profile'
     | '/api/$'
+    | '/invite/$token'
     | '/nota/$token'
     | '/'
     | '/master/inventory'
@@ -305,6 +316,7 @@ export interface FileRouteTypes {
     | '/_app/production'
     | '/_app/profile'
     | '/api/$'
+    | '/invite/$token'
     | '/nota/$token'
     | '/_app/'
     | '/_app/master/inventory'
@@ -327,6 +339,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   SignupRoute: typeof SignupRoute
   ApiSplatRoute: typeof ApiSplatRoute
+  InviteTokenRoute: typeof InviteTokenRoute
   NotaTokenRoute: typeof NotaTokenRoute
 }
 
@@ -421,6 +434,13 @@ declare module '@tanstack/react-router' {
       path: '/api/$'
       fullPath: '/api/$'
       preLoaderRoute: typeof ApiSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/invite/$token': {
+      id: '/invite/$token'
+      path: '/invite/$token'
+      fullPath: '/invite/$token'
+      preLoaderRoute: typeof InviteTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/nota/$token': {
@@ -571,6 +591,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   SignupRoute: SignupRoute,
   ApiSplatRoute: ApiSplatRoute,
+  InviteTokenRoute: InviteTokenRoute,
   NotaTokenRoute: NotaTokenRoute,
 }
 export const routeTree = rootRouteImport

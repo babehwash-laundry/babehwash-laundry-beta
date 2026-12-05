@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import type { MeResponseDTO } from '@babehwash-laundry-beta/shared/auth'
 import type {
   AuditActionDTO,
   AuditEntityTypeDTO,
@@ -8,6 +9,9 @@ import type {
 import { RepositoryError } from '../http/errors'
 import { createMemoryCustomersRepository } from '../repositories/customers/createMemoryCustomersRepository'
 import { createMemoryDeliveriesRepository } from '../repositories/deliveries/memory'
+import { toInvitationSummary } from '../repositories/invitations/mapInvitation'
+import { generateInvitationToken, hashInvitationToken } from '../repositories/invitations/token'
+import { InvitationError } from '../repositories/invitations/types'
 import type { CreateMemberInput } from '../repositories/members/createMember'
 import type { OrganizationMemberDTO } from '../repositories/members/findMemberList'
 import type { MembershipOutletBinding } from '../repositories/members/findMembershipOutletBindings'
@@ -18,11 +22,13 @@ import type {
   OrderReceiptContext,
 } from '../repositories/notifications/types'
 import { createMemoryOrdersRepository } from '../repositories/orders/createMemoryOrdersRepository'
+import { OrganizationError } from '../repositories/organizations/types'
 import { createMemoryProductionRepository } from '../repositories/production/memory'
 import {
   buildAvatarFields,
   jakartaDayStart,
   jakartaNextDayStart,
+  memberSnapshot,
   normalizeAvatarPreset,
   sanitizeAuditRecord,
   type AppRepository,
@@ -42,6 +48,51 @@ export type MemoryMemberSeed = {
   outletId?: string | null
   avatarPreset?: MemberDTO['avatarPreset']
   avatarObjectKey?: string | null
+}
+
+export type MemoryUserSeed = {
+  userId: string
+  email: string
+  fullName: string | null
+  avatarPreset?: MemberDTO['avatarPreset']
+  avatarObjectKey?: string | null
+  activeOrganizationId?: string | null
+}
+
+export type MemoryOrganizationSeed = {
+  id: string
+  name: string
+  currency?: string
+  currencyScale?: number
+  createdAt?: Date
+}
+
+export type MemoryInvitationSeed = {
+  id?: string
+  organizationId: string
+  email: string
+  tokenHash: string
+  role: MemberDTO['role']
+  invitedBy?: string | null
+  invitedByName?: string | null
+  expiresAt: Date
+  acceptedAt?: Date | null
+  createdAt?: Date
+}
+
+export type MemoryAppRepository = AppRepository & {
+  getPrincipalSnapshot(userId: string): MeResponseDTO | null
+  listStoredInvitations(): ReadonlyArray<{
+    id: string
+    organizationId: string
+    email: string
+    tokenHash: string
+    role: MemberDTO['role']
+    invitedBy: string | null
+    expiresAt: Date
+    acceptedAt: Date | null
+    createdAt: Date
+  }>
 }
 
 function createMemoryNotificationsRepository(): NotificationsRepository {
@@ -81,27 +132,93 @@ function createMemoryNotificationsRepository(): NotificationsRepository {
   }
 }
 
-export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }): AppRepository {
+type MemoryOrganizationRecord = {
+  id: string
+  name: string
+  currency: string
+  currencyScale: number
+  createdAt: Date
+}
+
+type MemoryInvitationRecord = {
+  id: string
+  organizationId: string
+  email: string
+  tokenHash: string
+  role: MemberDTO['role']
+  invitedBy: string | null
+  invitedByName: string | null
+  expiresAt: Date
+  acceptedAt: Date | null
+  createdAt: Date
+}
+
+export function createMemoryRepository(seed?: {
+  members?: MemoryMemberSeed[]
+  users?: MemoryUserSeed[]
+  organizations?: MemoryOrganizationSeed[]
+  invitations?: MemoryInvitationSeed[]
+}): MemoryAppRepository {
   const users = new Map<string, UserAvatarRecord>()
+  const activeOrganizationIds = new Map<string, string | null>()
+  const organizations = new Map<string, MemoryOrganizationRecord>()
   const members = new Map<string, OrganizationMemberDTO & { avatarObjectKey: string | null }>()
+  const invitations = new Map<string, MemoryInvitationRecord>()
   const auditLogs: AuditLogDTO[] = []
+
+  for (const org of seed?.organizations ?? []) {
+    organizations.set(org.id, {
+      id: org.id,
+      name: org.name,
+      currency: org.currency ?? 'IDR',
+      currencyScale: org.currencyScale ?? 0,
+      createdAt: org.createdAt ?? new Date(),
+    })
+  }
+
+  for (const user of seed?.users ?? []) {
+    const avatarPreset = normalizeAvatarPreset(user.avatarPreset)
+    const avatarObjectKey = user.avatarObjectKey ?? null
+    users.set(user.userId, {
+      userId: user.userId,
+      email: user.email.trim().toLowerCase(),
+      fullName: user.fullName,
+      avatarPreset,
+      avatarObjectKey,
+    })
+    activeOrganizationIds.set(user.userId, user.activeOrganizationId ?? null)
+  }
 
   for (const item of seed?.members ?? []) {
     const id = item.id ?? randomUUID()
     const avatarPreset = normalizeAvatarPreset(item.avatarPreset)
     const avatarObjectKey = item.avatarObjectKey ?? null
-    users.set(item.userId, {
-      userId: item.userId,
-      email: item.email,
-      fullName: item.fullName,
-      avatarPreset,
-      avatarObjectKey,
-    })
+    if (!organizations.has(item.organizationId)) {
+      organizations.set(item.organizationId, {
+        id: item.organizationId,
+        name: `Organisasi ${item.organizationId.slice(0, 8)}`,
+        currency: 'IDR',
+        currencyScale: 0,
+        createdAt: new Date(),
+      })
+    }
+    if (!users.has(item.userId)) {
+      users.set(item.userId, {
+        userId: item.userId,
+        email: item.email.trim().toLowerCase(),
+        fullName: item.fullName,
+        avatarPreset,
+        avatarObjectKey,
+      })
+    }
+    if (!activeOrganizationIds.has(item.userId)) {
+      activeOrganizationIds.set(item.userId, item.organizationId)
+    }
     members.set(id, {
       id,
       organizationId: item.organizationId,
       userId: item.userId,
-      email: item.email,
+      email: item.email.trim().toLowerCase(),
       fullName: item.fullName,
       role: item.role,
       outletId: item.outletId ?? null,
@@ -115,6 +232,22 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
     })
   }
 
+  for (const inv of seed?.invitations ?? []) {
+    const id = inv.id ?? randomUUID()
+    invitations.set(id, {
+      id,
+      organizationId: inv.organizationId,
+      email: inv.email.trim().toLowerCase(),
+      tokenHash: inv.tokenHash,
+      role: inv.role,
+      invitedBy: inv.invitedBy ?? null,
+      invitedByName: inv.invitedByName ?? null,
+      expiresAt: inv.expiresAt,
+      acceptedAt: inv.acceptedAt ?? null,
+      createdAt: inv.createdAt ?? new Date(),
+    })
+  }
+
   function recordAudit(input: {
     organizationId: string | null
     actor?: AuditActor
@@ -123,6 +256,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
     entityId: string
     beforeData?: Record<string, unknown> | null
     afterData?: Record<string, unknown> | null
+    metadata?: Record<string, unknown> | null
   }) {
     auditLogs.unshift({
       id: randomUUID(),
@@ -135,7 +269,7 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
       entityId: input.entityId,
       beforeData: sanitizeAuditRecord(input.beforeData),
       afterData: sanitizeAuditRecord(input.afterData),
-      metadata: null,
+      metadata: sanitizeAuditRecord(input.metadata),
       createdAt: new Date().toISOString(),
     })
   }
@@ -310,6 +444,321 @@ export function createMemoryRepository(seed?: { members?: MemoryMemberSeed[] }):
           role: member.role,
           outletId: member.outletId,
         }))
+    },
+
+    async createOrganization({ userId, email, fullName, input, actor }) {
+      const existingUser = users.get(userId)
+      if (!existingUser) {
+        throw new RepositoryError('not_found', 'Pengguna tidak ditemukan')
+      }
+
+      const orgId = randomUUID()
+      const createdAt = new Date()
+      const org: MemoryOrganizationRecord = {
+        id: orgId,
+        name: input.name.trim(),
+        currency: (input.currency ?? 'IDR').trim().toUpperCase(),
+        currencyScale: input.currencyScale ?? 0,
+        createdAt,
+      }
+      organizations.set(orgId, org)
+
+      const memberId = randomUUID()
+      const normalizedEmail = (existingUser.email || email).trim().toLowerCase()
+      const resolvedFullName = existingUser.fullName ?? fullName
+      members.set(memberId, {
+        id: memberId,
+        organizationId: orgId,
+        userId,
+        email: normalizedEmail,
+        fullName: resolvedFullName,
+        role: 'owner',
+        outletId: null,
+        ...buildAvatarFields({
+          avatarPreset: existingUser.avatarPreset,
+          avatarObjectKey: existingUser.avatarObjectKey,
+          organizationId: orgId,
+          userId,
+        }),
+        avatarObjectKey: existingUser.avatarObjectKey,
+      })
+
+      activeOrganizationIds.set(userId, orgId)
+
+      const organizationDto = {
+        id: org.id,
+        name: org.name,
+        currency: org.currency,
+        currencyScale: org.currencyScale,
+        createdAt: org.createdAt.toISOString(),
+      }
+
+      recordAudit({
+        organizationId: org.id,
+        actor,
+        action: 'create',
+        entityType: 'organization',
+        entityId: org.id,
+        afterData: organizationDto,
+      })
+
+      return {
+        organization: organizationDto,
+        membership: {
+          organizationId: org.id,
+          organizationName: org.name,
+          role: 'owner',
+          outletId: null,
+        },
+        activeOrganizationId: org.id,
+      }
+    },
+
+    async setActiveOrganization({ userId, organizationId }) {
+      const hasMembership = [...members.values()].some(
+        (member) => member.organizationId === organizationId && member.userId === userId,
+      )
+      if (!hasMembership) {
+        throw new OrganizationError(403, 'forbidden', 'Anda tidak memiliki akses ke organisasi ini')
+      }
+      if (!users.has(userId)) {
+        throw new RepositoryError('not_found', 'Pengguna tidak ditemukan')
+      }
+      activeOrganizationIds.set(userId, organizationId)
+      return { activeOrganizationId: organizationId }
+    },
+
+    async createInvitation({ organizationId, invitedByUserId, input, actor }) {
+      const org = organizations.get(organizationId)
+      if (!org) {
+        throw new RepositoryError('not_found', 'Organisasi tidak ditemukan')
+      }
+
+      const email = input.email.trim().toLowerCase()
+      const existingMember = [...members.values()].find(
+        (m) => m.organizationId === organizationId && m.email.toLowerCase() === email,
+      )
+      if (existingMember) {
+        throw new RepositoryError(
+          'conflict',
+          'Pengguna dengan email ini sudah menjadi anggota organisasi',
+        )
+      }
+
+      for (const [id, existingInvite] of invitations.entries()) {
+        if (
+          existingInvite.organizationId === organizationId &&
+          existingInvite.email.toLowerCase() === email &&
+          existingInvite.acceptedAt === null
+        ) {
+          invitations.delete(id)
+        }
+      }
+
+      const inviteToken = generateInvitationToken()
+      const tokenHash = await hashInvitationToken(inviteToken)
+      const expiresInDays = input.expiresInDays ?? 7
+      const createdAt = new Date()
+      const expiresAt = new Date(createdAt.getTime() + expiresInDays * 86_400_000)
+      const inviter = users.get(invitedByUserId)
+      const invitedByName = actor?.fullName ?? inviter?.fullName ?? null
+
+      const record: MemoryInvitationRecord = {
+        id: randomUUID(),
+        organizationId,
+        email,
+        tokenHash,
+        role: input.role,
+        invitedBy: invitedByUserId,
+        invitedByName,
+        expiresAt,
+        acceptedAt: null,
+        createdAt,
+      }
+      invitations.set(record.id, record)
+
+      recordAudit({
+        organizationId,
+        actor,
+        action: 'create',
+        entityType: 'member',
+        entityId: record.id,
+        afterData: {
+          invitationId: record.id,
+          organizationId: record.organizationId,
+          email: record.email,
+          role: record.role,
+          expiresAt: record.expiresAt.toISOString(),
+        },
+        metadata: { kind: 'organization_invitation' },
+      })
+
+      return {
+        invitation: toInvitationSummary({
+          ...record,
+          organizationName: org.name,
+        }),
+        inviteToken,
+      }
+    },
+
+    async listPendingInvitationsByEmail(email) {
+      const normalizedEmail = email.trim().toLowerCase()
+      const now = Date.now()
+      return [...invitations.values()]
+        .filter(
+          (inv) =>
+            inv.email.toLowerCase() === normalizedEmail &&
+            inv.acceptedAt === null &&
+            inv.expiresAt.getTime() > now,
+        )
+        .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+        .map((inv) => {
+          const org = organizations.get(inv.organizationId)
+          return toInvitationSummary({
+            ...inv,
+            organizationName: org?.name ?? `Organisasi ${inv.organizationId.slice(0, 8)}`,
+          })
+        })
+    },
+
+    async acceptInvitation({ userId, email, tokenHash, invitationId, actor }) {
+      const existingUser = users.get(userId)
+      if (!existingUser) {
+        throw new InvitationError(404, 'not_found', 'Pengguna tidak ditemukan')
+      }
+
+      if (!tokenHash && !invitationId) {
+        throw new InvitationError(
+          400,
+          'validation_error',
+          'Berikan token undangan atau invitationId',
+        )
+      }
+
+      const record = [...invitations.values()].find((inv) =>
+        tokenHash ? inv.tokenHash === tokenHash : inv.id === invitationId,
+      )
+      if (!record) {
+        throw new InvitationError(404, 'not_found', 'Undangan tidak ditemukan')
+      }
+
+      if (record.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+        throw new InvitationError(
+          403,
+          'forbidden',
+          'Email akun Anda tidak sesuai dengan undangan ini',
+        )
+      }
+
+      if (record.acceptedAt !== null) {
+        throw new InvitationError(409, 'conflict', 'Undangan sudah diterima sebelumnya')
+      }
+
+      if (record.expiresAt.getTime() <= Date.now()) {
+        throw new InvitationError(410, 'invitation_expired', 'Undangan sudah kedaluwarsa')
+      }
+
+      const existingMembership = [...members.values()].find(
+        (m) => m.organizationId === record.organizationId && m.userId === userId,
+      )
+      if (existingMembership) {
+        throw new InvitationError(409, 'conflict', 'Anda sudah tergabung dalam organisasi ini')
+      }
+
+      const org = organizations.get(record.organizationId)
+      const organizationName = org?.name ?? `Organisasi ${record.organizationId.slice(0, 8)}`
+      const acceptedAt = new Date()
+      record.acceptedAt = acceptedAt
+
+      const memberId = randomUUID()
+      const memberRecord: OrganizationMemberDTO & { avatarObjectKey: string | null } = {
+        id: memberId,
+        organizationId: record.organizationId,
+        userId,
+        email: existingUser.email,
+        fullName: existingUser.fullName,
+        role: record.role,
+        outletId: null,
+        ...buildAvatarFields({
+          avatarPreset: existingUser.avatarPreset,
+          avatarObjectKey: existingUser.avatarObjectKey,
+          organizationId: record.organizationId,
+          userId,
+        }),
+        avatarObjectKey: existingUser.avatarObjectKey,
+      }
+      members.set(memberId, memberRecord)
+      activeOrganizationIds.set(userId, record.organizationId)
+
+      recordAudit({
+        organizationId: record.organizationId,
+        actor,
+        action: 'create',
+        entityType: 'member',
+        entityId: memberId,
+        afterData: memberSnapshot(memberRecord),
+        metadata: { kind: 'invitation_accepted', invitationId: record.id },
+      })
+
+      return {
+        invitation: toInvitationSummary({
+          ...record,
+          organizationName,
+        }),
+        membership: {
+          organizationId: record.organizationId,
+          organizationName,
+          role: record.role,
+          outletId: null,
+        },
+        activeOrganizationId: record.organizationId,
+      }
+    },
+
+    getPrincipalSnapshot(userId) {
+      const user = users.get(userId)
+      if (!user) return null
+      const userMemberships = [...members.values()]
+        .filter((m) => m.userId === userId)
+        .map((m) => {
+          const org = organizations.get(m.organizationId)
+          return {
+            organizationId: m.organizationId,
+            organizationName: org?.name ?? `Organisasi ${m.organizationId.slice(0, 8)}`,
+            role: m.role,
+            outletId: m.outletId,
+          }
+        })
+        .sort((left, right) => left.organizationName.localeCompare(right.organizationName))
+
+      return {
+        user: {
+          id: user.userId,
+          email: user.email,
+          fullName: user.fullName,
+          ...buildAvatarFields({
+            avatarPreset: user.avatarPreset,
+            avatarObjectKey: user.avatarObjectKey,
+          }),
+        },
+        memberships: userMemberships,
+        activeOrganizationId: activeOrganizationIds.get(userId) ?? null,
+      }
+    },
+
+    listStoredInvitations() {
+      return [...invitations.values()].map((inv) => ({
+        id: inv.id,
+        organizationId: inv.organizationId,
+        email: inv.email,
+        tokenHash: inv.tokenHash,
+        role: inv.role,
+        invitedBy: inv.invitedBy,
+        expiresAt: inv.expiresAt,
+        acceptedAt: inv.acceptedAt,
+        createdAt: inv.createdAt,
+      }))
     },
 
     async listAuditLogs(organizationId, query) {

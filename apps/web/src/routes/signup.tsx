@@ -7,9 +7,15 @@ import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { signUp } from '@/lib/auth-client'
 import { authFieldErrors, authFlowCopy, signupSchema, type AuthFieldErrors } from '@/lib/login'
+import { safeInternalPath } from '@/lib/session'
 
 export const Route = createFileRoute('/signup')({
   ssr: false,
+  validateSearch: (search: Record<string, unknown>): { redirect?: string } => {
+    const redirectTo =
+      typeof search.redirect === 'string' ? safeInternalPath(search.redirect) : null
+    return redirectTo ? { redirect: redirectTo } : {}
+  },
   head: () => ({
     meta: [{ title: 'Daftar - Babehwash Laundry Beta' }],
   }),
@@ -17,6 +23,7 @@ export const Route = createFileRoute('/signup')({
 })
 
 function SignupPage() {
+  const search = Route.useSearch()
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -47,7 +54,7 @@ function SignupPage() {
       if (result.requiresConfirmation) {
         setSuccess(true)
       } else {
-        await navigate({ href: '/' })
+        await navigate({ href: safeInternalPath(search.redirect) ?? '/' })
       }
     } catch (error) {
       setFormError(
@@ -134,7 +141,11 @@ function SignupPage() {
 
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Sudah punya akun?{' '}
-        <Link to="/login" className="font-medium text-primary hover:underline">
+        <Link
+          to="/login"
+          search={search.redirect ? { redirect: search.redirect } : undefined}
+          className="font-medium text-primary hover:underline"
+        >
           Masuk
         </Link>
       </p>

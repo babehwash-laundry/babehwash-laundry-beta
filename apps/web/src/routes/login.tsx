@@ -193,7 +193,11 @@ function LoginPage() {
           </Link>
           <span>
             Belum punya akun?{' '}
-            <Link to="/signup" className="font-medium text-primary hover:underline">
+            <Link
+              to="/signup"
+              search={search.redirect ? { redirect: search.redirect } : undefined}
+              className="font-medium text-primary hover:underline"
+            >
               Daftar
             </Link>
           </span>
