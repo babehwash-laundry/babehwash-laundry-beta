@@ -28,3 +28,4 @@ playwright-report
 supabase/.branches
 supabase/.temp
 supabase/.env
+.gemini/

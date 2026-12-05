@@ -24,6 +24,7 @@
     "lint": "oxlint .",
     "lint:fix": "oxlint --fix .",
     "lint:tw": "bun scripts/lint-tailwind.mjs",
+    "lint:docs": "node scripts/lint-docs.mjs",
     "lint:tw:fix": "bun scripts/lint-tailwind.mjs --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
