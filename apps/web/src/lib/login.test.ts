@@ -39,6 +39,12 @@ describe('login messages and classification', () => {
     expect(loginCopy.network).toBe('Tidak bisa menghubungi server. Coba lagi.')
     expect(loginCopy.rateLimit).toBe('Terlalu banyak percobaan. Coba lagi nanti.')
     expect(loginCopy.expired).toBe('Sesi Anda sudah berakhir. Masuk kembali.')
+    expect(loginCopy.config).toBe(
+      'Layanan autentikasi belum terkonfigurasi. Hubungi administrator.',
+    )
+    expect(authFlowCopy.signupFailed).toBe(
+      'Tidak bisa membuat akun. Periksa data Anda lalu coba lagi.',
+    )
   })
 
   it('recognizes BFF auth errors for credentials, config, rate limit, and network', () => {
@@ -131,5 +137,8 @@ describe('auth flow schemas', () => {
 
   it('forgot password copy does not reveal account existence', () => {
     expect(authFlowCopy.forgotSent).toContain('Jika email tersebut terdaftar')
+    expect(authFlowCopy.forgotFailed).toBe(
+      'Tidak bisa mengirim tautan atur ulang kata sandi. Coba lagi.',
+    )
   })
 })

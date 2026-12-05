@@ -8,7 +8,7 @@ import {
   signOut,
   signUp,
 } from './auth-client'
-import { LoginError } from './login'
+import { authFlowCopy, loginCopy, LoginError } from './login'
 
 const meBody = {
   user: {
@@ -147,6 +147,84 @@ describe('auth-client BFF transport', () => {
 
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/auth/signup')
     expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/auth/forgot-password')
+  })
+
+  it('signUp maps JSON 503 config error to config LoginError with auth copy', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(
+        JSON.stringify({ code: 'config', error: 'Konfigurasi autentikasi belum lengkap.' }),
+        { status: 503, headers: { 'Content-Type': 'application/json' } },
+      ),
+    )
+
+    await expect(signUp('sari@example.com', 'password12')).rejects.toMatchObject({
+      name: 'LoginError',
+      kind: 'config',
+      message: loginCopy.config,
+    } satisfies Partial<LoginError>)
+  })
+
+  it('signUp maps plain-text 503 proxy error to network LoginError', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response('Worker "babehwash-laundry-beta-api" not found.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      }),
+    )
+
+    await expect(signUp('sari@example.com', 'password12')).rejects.toMatchObject({
+      name: 'LoginError',
+      kind: 'network',
+      message: loginCopy.network,
+    } satisfies Partial<LoginError>)
+  })
+
+  it('signUp surfaces signup-specific error message on 400/422 instead of login credentials copy', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: 'Email sudah terdaftar.' }), {
+        status: 422,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    await expect(signUp('sari@example.com', 'password12')).rejects.toThrow('Email sudah terdaftar.')
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({}), {
+        status: 400,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    await expect(signUp('sari@example.com', 'password12')).rejects.toThrow(
+      authFlowCopy.signupFailed,
+    )
+  })
+
+  it('requestPasswordReset maps 503 config vs non-JSON 503 network errors', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ code: 'config', error: 'Not configured' }), {
+        status: 503,
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    )
+
+    await expect(requestPasswordReset('sari@example.com')).rejects.toMatchObject({
+      name: 'LoginError',
+      kind: 'config',
+    } satisfies Partial<LoginError>)
+
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('Worker "babehwash-laundry-beta-api" not found.', {
+        status: 503,
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      }),
+    )
+
+    await expect(requestPasswordReset('sari@example.com')).rejects.toMatchObject({
+      name: 'LoginError',
+      kind: 'network',
+    } satisfies Partial<LoginError>)
   })
 
   it('signOut posts logout and clears metadata', async () => {

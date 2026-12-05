@@ -286,4 +286,65 @@ describe('proxy API_ORIGIN resolution', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(await res.json()).toEqual({ target: 'http://127.0.0.1:4200/health?verbose=1' })
   })
+
+  it('falls back to API_ORIGIN when local Service Binding returns 503 Worker not found', async () => {
+    process.env.API_ORIGIN = 'http://localhost:3761'
+    const bindingFetch = vi.fn(
+      async () =>
+        new Response(
+          'Worker "babehwash-laundry-beta-api" not found. Make sure it is running locally.',
+          { status: 503, headers: { 'Content-Type': 'text/plain;charset=UTF-8' } },
+        ),
+    )
+    const fetchSpy = vi.fn(async (input: RequestInfo | URL) => {
+      const target =
+        typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      return Response.json({ target })
+    })
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const res = await proxyToApi({
+      request: new Request('http://localhost:3760/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'user@example.com', password: 'password123' }),
+      }),
+      apiBindingOverride: { fetch: bindingFetch as typeof fetch },
+    })
+
+    expect(res.status).toBe(200)
+    expect(bindingFetch).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(await res.json()).toEqual({ target: 'http://localhost:3761/auth/signup' })
+  })
+
+  it('does not fall back when Service Binding returns a real JSON 503 config response', async () => {
+    process.env.API_ORIGIN = 'http://localhost:3761'
+    const bindingFetch = vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({ code: 'config', error: 'Konfigurasi autentikasi belum lengkap.' }),
+          { status: 503, headers: { 'Content-Type': 'application/json' } },
+        ),
+    )
+    const fetchSpy = vi.fn()
+    vi.stubGlobal('fetch', fetchSpy)
+
+    const res = await proxyToApi({
+      request: new Request('http://localhost:3760/api/auth/signup', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'user@example.com', password: 'password123' }),
+      }),
+      apiBindingOverride: { fetch: bindingFetch as typeof fetch },
+    })
+
+    expect(res.status).toBe(503)
+    expect(bindingFetch).toHaveBeenCalledTimes(1)
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(await res.json()).toEqual({
+      code: 'config',
+      error: 'Konfigurasi autentikasi belum lengkap.',
+    })
+  })
 })

@@ -71,6 +71,18 @@ function buildUpstreamHeaders(request: Request, incomingUrl: URL): Headers {
   return headers
 }
 
+async function isMissingLocalServiceBindingResponse(response: Response): Promise<boolean> {
+  if (response.status !== 503) return false
+  const contentType = (response.headers.get('content-type') ?? '').toLowerCase()
+  if (!contentType.startsWith('text/plain')) return false
+  try {
+    const text = await response.clone().text()
+    return /^Worker "[^"]+" not found\./.test(text.trim())
+  } catch {
+    return false
+  }
+}
+
 export async function fetchApiUpstream({
   path,
   method = 'GET',
@@ -99,7 +111,17 @@ export async function fetchApiUpstream({
 
   const apiBinding = apiBindingOverride ?? null
   if (apiBinding && typeof apiBinding.fetch === 'function') {
-    return apiBinding.fetch(new Request(`${SERVICE_BINDING_ORIGIN}${normalizedPath}`, init))
+    const bindingResponse = await apiBinding.fetch(
+      new Request(`${SERVICE_BINDING_ORIGIN}${normalizedPath}`, init),
+    )
+    if (!(await isMissingLocalServiceBindingResponse(bindingResponse))) {
+      return bindingResponse
+    }
+    try {
+      await bindingResponse.body?.cancel()
+    } catch {
+      // Ignore stream cancellation failures before falling back to local API origin.
+    }
   }
 
   const origin = await resolveProxyApiOrigin(apiOriginOverride)

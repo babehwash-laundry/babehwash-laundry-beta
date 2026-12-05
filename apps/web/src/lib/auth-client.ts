@@ -1,5 +1,5 @@
 import { z } from 'zod/v4-mini'
-import { classifyLoginError, classifyThrown, LoginError } from './login'
+import { authFlowCopy, classifyLoginError, classifyThrown, LoginError } from './login'
 import { fetchMe } from './me'
 import {
   clearClientSession,
@@ -45,11 +45,25 @@ async function parseAuthJson(response: Response): Promise<unknown> {
   }
 }
 
+function isConfigErrorPayload(payload: unknown): boolean {
+  if (!payload || typeof payload !== 'object') return false
+  const record = payload as { code?: unknown; error?: unknown }
+  if (record.code === 'config') return true
+  if (typeof record.error === 'string' && /konfigurasi|configured/i.test(record.error)) {
+    return true
+  }
+  if (record.error && typeof record.error === 'object') {
+    const nested = record.error as { code?: unknown }
+    if (nested.code === 'config') return true
+  }
+  return false
+}
+
 function authErrorKind(
   response: Response,
   payload: unknown,
 ): 'credentials' | 'network' | 'config' | 'rateLimit' | 'unknown' {
-  if (response.status === 503) return 'config'
+  if (response.status === 503) return isConfigErrorPayload(payload) ? 'config' : 'network'
   if (response.status === 429) return 'rateLimit'
   if (response.status === 401 || response.status === 400) return 'credentials'
   if (response.status === 0) return 'network'
@@ -306,11 +320,22 @@ export async function signUp(
     })
     const payload = await parseAuthJson(response)
     if (!response.ok) {
-      throw new LoginError(authErrorKind(response, payload))
+      const kind = authErrorKind(response, payload)
+      if (kind === 'config' || kind === 'rateLimit' || kind === 'network') {
+        throw new LoginError(kind)
+      }
+      const rawError =
+        (response.status === 400 || response.status === 422) &&
+        payload &&
+        typeof payload === 'object' &&
+        typeof (payload as { error?: unknown }).error === 'string'
+          ? (payload as { error: string }).error.trim()
+          : ''
+      throw new Error(rawError || authFlowCopy.signupFailed)
     }
 
     const parsed = PublicAuthSessionSchema.safeParse(payload)
-    if (!parsed.success) throw new LoginError('unknown')
+    if (!parsed.success) throw new Error(authFlowCopy.signupFailed)
 
     if (parsed.data.authenticated) {
       applyPublicSession(parsed.data)
@@ -319,7 +344,10 @@ export async function signUp(
     return { requiresConfirmation: parsed.data.requiresConfirmation ?? true }
   } catch (error) {
     if (error instanceof LoginError) throw error
-    throw new LoginError(classifyThrown(error))
+    const kind = classifyThrown(error)
+    if (kind === 'network' || kind === 'rateLimit') throw new LoginError(kind)
+    if (error instanceof Error && error.message.trim().length > 0) throw error
+    throw new Error(authFlowCopy.signupFailed)
   }
 }
 
@@ -337,7 +365,10 @@ export async function requestPasswordReset(email: string): Promise<void> {
         redirectTo: '/reset-password',
       }),
     })
-    if (response.status === 503) throw new LoginError('config')
+    if (response.status === 503) {
+      const payload = await parseAuthJson(response)
+      throw new LoginError(authErrorKind(response, payload))
+    }
     if (response.status === 429) throw new LoginError('rateLimit')
     if (!response.ok && response.status !== 400) {
       const payload = await parseAuthJson(response)
