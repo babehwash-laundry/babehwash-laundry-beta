@@ -3,9 +3,9 @@ import { Link, createFileRoute, redirect, type ErrorComponentProps } from '@tans
 import { AppLayout } from '@/components/layout/app-layout'
 import { AppShellSkeleton } from '@/components/layout/app-shell-skeleton'
 import { activeRole, routeAccess } from '@/lib/access'
-import { restoreSession } from '@/lib/auth-client'
+import { restoreSession, signOut } from '@/lib/auth-client'
 import { SessionExpiredError, meQueryOptions, writeCachedMeSnapshot } from '@/lib/me'
-import { clearClientSession, currentInternalPath, sessionGate } from '@/lib/session'
+import { currentInternalPath, sessionGate } from '@/lib/session'
 import { getSsrBootstrap, getSsrSidebarOpen } from '@/lib/ssr-data'
 import { profileStore } from '@/stores/profile'
 
@@ -83,9 +83,9 @@ export const Route = createFileRoute('/_app')({
             const freshAccess = routeAccess(freshRole, currentPath)
             profileStore.current.set({ me: freshMe, role: freshRole, access: freshAccess })
           })
-          .catch((bgError) => {
+          .catch(async (bgError) => {
             if (bgError instanceof SessionExpiredError) {
-              clearClientSession()
+              await signOut()
               context.queryClient.clear()
               if (typeof window !== 'undefined' && typeof window.location?.replace === 'function') {
                 const target = redirectTo
@@ -100,7 +100,8 @@ export const Route = createFileRoute('/_app')({
       return { me, role, access, ssrAuthenticated: false }
     } catch (error) {
       if (error instanceof SessionExpiredError) {
-        clearClientSession()
+        await signOut()
+        context.queryClient.clear()
         const search: { redirect?: string; reason: 'session-expired' } = {
           reason: 'session-expired',
         }
