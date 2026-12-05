@@ -1,5 +1,5 @@
 import { z } from 'zod/v4-mini'
-import { AvatarPresetDTOSchema, RoleDTOSchema } from './auth'
+import { AvatarPresetDTOSchema, MembershipDTOSchema, RoleDTOSchema } from './auth'
 
 export * from './laundry/enums'
 export * from './laundry/master'
@@ -206,3 +206,116 @@ export type UpdateProfileRequestBodyDTO = z.infer<typeof UpdateProfileRequestBod
 export type AuditLogDTO = z.infer<typeof AuditLogDTOSchema>
 export type AuditLogListParamsDTO = z.infer<typeof AuditLogListParamsDTOSchema>
 export type AuditLogPageResponseDTO = z.infer<typeof AuditLogPageResponseDTOSchema>
+
+export const OrganizationDTOSchema = z.object({
+  id: z.uuid(),
+  name: z.string().check(z.trim(), z.minLength(1), z.maxLength(120)),
+  currency: z.string().check(z.trim(), z.regex(/^[A-Z]{3}$/)),
+  currencyScale: z.number().check(z.int(), z.minimum(0), z.maximum(4)),
+  createdAt: z.string(),
+})
+
+export const CreateOrganizationInputSchema = z.object({
+  name: z
+    .string()
+    .check(
+      z.trim(),
+      z.minLength(1, 'Masukkan nama organisasi'),
+      z.maxLength(120, 'Nama organisasi maksimal 120 karakter'),
+    ),
+  currency: z.optional(
+    z.string().check(z.trim(), z.regex(/^[A-Za-z]{3}$/, 'Kode mata uang harus 3 huruf')),
+  ),
+  currencyScale: z.optional(z.number().check(z.int(), z.minimum(0), z.maximum(4))),
+})
+
+export const CreateOrganizationResponseSchema = z.object({
+  organization: OrganizationDTOSchema,
+  membership: MembershipDTOSchema,
+  activeOrganizationId: z.uuid(),
+})
+
+const invitationEmailSchema = z.pipe(
+  memberEmailSchema,
+  z.transform((value) => value.toLowerCase()),
+)
+
+export const CreateInvitationInputSchema = z.object({
+  email: invitationEmailSchema,
+  role: RoleDTOSchema,
+  expiresInDays: z.optional(z.number().check(z.int(), z.minimum(1), z.maximum(30))),
+})
+
+export const InvitationSummarySchema = z.object({
+  id: z.uuid(),
+  organizationId: z.uuid(),
+  organizationName: z.string().check(z.minLength(1)),
+  email: z.email(),
+  role: RoleDTOSchema,
+  invitedBy: z.nullable(z.uuid()),
+  invitedByName: z.optional(z.nullable(z.string())),
+  expiresAt: z.string(),
+  acceptedAt: z.nullable(z.string()),
+  createdAt: z.string(),
+})
+
+export const CreateInvitationResponseSchema = z.object({
+  invitation: InvitationSummarySchema,
+  inviteToken: z.string().check(z.minLength(1)),
+})
+
+export const InvitationListResponseSchema = z.object({
+  items: z.array(InvitationSummarySchema),
+})
+
+export const AcceptInvitationInputSchema = z
+  .object({
+    token: z.optional(
+      z
+        .string()
+        .check(
+          z.trim(),
+          z.minLength(1, 'Masukkan kode undangan'),
+          z.maxLength(256, 'Kode undangan terlalu panjang'),
+        ),
+    ),
+    invitationId: z.optional(z.uuid()),
+  })
+  .check(
+    z.refine((value) => Boolean(value.token) !== Boolean(value.invitationId), {
+      error: 'Berikan token undangan atau invitationId',
+    }),
+  )
+
+export const AcceptInvitationResponseSchema = z.object({
+  invitation: InvitationSummarySchema,
+  membership: MembershipDTOSchema,
+  activeOrganizationId: z.uuid(),
+})
+
+export type OrganizationDTO = z.infer<typeof OrganizationDTOSchema>
+export type CreateOrganizationInput = z.infer<typeof CreateOrganizationInputSchema>
+export type CreateOrganizationResponse = z.infer<typeof CreateOrganizationResponseSchema>
+export type CreateInvitationInput = z.infer<typeof CreateInvitationInputSchema>
+export type InvitationSummary = z.infer<typeof InvitationSummarySchema>
+export type CreateInvitationResponse = z.infer<typeof CreateInvitationResponseSchema>
+export type InvitationListResponse = z.infer<typeof InvitationListResponseSchema>
+export type AcceptInvitationInput = z.infer<typeof AcceptInvitationInputSchema>
+export type AcceptInvitationResponse = z.infer<typeof AcceptInvitationResponseSchema>
+
+export const CreateOrganizationInputDTOSchema = CreateOrganizationInputSchema
+export type CreateOrganizationInputDTO = CreateOrganizationInput
+export const CreateOrganizationResponseDTOSchema = CreateOrganizationResponseSchema
+export type CreateOrganizationResponseDTO = CreateOrganizationResponse
+export const CreateInvitationInputDTOSchema = CreateInvitationInputSchema
+export type CreateInvitationInputDTO = CreateInvitationInput
+export const InvitationSummaryDTOSchema = InvitationSummarySchema
+export type InvitationSummaryDTO = InvitationSummary
+export const CreateInvitationResponseDTOSchema = CreateInvitationResponseSchema
+export type CreateInvitationResponseDTO = CreateInvitationResponse
+export const InvitationListResponseDTOSchema = InvitationListResponseSchema
+export type InvitationListResponseDTO = InvitationListResponse
+export const AcceptInvitationInputDTOSchema = AcceptInvitationInputSchema
+export type AcceptInvitationInputDTO = AcceptInvitationInput
+export const AcceptInvitationResponseDTOSchema = AcceptInvitationResponseSchema
+export type AcceptInvitationResponseDTO = AcceptInvitationResponse
