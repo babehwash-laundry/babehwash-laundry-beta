@@ -6,7 +6,7 @@ import { AppLogoMark } from '@/components/layout/app-logo'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
-import { restoreSession, signIn } from '@/lib/auth-client'
+import { restoreSession, signIn, signOut } from '@/lib/auth-client'
 import { loginCopy, loginFieldErrors, loginSchema } from '@/lib/login'
 import { meQueryOptions } from '@/lib/me'
 import { safeInternalPath } from '@/lib/session'
@@ -35,6 +35,10 @@ export const Route = createFileRoute('/login')({
     return next
   },
   beforeLoad: async ({ search }) => {
+    if (search.reason === 'session-expired') {
+      await signOut()
+      return
+    }
     const restored = await restoreSession()
     if (restored.session && !restored.expired) {
       throw redirect({
