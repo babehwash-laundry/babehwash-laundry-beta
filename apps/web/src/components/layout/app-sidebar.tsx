@@ -18,7 +18,7 @@ import {
   UsersIcon,
 } from 'lucide-react'
 import { useState } from 'react'
-import { AppLogoMark } from '@/components/layout/app-logo'
+import { OrgSwitcher } from '@/components/layout/org-switcher'
 import {
   Popover,
   PopoverContent,
@@ -95,10 +95,6 @@ export function AppSidebar({
     (settingsEntry) => !settingsEntry.action || can(role, settingsEntry.action),
   )
 
-  const organizationName =
-    me.memberships.find((membership) => membership.organizationId === me.activeOrganizationId)
-      ?.organizationName ?? 'Tanpa organisasi'
-
   const hideMobileSidebar = () => {
     if (isMobileViewport) setOpenMobile(false)
   }
@@ -106,20 +102,7 @@ export function AppSidebar({
   return (
     <Sidebar collapsible="icon" className={cn(hideOnMobile ? 'hidden md:flex' : null)}>
       <SidebarHeader>
-        <div
-          className={cn(
-            'flex items-center gap-2.5 rounded-2xl px-1.5 py-1.5',
-            'group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0',
-          )}
-        >
-          <AppLogoMark size="md" />
-          <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-            <span className="truncate font-display text-sm font-bold tracking-tight text-sidebar-foreground">
-              Babehwash Laundry
-            </span>
-            <span className="truncate text-sm text-muted-foreground">{organizationName}</span>
-          </div>
-        </div>
+        <OrgSwitcher me={me} />
       </SidebarHeader>
 
       <SidebarContent>
