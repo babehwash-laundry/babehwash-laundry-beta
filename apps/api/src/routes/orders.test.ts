@@ -2,13 +2,13 @@ import type { MeResponseDTO, RoleDTO } from '@babehwash-laundry-beta/shared/auth
 import { Hono } from 'hono'
 import { beforeEach, describe, expect, it } from 'vitest'
 import type { ApiEnv } from '../env'
-import { createMemoryCustomersRepository } from '../repositories/customers'
+import { createMemoryCustomersRepository } from '../repositories/customers/createMemoryCustomersRepository'
+import { createMemoryOrdersRepository } from '../repositories/orders/createMemoryOrdersRepository'
 import {
   aggregateInventoryUsage,
   calculateOrderTotals,
-  createMemoryOrdersRepository,
   resolvePaymentStatus,
-} from '../repositories/orders'
+} from '../repositories/orders/pricing'
 import { createCustomersRoutes } from './customers'
 import { createOrdersRoutes, createPublicReceiptRoutes } from './orders'
 

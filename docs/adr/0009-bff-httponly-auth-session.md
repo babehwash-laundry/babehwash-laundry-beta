@@ -1,6 +1,6 @@
 # 0009: BFF HttpOnly Auth Session (TanStack + RFC 10017)
 
-- **Status**: Accepted
+- **Status**: Superseded by [0010](./0010-api-worker-auth-bff.md)
 - **Date**: 2026-12-04
 - **Supersedes**: [0002](./0002-ssr-httponly-cookie-bridge.md)
 

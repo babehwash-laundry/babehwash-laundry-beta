@@ -6,14 +6,16 @@ import type { ApiEnv } from '../env'
 import {
   createMemoryDeliveriesRepository,
   type MemoryDeliveryOrderSeed,
-} from '../repositories/deliveries'
+} from '../repositories/deliveries/memory'
+import { mergeRequiredStages } from '../repositories/production/helpers'
 import {
   createMemoryProductionRepository,
-  mergeRequiredStages,
   type MemoryProductionOrderSeed,
-  type ProductionLookupResultDTO,
-  type ProductionQueuePage,
-} from '../repositories/production'
+} from '../repositories/production/memory'
+import type {
+  ProductionLookupResultDTO,
+  ProductionQueuePage,
+} from '../repositories/production/types'
 import { createMemoryAttachmentStorage } from '../storage/r2'
 import { createDeliveriesRoutes } from './deliveries'
 import { createProductionRoutes } from './production'

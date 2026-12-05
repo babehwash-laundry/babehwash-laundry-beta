@@ -1,7 +1,12 @@
-import type { DeliveryTaskDTO } from '@babehwash-laundry-beta/shared/contracts'
+import type { AuditEntityTypeDTO, DeliveryTaskDTO } from '@babehwash-laundry-beta/shared/contracts'
 import { and, count, desc, eq, ilike, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { actorUserIdOf, escapeLikePattern, totalOf } from '../../db/repository-helpers'
+import {
+  actorUserIdOf,
+  escapeLikePattern,
+  totalOf,
+  writeAuditLog,
+} from '../../db/repository-helpers'
 import { customers, deliveryTasks, orderPayments, orders, paymentMethods } from '../../db/schema'
 import { RepositoryError } from '../../http/errors'
 import { assertDeliveryStatusTransition, derivePaymentStatus } from './helpers'
@@ -117,6 +122,54 @@ async function applyOrderStatusForDelivery({
     .where(eq(orders.id, order.id))
 }
 
+const auditEntity = 'delivery_task' as AuditEntityTypeDTO
+
+function deliveryAuditSnapshot(task: DeliveryTaskDTO): Record<string, unknown> {
+  return {
+    id: task.id,
+    outletId: task.outletId,
+    orderId: task.orderId,
+    courierUserId: task.courierUserId,
+    taskType: task.taskType,
+    status: task.status,
+    address: task.address,
+    codAmount: task.codAmount,
+    proofPhotoObjectKey: task.proofPhotoObjectKey,
+    notes: task.notes,
+    completedAt: task.completedAt,
+  }
+}
+
+async function findMatchingOrderIdsForSearch({
+  db,
+  organizationId,
+  search,
+}: {
+  db: Database
+  organizationId: string
+  search: string
+}): Promise<string[]> {
+  const pattern = `%${escapeLikePattern(search)}%`
+  const matchingCustomers = await db.query.customers.findMany({
+    where: and(
+      eq(customers.organizationId, organizationId),
+      or(ilike(customers.fullName, pattern), ilike(customers.whatsappNumber, pattern)),
+    ),
+    columns: { id: true },
+  })
+  const customerIds = matchingCustomers.map((customer) => customer.id)
+  const orderSearchFilters = [ilike(orders.orderNumber, pattern)]
+  if (customerIds.length > 0) {
+    orderSearchFilters.push(inArray(orders.customerId, customerIds))
+  }
+
+  const matchingOrders = await db.query.orders.findMany({
+    where: and(eq(orders.organizationId, organizationId), or(...orderSearchFilters)),
+    columns: { id: true },
+  })
+  return matchingOrders.map((order) => order.id)
+}
+
 /** Creates a Drizzle-backed deliveries repository under organization scope. */
 export function createDrizzleDeliveriesRepository(db: Database): DeliveriesRepository {
   return {
@@ -134,68 +187,41 @@ export function createDrizzleDeliveriesRepository(db: Database): DeliveriesRepos
       if (params.taskType) filters.push(eq(deliveryTasks.taskType, params.taskType))
       if (params.status) filters.push(eq(deliveryTasks.status, params.status))
       if (search) {
-        const pattern = `%${escapeLikePattern(search)}%`
-        filters.push(
-          or(
-            ilike(orders.orderNumber, pattern),
-            ilike(customers.fullName, pattern),
-            ilike(customers.whatsappNumber, pattern),
-          )!,
-        )
+        const matchingOrderIds = await findMatchingOrderIdsForSearch({
+          db,
+          organizationId,
+          search,
+        })
+        if (matchingOrderIds.length === 0) {
+          return { items: [], page, pageSize, total: 0 }
+        }
+        filters.push(inArray(deliveryTasks.orderId, matchingOrderIds))
       }
 
       const whereClause = and(...filters)
 
-      const totalRowList = await db
-        .select({ total: count() })
-        .from(deliveryTasks)
-        .innerJoin(orders, eq(orders.id, deliveryTasks.orderId))
-        .innerJoin(customers, eq(customers.id, orders.customerId))
-        .where(whereClause)
-
-      const idRowList = await db
-        .select({ id: deliveryTasks.id })
-        .from(deliveryTasks)
-        .innerJoin(orders, eq(orders.id, deliveryTasks.orderId))
-        .innerJoin(customers, eq(customers.id, orders.customerId))
-        .where(whereClause)
-        .orderBy(desc(deliveryTasks.createdAt))
-        .limit(pageSize)
-        .offset(offset)
-
-      if (idRowList.length === 0) {
-        return { items: [], page, pageSize, total: totalOf(totalRowList) }
-      }
-
-      const taskList = await db.query.deliveryTasks.findMany({
-        where: and(
-          eq(deliveryTasks.organizationId, organizationId),
-          inArray(
-            deliveryTasks.id,
-            idRowList.map((row) => row.id),
-          ),
-        ),
-        with: {
-          order: {
-            columns: { orderNumber: true, status: true },
-            with: {
-              customer: {
-                columns: { fullName: true, whatsappNumber: true },
+      const [totalRowList, taskList] = await Promise.all([
+        db.select({ total: count() }).from(deliveryTasks).where(whereClause),
+        db.query.deliveryTasks.findMany({
+          where: whereClause,
+          orderBy: [desc(deliveryTasks.createdAt)],
+          limit: pageSize,
+          offset,
+          with: {
+            order: {
+              columns: { orderNumber: true, status: true },
+              with: {
+                customer: {
+                  columns: { fullName: true, whatsappNumber: true },
+                },
               },
             },
           },
-        },
-      })
-
-      const byId = new Map(
-        (taskList as DeliveryTaskRow[]).map((task) => [task.id, toTaskDTO(task)]),
-      )
-      const items = idRowList
-        .map((row) => byId.get(row.id))
-        .filter((item): item is DeliveryTaskDTO => Boolean(item))
+        }),
+      ])
 
       return {
-        items,
+        items: (taskList as DeliveryTaskRow[]).map(toTaskDTO),
         page,
         pageSize,
         total: totalOf(totalRowList),
@@ -208,60 +234,75 @@ export function createDrizzleDeliveriesRepository(db: Database): DeliveriesRepos
     },
 
     async createTask({ organizationId, payload, actor }) {
-      const order = await db.query.orders.findFirst({
-        where: and(
-          eq(orders.id, payload.orderId),
-          eq(orders.organizationId, organizationId),
-          isNull(orders.deletedAt),
-        ),
-        columns: { id: true, outletId: true },
-        with: {
-          customer: {
-            columns: { fullName: true, whatsappNumber: true },
+      return db.transaction(async (tx) => {
+        const txDb = tx as unknown as Database
+        const order = await txDb.query.orders.findFirst({
+          where: and(
+            eq(orders.id, payload.orderId),
+            eq(orders.organizationId, organizationId),
+            isNull(orders.deletedAt),
+          ),
+          columns: { id: true, outletId: true },
+          with: {
+            customer: {
+              columns: { fullName: true, whatsappNumber: true },
+            },
           },
-        },
-      })
-      if (!order) {
-        throw new RepositoryError('not_found', 'Order untuk tugas kurir tidak ditemukan')
-      }
-      if (order.outletId !== payload.outletId) {
-        throw new RepositoryError('conflict', 'Outlet tugas harus sama dengan outlet order')
-      }
-
-      const actorUserId = actorUserIdOf({ actor })
-      const inserted = await db
-        .insert(deliveryTasks)
-        .values({
-          organizationId,
-          outletId: payload.outletId,
-          orderId: payload.orderId,
-          courierUserId: payload.courierUserId ?? null,
-          taskType: payload.taskType,
-          status: 'assigned',
-          address: payload.address ?? null,
-          codAmount: payload.codAmount ?? null,
-          notes: payload.notes ?? null,
-          createdBy: actorUserId,
-          updatedBy: actorUserId,
         })
-        .returning({ id: deliveryTasks.id })
+        if (!order) {
+          throw new RepositoryError('not_found', 'Order untuk tugas kurir tidak ditemukan')
+        }
+        if (order.outletId !== payload.outletId) {
+          throw new RepositoryError('conflict', 'Outlet tugas harus sama dengan outlet order')
+        }
 
-      const taskId = inserted[0]?.id
-      if (!taskId) {
-        throw new RepositoryError('conflict', 'Tugas kurir gagal disimpan')
-      }
+        const actorUserId = actorUserIdOf({ actor })
+        const inserted = await tx
+          .insert(deliveryTasks)
+          .values({
+            organizationId,
+            outletId: payload.outletId,
+            orderId: payload.orderId,
+            courierUserId: payload.courierUserId ?? null,
+            taskType: payload.taskType,
+            status: 'assigned',
+            address: payload.address ?? null,
+            codAmount: payload.codAmount ?? null,
+            notes: payload.notes ?? null,
+            createdBy: actorUserId,
+            updatedBy: actorUserId,
+          })
+          .returning({ id: deliveryTasks.id })
 
-      const loaded = await loadTask({ db, organizationId, taskId })
-      if (!loaded) {
-        throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
-      }
-      return toTaskDTO(loaded)
+        const taskId = inserted[0]?.id
+        if (!taskId) {
+          throw new RepositoryError('conflict', 'Tugas kurir gagal disimpan')
+        }
+
+        const loaded = await loadTask({ db: txDb, organizationId, taskId })
+        if (!loaded) {
+          throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
+        }
+
+        const dto = toTaskDTO(loaded)
+        await writeAuditLog({
+          executor: tx,
+          organizationId,
+          actor,
+          action: 'create',
+          entityType: auditEntity,
+          entityId: dto.id,
+          afterData: deliveryAuditSnapshot(dto),
+        })
+        return dto
+      })
     },
 
     async updateTask({ organizationId, taskId, payload, actor }) {
       return db.transaction(async (tx) => {
+        const txDb = tx as unknown as Database
         const existing = await loadTask({
-          db: tx as unknown as Database,
+          db: txDb,
           organizationId,
           taskId,
         })
@@ -298,7 +339,7 @@ export function createDrizzleDeliveriesRepository(db: Database): DeliveriesRepos
           .where(eq(deliveryTasks.id, taskId))
 
         await applyOrderStatusForDelivery({
-          executor: tx as unknown as Database,
+          executor: txDb,
           orderId: existing.orderId,
           taskType: existing.taskType,
           status: nextStatus,
@@ -306,21 +347,34 @@ export function createDrizzleDeliveriesRepository(db: Database): DeliveriesRepos
         })
 
         const loaded = await loadTask({
-          db: tx as unknown as Database,
+          db: txDb,
           organizationId,
           taskId,
         })
         if (!loaded) {
           throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
         }
-        return toTaskDTO(loaded)
+
+        const dto = toTaskDTO(loaded)
+        await writeAuditLog({
+          executor: tx,
+          organizationId,
+          actor,
+          action: 'update',
+          entityType: auditEntity,
+          entityId: dto.id,
+          beforeData: deliveryAuditSnapshot(toTaskDTO(existing)),
+          afterData: deliveryAuditSnapshot(dto),
+        })
+        return dto
       })
     },
 
     async completeTask({ organizationId, taskId, payload, actor }) {
       return db.transaction(async (tx) => {
+        const txDb = tx as unknown as Database
         const existing = await loadTask({
-          db: tx as unknown as Database,
+          db: txDb,
           organizationId,
           taskId,
         })
@@ -392,7 +446,7 @@ export function createDrizzleDeliveriesRepository(db: Database): DeliveriesRepos
           .where(eq(deliveryTasks.id, taskId))
 
         await applyOrderStatusForDelivery({
-          executor: tx as unknown as Database,
+          executor: txDb,
           orderId: existing.orderId,
           taskType: existing.taskType,
           status: 'completed',
@@ -400,37 +454,72 @@ export function createDrizzleDeliveriesRepository(db: Database): DeliveriesRepos
         })
 
         const loaded = await loadTask({
-          db: tx as unknown as Database,
+          db: txDb,
           organizationId,
           taskId,
         })
         if (!loaded) {
           throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
         }
-        return toTaskDTO(loaded)
+
+        const dto = toTaskDTO(loaded)
+        await writeAuditLog({
+          executor: tx,
+          organizationId,
+          actor,
+          action: 'update',
+          entityType: auditEntity,
+          entityId: dto.id,
+          beforeData: deliveryAuditSnapshot(toTaskDTO(existing)),
+          afterData: deliveryAuditSnapshot(dto),
+          metadata: payload.codPayment
+            ? {
+                codPayment: {
+                  paymentMethodId: payload.codPayment.paymentMethodId,
+                  amount: payload.codPayment.amount,
+                },
+              }
+            : null,
+        })
+        return dto
       })
     },
 
     async setProofPhoto({ organizationId, taskId, proofPhotoObjectKey, actor }) {
-      const existing = await loadTask({ db, organizationId, taskId })
-      if (!existing) {
-        throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
-      }
+      return db.transaction(async (tx) => {
+        const txDb = tx as unknown as Database
+        const existing = await loadTask({ db: txDb, organizationId, taskId })
+        if (!existing) {
+          throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
+        }
 
-      await db
-        .update(deliveryTasks)
-        .set({
-          proofPhotoObjectKey,
-          updatedBy: actorUserIdOf({ actor }),
-          updatedAt: new Date(),
+        await tx
+          .update(deliveryTasks)
+          .set({
+            proofPhotoObjectKey,
+            updatedBy: actorUserIdOf({ actor }),
+            updatedAt: new Date(),
+          })
+          .where(eq(deliveryTasks.id, taskId))
+
+        const loaded = await loadTask({ db: txDb, organizationId, taskId })
+        if (!loaded) {
+          throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
+        }
+
+        const dto = toTaskDTO(loaded)
+        await writeAuditLog({
+          executor: tx,
+          organizationId,
+          actor,
+          action: 'update',
+          entityType: auditEntity,
+          entityId: dto.id,
+          beforeData: { proofPhotoObjectKey: existing.proofPhotoObjectKey },
+          afterData: { proofPhotoObjectKey: dto.proofPhotoObjectKey },
         })
-        .where(eq(deliveryTasks.id, taskId))
-
-      const loaded = await loadTask({ db, organizationId, taskId })
-      if (!loaded) {
-        throw new RepositoryError('not_found', 'Tugas kurir tidak ditemukan')
-      }
-      return toTaskDTO(loaded)
+        return dto
+      })
     },
   }
 }

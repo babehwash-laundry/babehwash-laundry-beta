@@ -35,7 +35,7 @@ function isAllowedAvatarMimeType(value: string): boolean {
 async function authenticatePrincipal(
   c: Context<ApiEnv>,
 ): Promise<{ ok: true; principal: MeResponseDTO } | { ok: false; response: Response }> {
-  const header = c.req.header('Authorization')
+  const header = c.req.header('Authorization') ?? c.get('authorization')
   if (!header) {
     return {
       ok: false,

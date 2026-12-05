@@ -1,12 +1,18 @@
 import type {
+  AuditEntityTypeDTO,
   OrderItemDTO,
   ProductionQueueItemDTO,
   ProductionStageDTO,
 } from '@babehwash-laundry-beta/shared/contracts'
 import { and, asc, count, eq, ilike, inArray, isNull, or } from 'drizzle-orm'
 import type { Database } from '../../db/client'
-import { actorUserIdOf, escapeLikePattern, totalOf } from '../../db/repository-helpers'
-import { customers, orderLines, orders, productionStageLogs } from '../../db/schema'
+import {
+  actorUserIdOf,
+  escapeLikePattern,
+  totalOf,
+  writeAuditLog,
+} from '../../db/repository-helpers'
+import { customers, orders, productionStageLogs } from '../../db/schema'
 import { RepositoryError } from '../../http/errors'
 import { mergeRequiredStages, nextProductionOrderStatus, splitStageProgress } from './helpers'
 import type {
@@ -141,6 +147,20 @@ async function loadOrderDetail({
   return (order as OrderWithRelations | undefined) ?? null
 }
 
+const auditEntity = 'production_stage' as AuditEntityTypeDTO
+
+type ProductionQueueRow = {
+  id: string
+  orderNumber: string
+  outletId: string
+  status: ProductionQueueItemDTO['status']
+  rackCode: string | null
+  createdAt: Date
+  customer: { fullName: string } | null
+  lines: Array<{ workflowSteps: string[] }>
+  productionLogs: Array<{ stage: ProductionStageDTO }>
+}
+
 /** Creates a Drizzle-backed production repository under organization scope. */
 export function createDrizzleProductionRepository(db: Database): ProductionRepository {
   return {
@@ -160,80 +180,67 @@ export function createDrizzleProductionRepository(db: Database): ProductionRepos
       }
       if (search) {
         const pattern = `%${escapeLikePattern(search)}%`
-        filters.push(
-          or(
-            ilike(orders.orderNumber, pattern),
-            ilike(orders.qrCodePayload, pattern),
+        const matchingCustomers = await db.query.customers.findMany({
+          where: and(
+            eq(customers.organizationId, organizationId),
             ilike(customers.fullName, pattern),
-          )!,
-        )
+          ),
+          columns: { id: true },
+        })
+        const customerIds = matchingCustomers.map((customer) => customer.id)
+        const searchFilters = [
+          ilike(orders.orderNumber, pattern),
+          ilike(orders.qrCodePayload, pattern),
+        ]
+        if (customerIds.length > 0) {
+          searchFilters.push(inArray(orders.customerId, customerIds))
+        }
+        filters.push(or(...searchFilters)!)
       }
 
       const whereClause = and(...filters)
       const offset = (page - 1) * pageSize
 
-      const totalRowList = await db
-        .select({ total: count() })
-        .from(orders)
-        .leftJoin(customers, eq(customers.id, orders.customerId))
-        .where(whereClause)
+      const [totalRowList, rowList] = await Promise.all([
+        db.select({ total: count() }).from(orders).where(whereClause),
+        db.query.orders.findMany({
+          where: whereClause,
+          orderBy: [asc(orders.createdAt)],
+          limit: pageSize,
+          offset,
+          columns: {
+            id: true,
+            orderNumber: true,
+            outletId: true,
+            status: true,
+            rackCode: true,
+            createdAt: true,
+          },
+          with: {
+            customer: {
+              columns: { fullName: true },
+            },
+            lines: {
+              columns: { workflowSteps: true },
+            },
+            productionLogs: {
+              columns: { stage: true },
+            },
+          },
+        }),
+      ])
 
-      const rowList = await db
-        .select({
-          id: orders.id,
-          orderNumber: orders.orderNumber,
-          outletId: orders.outletId,
-          status: orders.status,
-          rackCode: orders.rackCode,
-          createdAt: orders.createdAt,
-          customerName: customers.fullName,
-        })
-        .from(orders)
-        .leftJoin(customers, eq(customers.id, orders.customerId))
-        .where(whereClause)
-        .orderBy(asc(orders.createdAt))
-        .limit(pageSize)
-        .offset(offset)
-
-      if (rowList.length === 0) {
-        return { items: [], page, pageSize, total: totalOf(totalRowList) }
-      }
-
-      const orderIdList = rowList.map((row) => row.id)
-      const lineList = await db.query.orderLines.findMany({
-        where: inArray(orderLines.orderId, orderIdList),
-        columns: { orderId: true, workflowSteps: true },
-      })
-      const logList = await db.query.productionStageLogs.findMany({
-        where: inArray(productionStageLogs.orderId, orderIdList),
-        columns: { orderId: true, stage: true },
-      })
-
-      const linesByOrder = new Map<string, string[][]>()
-      for (const line of lineList) {
-        const current = linesByOrder.get(line.orderId) ?? []
-        current.push(line.workflowSteps)
-        linesByOrder.set(line.orderId, current)
-      }
-
-      const logsByOrder = new Map<string, ProductionStageDTO[]>()
-      for (const log of logList) {
-        const current = logsByOrder.get(log.orderId) ?? []
-        current.push(log.stage)
-        logsByOrder.set(log.orderId, current)
-      }
-
-      const items: ProductionQueueItemDTO[] = rowList.map((row) => {
-        const requiredStages = mergeRequiredStages(linesByOrder.get(row.id) ?? [])
+      const items: ProductionQueueItemDTO[] = (rowList as ProductionQueueRow[]).map((row) => {
+        const requiredStages = mergeRequiredStages(row.lines.map((line) => line.workflowSteps))
         const progress = splitStageProgress({
           requiredStages,
-          completedStages: logsByOrder.get(row.id) ?? [],
+          completedStages: row.productionLogs.map((log) => log.stage),
         })
         return {
           orderId: row.id,
           orderNumber: row.orderNumber,
           outletId: row.outletId,
-          customerName: row.customerName ?? '',
+          customerName: row.customer?.fullName ?? '',
           status: row.status,
           completedStages: progress.completedStages,
           remainingStages: progress.remainingStages,
@@ -357,6 +364,27 @@ export function createDrizzleProductionRepository(db: Database): ProductionRepos
         if (!detail) {
           throw new RepositoryError('not_found', 'Order produksi tidak ditemukan')
         }
+
+        await writeAuditLog({
+          executor: tx,
+          organizationId,
+          actor,
+          action: 'update',
+          entityType: auditEntity,
+          entityId: order.id,
+          beforeData: {
+            status: order.status,
+            rackCode: order.rackCode,
+          },
+          afterData: {
+            status: nextStatus,
+            rackCode: rackCode ?? order.rackCode,
+            stage: payload.stage,
+          },
+          metadata: {
+            orderNumber: detail.orderNumber,
+          },
+        })
         return toLookup(detail)
       })
     },

@@ -10,10 +10,8 @@ import {
 } from '@babehwash-laundry-beta/shared/contracts'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod/v4-mini'
-import {
-  createDrizzleProductionRepository,
-  type ProductionRepository,
-} from '../repositories/production'
+import { createDrizzleProductionRepository } from '../repositories/production/drizzle'
+import type { ProductionRepository } from '../repositories/production/types'
 import type { ApiEnv } from '../env'
 import { RepositoryError, errorBody, formatZodError } from '../http/errors'
 import { requireOrganizationRole } from '../middleware/auth'

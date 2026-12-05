@@ -4,11 +4,10 @@ import { Hono, type Context } from 'hono'
 import type { ApiEnv } from '../env'
 import { RepositoryError, errorBody, formatZodError } from '../http/errors'
 import { requireOrganizationRole } from '../middleware/auth'
-import {
-  createNotificationLog,
-  findNotificationLogListByOrder,
-  findOrderReceiptContext,
-} from '../repositories/notifications'
+import { createNotificationLog } from '../repositories/notifications/createNotificationLog'
+import { findNotificationLogListByOrder } from '../repositories/notifications/findNotificationLogListByOrder'
+import { findOrderReceiptContext } from '../repositories/notifications/findOrderReceiptContext'
+import { actorFromContext } from './core'
 import {
   FonnteError,
   createFonnteClientFromEnv,
@@ -145,6 +144,7 @@ notificationRoutes.post('/orders/:id/send-wa', sendWaRoles, async (c) => {
         status: result.status,
         providerResponse: result.providerResponse,
         createdBy: actorUserId(c),
+        actor: actorFromContext(c),
       },
     })
 
@@ -172,6 +172,7 @@ notificationRoutes.post('/orders/:id/send-wa', sendWaRoles, async (c) => {
           status: 'failed',
           providerResponse: { error: error.message, code: error.code },
           createdBy: actorUserId(c),
+          actor: actorFromContext(c),
         },
       })
       return c.json(

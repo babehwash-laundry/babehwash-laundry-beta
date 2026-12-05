@@ -1,4 +1,5 @@
 import type { NotificationStatusDTO } from '@babehwash-laundry-beta/shared/contracts'
+import type { AuditActor } from '../../db/types'
 import type { ReceiptLineSummary } from '../../services/fonnte'
 
 export type NotificationLogDTO = {
@@ -23,6 +24,7 @@ export type CreateNotificationLogInput = {
   status: NotificationStatusDTO
   providerResponse?: Record<string, unknown> | null
   createdBy?: string | null
+  actor?: AuditActor | undefined
 }
 
 export type OrderReceiptContext = {

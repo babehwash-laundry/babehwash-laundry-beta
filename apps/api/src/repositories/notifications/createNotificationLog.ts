@@ -1,7 +1,13 @@
-import type { NotificationStatusDTO } from '@babehwash-laundry-beta/shared/contracts'
+import type {
+  AuditEntityTypeDTO,
+  NotificationStatusDTO,
+} from '@babehwash-laundry-beta/shared/contracts'
 import type { Database } from '../../db/client'
+import { writeAuditLog } from '../../db/repository-helpers'
 import { notificationLogs } from '../../db/schema'
 import type { CreateNotificationLogInput, NotificationLogDTO } from './types'
+
+const auditEntity = 'notification_log' as AuditEntityTypeDTO
 
 function toNotificationLogDTO(row: typeof notificationLogs.$inferSelect): NotificationLogDTO {
   return {
@@ -26,23 +32,43 @@ export async function createNotificationLog({
   db: Database
   input: CreateNotificationLogInput
 }): Promise<NotificationLogDTO> {
-  const insertedList = await db
-    .insert(notificationLogs)
-    .values({
-      organizationId: input.organizationId,
-      orderId: input.orderId ?? null,
-      channel: input.channel ?? 'whatsapp',
-      destination: input.destination,
-      payload: input.payload ?? null,
-      status: input.status,
-      providerResponse: input.providerResponse ?? null,
-      createdBy: input.createdBy ?? null,
-    })
-    .returning()
+  return db.transaction(async (tx) => {
+    const insertedList = await tx
+      .insert(notificationLogs)
+      .values({
+        organizationId: input.organizationId,
+        orderId: input.orderId ?? null,
+        channel: input.channel ?? 'whatsapp',
+        destination: input.destination,
+        payload: input.payload ?? null,
+        status: input.status,
+        providerResponse: input.providerResponse ?? null,
+        createdBy: input.createdBy ?? null,
+      })
+      .returning()
 
-  const row = insertedList[0]
-  if (!row) {
-    throw new Error('notification_log insert returned no row')
-  }
-  return toNotificationLogDTO(row)
+    const row = insertedList[0]
+    if (!row) {
+      throw new Error('notification_log insert returned no row')
+    }
+
+    const dto = toNotificationLogDTO(row)
+    await writeAuditLog({
+      executor: tx,
+      organizationId: input.organizationId,
+      actor: input.actor,
+      fallbackUserId: input.createdBy ?? null,
+      action: 'create',
+      entityType: auditEntity,
+      entityId: dto.id,
+      afterData: {
+        id: dto.id,
+        orderId: dto.orderId,
+        channel: dto.channel,
+        destination: dto.destination,
+        status: dto.status,
+      },
+    })
+    return dto
+  })
 }
