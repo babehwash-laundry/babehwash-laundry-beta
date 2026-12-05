@@ -55,9 +55,9 @@ export function WorkflowStepsEditor({
           )
         })}
       </div>
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
+      {error ? <p className="text-sm text-destructive">{error}</p> : null}
       {value.length > 0 ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           Urutan: {value.map((stage) => PRODUCTION_STAGE_LABEL[stage]).join(' → ')}
         </p>
       ) : null}

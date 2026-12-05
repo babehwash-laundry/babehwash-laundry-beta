@@ -104,7 +104,7 @@ function CompleteDeliveryForm({
     return () => URL.revokeObjectURL(previewUrl)
   }, [previewUrl])
 
-  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+  function selectProofFile(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null
     event.target.value = ''
     if (!file) return
@@ -116,7 +116,7 @@ function CompleteDeliveryForm({
     setProofFile(file)
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submitCompletion(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     let proofPhotoObjectKey = task.proofPhotoObjectKey ?? undefined
 
@@ -171,7 +171,7 @@ function CompleteDeliveryForm({
   }
 
   return (
-    <form id={formId} className="flex flex-col gap-4" onSubmit={(e) => void handleSubmit(e)}>
+    <form id={formId} className="flex flex-col gap-4" onSubmit={(e) => void submitCompletion(e)}>
       <FormErrorAlert message={error} />
 
       <div className="space-y-2">
@@ -182,7 +182,7 @@ function CompleteDeliveryForm({
           accept="image/jpeg,image/png,image/webp,image/*"
           capture="environment"
           className="sr-only"
-          onChange={handleFileChange}
+          onChange={selectProofFile}
         />
         <Attachment
           state={proofFile || task.proofPhotoObjectKey ? 'done' : 'idle'}

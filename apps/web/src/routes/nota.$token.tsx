@@ -117,7 +117,7 @@ function PublicNotaPage() {
               <AppLogoMark size="lg" />
               <div>
                 <p className="text-sm font-semibold">{receipt.outletName}</p>
-                <p className="font-mono text-xs text-muted-foreground">{receipt.orderNumber}</p>
+                <p className="font-mono text-sm text-muted-foreground">{receipt.orderNumber}</p>
               </div>
             </div>
             <div className="flex flex-wrap gap-1.5">

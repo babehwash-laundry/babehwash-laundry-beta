@@ -18,9 +18,9 @@ import { useDeliveryTaskList, useUpdateDeliveryTask } from '@/hooks/api/useDeliv
 import { activeOutletId } from '@/lib/access'
 import { useAppProfile } from '@/lib/use-app-profile'
 
-export const Route = createFileRoute('/_app/kurir')({
+export const Route = createFileRoute('/_app/deliveries')({
   head: () => ({ meta: [{ title: 'Kurir · Babehwash Laundry Beta' }] }),
-  component: KurirPage,
+  component: DeliveriesPage,
 })
 
 type CourierTab = 'jemput' | 'antar' | 'selesai'
@@ -31,7 +31,7 @@ const TAB_OPTIONS: ReadonlyArray<{ value: CourierTab; label: string }> = [
   { value: 'selesai', label: 'Selesai' },
 ]
 
-function KurirPage() {
+function DeliveriesPage() {
   const { me, role } = useAppProfile()
   const organizationId = me.activeOrganizationId
   const outletId = activeOutletId(me) ?? undefined
@@ -75,7 +75,7 @@ function KurirPage() {
     setPage(1)
   }
 
-  async function handleStart(task: DeliveryTaskDTO) {
+  async function startDeliveryTask(task: DeliveryTaskDTO) {
     setStartingTaskId(task.id)
     try {
       await updateTask.mutateAsync({
@@ -143,7 +143,7 @@ function KurirPage() {
             <DeliveryTaskCard
               task={task}
               starting={startingTaskId === task.id}
-              onStart={(next) => void handleStart(next)}
+              onStart={(next) => void startDeliveryTask(next)}
               onComplete={setCompleteTask}
             />
           </li>

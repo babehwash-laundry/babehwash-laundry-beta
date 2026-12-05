@@ -120,7 +120,7 @@ function CreateDeliveryForm({
     : ''
   const displayCod = codTouched ? codInput : suggestedCod
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submitDeliveryTask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!orderId) {
       setError('Pilih order terlebih dahulu.')
@@ -171,7 +171,7 @@ function CreateDeliveryForm({
     <form
       id="create-delivery-form"
       className="flex flex-col gap-4"
-      onSubmit={(e) => void handleSubmit(e)}
+      onSubmit={(e) => void submitDeliveryTask(e)}
     >
       <FormErrorAlert message={error} />
 

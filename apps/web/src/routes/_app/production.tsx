@@ -7,14 +7,11 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useState } from 'react'
 import { RequireRole } from '@/components/auth/access'
 import { PageHeader } from '@/components/layout/page-header'
-import {
-  ORDER_STATUS_LABEL,
-  orderStatusBadgeVariant,
-  ProductionLookupBar,
-  ProductionOrderSheet,
-  ProductionQueueList,
-  ProductionStageChecklist,
-} from '@/components/production'
+import { ORDER_STATUS_LABEL, orderStatusBadgeVariant } from '@/components/production/labels'
+import { ProductionLookupBar } from '@/components/production/ProductionLookupBar'
+import { ProductionOrderSheet } from '@/components/production/ProductionOrderSheet'
+import { ProductionQueueList } from '@/components/production/ProductionQueueList'
+import { ProductionStageChecklist } from '@/components/production/ProductionStageChecklist'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { TablePaginationFooter } from '@/components/ui/pagination'
@@ -29,14 +26,14 @@ import { useAppProfile } from '@/lib/use-app-profile'
 import { ApiClientRequestError } from '@/services/http'
 import { lookupProductionOrder } from '@/services/production/get'
 
-export const Route = createFileRoute('/_app/produksi')({
+export const Route = createFileRoute('/_app/production')({
   head: () => ({ meta: [{ title: 'Produksi · Babehwash Laundry Beta' }] }),
-  component: ProduksiPage,
+  component: ProductionPage,
 })
 
 const DEFAULT_PAGE_SIZE = 10
 
-function ProduksiPage() {
+function ProductionPage() {
   const { me, role } = useAppProfile()
   const organizationId = me.activeOrganizationId
   const outletId = activeOutletId(me) ?? undefined
@@ -90,7 +87,7 @@ function ProduksiPage() {
     }
   }, [])
 
-  async function handleCompleteStage(input: { stage: ProductionStageDTO; rackCode?: string }) {
+  async function completeProductionStage(input: { stage: ProductionStageDTO; rackCode?: string }) {
     const detail = detailQuery.data
     if (!detail) return
     setCompletingStage(input.stage)
@@ -239,7 +236,7 @@ function ProduksiPage() {
                 }
                 completingStage={completingStage}
                 onCompleteStage={(input) => {
-                  void handleCompleteStage(input)
+                  void completeProductionStage(input)
                 }}
               />
             </div>

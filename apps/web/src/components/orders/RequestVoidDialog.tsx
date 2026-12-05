@@ -24,7 +24,7 @@ export function RequestVoidDialog({
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submitVoidRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const trimmed = reason.trim()
     if (trimmed.length < 3) {
@@ -61,7 +61,7 @@ export function RequestVoidDialog({
       <form
         id="request-void-form"
         className="flex flex-col gap-4"
-        onSubmit={(e) => void handleSubmit(e)}
+        onSubmit={(e) => void submitVoidRequest(e)}
       >
         <FormErrorAlert message={error} />
         <FormField label="Alasan" htmlFor="void-reason" required error={error ?? undefined}>

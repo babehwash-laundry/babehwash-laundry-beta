@@ -1,12 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  CreateCustomerInputDTOSchema,
-  CreateOrderInputDTOSchema,
-  PRODUCTION_STAGE_LIST,
-  ProductionCheckInputDTOSchema,
-  ProductionOrderDetailDTOSchema,
-  ProductionStageDTOSchema,
-} from './index'
+import { PRODUCTION_STAGE_LIST, ProductionStageDTOSchema } from './enums'
+import { ProductionCheckInputDTOSchema, ProductionOrderDetailDTOSchema } from './operations'
+import { CreateCustomerInputDTOSchema, CreateOrderInputDTOSchema } from './orders'
 
 const outletId = '10000000-0000-4000-8000-000000000010'
 const customerId = '10000000-0000-4000-8000-000000000011'

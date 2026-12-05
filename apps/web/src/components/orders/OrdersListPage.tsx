@@ -139,11 +139,11 @@ function OrderDesktopRow({ order }: { order: OrderSummaryDTO }) {
         >
           {order.orderNumber}
         </Link>
-        <p className="text-xs text-muted-foreground">{formatShortDate(order.createdAt)}</p>
+        <p className="text-sm text-muted-foreground">{formatShortDate(order.createdAt)}</p>
       </TableCell>
       <TableCell>
         <TruncatedText as="span" text={order.customerName} className="font-medium" />
-        <p className="text-xs text-muted-foreground">{order.customerWhatsapp}</p>
+        <p className="text-sm text-muted-foreground">{order.customerWhatsapp}</p>
       </TableCell>
       <TableCell>
         <div className="flex flex-wrap gap-1.5">
@@ -174,7 +174,7 @@ function OrderMobileCard({ order }: { order: OrderSummaryDTO }) {
             {order.orderNumber}
           </Link>
           <p className="mt-1 text-sm font-medium">{order.customerName}</p>
-          <p className="text-xs text-muted-foreground">{formatShortDate(order.createdAt)}</p>
+          <p className="text-sm text-muted-foreground">{formatShortDate(order.createdAt)}</p>
         </div>
         <Money amount={order.total} />
       </div>

@@ -91,13 +91,13 @@ export function ServiceRecipeEditor({
               className="flex flex-wrap items-end gap-2 rounded-xl bg-muted/30 p-3 ring-1 ring-foreground/6"
             >
               <div className="min-w-0 flex-1">
-                <p className="text-xs text-muted-foreground">Bahan</p>
+                <p className="text-sm text-muted-foreground">Bahan</p>
                 <p className="truncate text-sm font-medium text-foreground">
                   {inventoryLabelById.get(usage.inventoryItemId) ?? usage.inventoryItemId}
                 </p>
               </div>
               <div className="w-28">
-                <label className="text-xs text-muted-foreground" htmlFor={`usage-qty-${usage.id}`}>
+                <label className="text-sm text-muted-foreground" htmlFor={`usage-qty-${usage.id}`}>
                   Qty / unit
                 </label>
                 <Input
@@ -138,7 +138,7 @@ export function ServiceRecipeEditor({
 
       <div className="flex flex-col gap-2 rounded-xl border border-dashed border-border p-3 sm:flex-row sm:items-end">
         <div className="min-w-0 flex-1 space-y-1.5">
-          <label className="text-xs text-muted-foreground" htmlFor="recipe-new-item">
+          <label className="text-sm text-muted-foreground" htmlFor="recipe-new-item">
             Bahan baru
           </label>
           <SimpleSelect
@@ -152,7 +152,7 @@ export function ServiceRecipeEditor({
           />
         </div>
         <div className="w-full space-y-1.5 sm:w-28">
-          <label className="text-xs text-muted-foreground" htmlFor="recipe-new-qty">
+          <label className="text-sm text-muted-foreground" htmlFor="recipe-new-qty">
             Qty / unit
           </label>
           <Input
@@ -176,7 +176,7 @@ export function ServiceRecipeEditor({
           Tambah
         </Button>
       </div>
-      {formError ? <p className="text-xs text-destructive">{formError}</p> : null}
+      {formError ? <p className="text-sm text-destructive">{formError}</p> : null}
     </div>
   )
 }

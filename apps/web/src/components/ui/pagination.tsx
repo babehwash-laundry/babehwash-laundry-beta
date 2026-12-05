@@ -375,7 +375,7 @@ export function TablePaginationFooter({
         <div className="flex shrink-0 items-center gap-2">
           <label
             htmlFor={selectId}
-            className="text-xs font-medium whitespace-nowrap text-muted-foreground"
+            className="text-sm font-medium whitespace-nowrap text-muted-foreground"
           >
             Baris per halaman
           </label>

@@ -120,8 +120,8 @@ export function InputGroupAddon({
 const inputGroupButtonVariants = cva('flex items-center gap-1.5 text-sm shadow-none', {
   variants: {
     size: {
-      xs: 'h-7 gap-1 rounded-lg px-2 text-xs font-semibold [&>svg:not([class*="size-"])]:size-3.5',
-      sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-xs font-semibold [&>svg:not([class*="size-"])]:size-3.5',
+      xs: 'h-7 gap-1 rounded-lg px-2 text-sm font-semibold [&>svg:not([class*="size-"])]:size-3.5',
+      sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-sm font-semibold [&>svg:not([class*="size-"])]:size-3.5',
       'icon-xs': 'size-7 rounded-lg p-0',
       'icon-sm': 'size-8 rounded-lg p-0',
     },

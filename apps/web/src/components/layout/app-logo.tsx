@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 
 const sizeMap = {
-  sm: 'size-7 rounded-lg text-xs',
+  sm: 'size-7 rounded-lg text-sm',
   md: 'size-9 rounded-xl text-sm',
   lg: 'size-11 rounded-2xl text-base',
 } as const

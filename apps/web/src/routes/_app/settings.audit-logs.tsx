@@ -307,7 +307,7 @@ function AuditLogsSettingsPage() {
                 <div className="min-w-0">
                   <div className="font-medium text-foreground">{entityLabel}</div>
                   <Tooltip content={auditLog.entityId}>
-                    <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                    <span className="font-mono text-sm text-muted-foreground tabular-nums">
                       #{shortEntityId(auditLog.entityId)}
                     </span>
                   </Tooltip>
@@ -353,7 +353,7 @@ function AuditLogsSettingsPage() {
                 {actorEmailLine}
                 <div className="pt-1 text-sm text-foreground">
                   <span>{entityLabel}</span>{' '}
-                  <span className="font-mono text-xs text-muted-foreground tabular-nums">
+                  <span className="font-mono text-sm text-muted-foreground tabular-nums">
                     #{shortEntityId(auditLog.entityId)}
                   </span>
                 </div>
@@ -452,7 +452,7 @@ function AuditLogsSettingsPage() {
 function SnapshotSection({ title, data }: { title: string; data: Record<string, unknown> | null }) {
   const hasEntries = data !== null && Object.keys(data).length > 0
   const snapshotContent = hasEntries ? (
-    <pre className="max-h-56 overflow-auto rounded-xl border border-border bg-muted/40 p-3 font-mono text-xs leading-relaxed text-foreground">
+    <pre className="max-h-56 overflow-auto rounded-xl border border-border bg-muted/40 p-3 font-mono text-sm leading-relaxed text-foreground">
       {JSON.stringify(data, null, 2)}
     </pre>
   ) : (
@@ -495,7 +495,7 @@ function AuditSnapshotDialog({
   let dialogBody = null
   if (auditLog && actor) {
     const actorEmailText = actor.email ? (
-      <p className="text-xs text-muted-foreground">{actor.email}</p>
+      <p className="text-sm text-muted-foreground">{actor.email}</p>
     ) : null
 
     const changedFieldsSection =
@@ -514,13 +514,13 @@ function AuditSnapshotDialog({
               <TableBody>
                 {changedFieldList.map((changedField) => (
                   <TableRow key={changedField.key}>
-                    <TableCell className="font-mono text-xs font-medium text-foreground">
+                    <TableCell className="font-mono text-sm font-medium text-foreground">
                       {changedField.key}
                     </TableCell>
-                    <TableCell className="font-mono text-xs break-all text-muted-foreground">
+                    <TableCell className="font-mono text-sm break-all text-muted-foreground">
                       {changedField.before}
                     </TableCell>
-                    <TableCell className="font-mono text-xs break-all text-foreground">
+                    <TableCell className="font-mono text-sm break-all text-foreground">
                       {changedField.after}
                     </TableCell>
                   </TableRow>
@@ -535,25 +535,25 @@ function AuditSnapshotDialog({
       <div className="space-y-5">
         <div className="grid grid-cols-1 gap-3 rounded-2xl border border-border bg-muted/30 p-4 sm:grid-cols-2">
           <div>
-            <p className="text-xs font-medium text-muted-foreground">Pelaku</p>
+            <p className="text-sm font-medium text-muted-foreground">Pelaku</p>
             <p className="mt-0.5 text-sm font-semibold text-foreground">{actor.name}</p>
             {actorEmailText}
           </div>
           <div>
-            <p className="text-xs font-medium text-muted-foreground">Aksi</p>
+            <p className="text-sm font-medium text-muted-foreground">Aksi</p>
             <div className="mt-1">
               <AuditActionBadge action={auditLog.action} />
             </div>
           </div>
           <div>
-            <p className="text-xs font-medium text-muted-foreground">Entitas</p>
+            <p className="text-sm font-medium text-muted-foreground">Entitas</p>
             <p className="mt-0.5 text-sm font-medium text-foreground">
               {auditEntityTypeLabel(auditLog.entityType)}
             </p>
           </div>
           <div>
-            <p className="text-xs font-medium text-muted-foreground">ID entitas</p>
-            <p className="mt-0.5 font-mono text-xs break-all text-foreground tabular-nums">
+            <p className="text-sm font-medium text-muted-foreground">ID entitas</p>
+            <p className="mt-0.5 font-mono text-sm break-all text-foreground tabular-nums">
               {auditLog.entityId}
             </p>
           </div>

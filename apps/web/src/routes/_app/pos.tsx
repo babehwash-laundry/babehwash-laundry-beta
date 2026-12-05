@@ -2,20 +2,19 @@ import { createFileRoute } from '@tanstack/react-router'
 import { useMemo, useState } from 'react'
 import { RequireRole } from '@/components/auth/access'
 import { PageHeader } from '@/components/layout/page-header'
+import { computePosTotals, suggestEstimatedReadyAt } from '@/components/pos/calc'
+import { CustomerSelectorStep } from '@/components/pos/CustomerSelectorStep'
+import { OrderReceiptActionsStep } from '@/components/pos/OrderReceiptActionsStep'
+import { PaymentAndItemsStep } from '@/components/pos/PaymentAndItemsStep'
+import { ServiceCartStep } from '@/components/pos/ServiceCartStep'
 import {
-  computePosTotals,
   createEmptyPosDraft,
-  CustomerSelectorStep,
-  OrderReceiptActionsStep,
-  PaymentAndItemsStep,
   POS_STEP_LABEL,
   POS_STEP_ORDER,
-  ServiceCartStep,
-  suggestEstimatedReadyAt,
   type PosDraft,
   type PosStep,
   type PosSubmittedOrder,
-} from '@/components/pos'
+} from '@/components/pos/types'
 import { SimpleSelect } from '@/components/ui/select'
 import { FormField } from '@/components/ui/field'
 import {
@@ -165,7 +164,7 @@ function PosCashierFlow({
               <li key={item} className="min-w-0 flex-1">
                 <div
                   className={cn(
-                    'flex h-11 items-center justify-center rounded-xl border px-2 text-center text-xs font-medium sm:text-sm',
+                    'flex h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-medium',
                     active && 'border-primary bg-primary/10 text-primary',
                     done && !active && 'border-border bg-muted/60 text-foreground',
                     !active && !done && 'border-border bg-card text-muted-foreground',

@@ -161,7 +161,7 @@ export function OrderReceiptActionsStep({
     }
   }
 
-  async function handleSubmit() {
+  async function submitOrderReceipt() {
     setError(null)
     try {
       const body = buildCreateBody(draft, totals)
@@ -181,7 +181,7 @@ export function OrderReceiptActionsStep({
     }
   }
 
-  async function handleSendWhatsApp() {
+  async function sendReceiptWhatsApp() {
     if (!submitted) return
     try {
       await sendWhatsApp.mutateAsync({
@@ -224,7 +224,7 @@ export function OrderReceiptActionsStep({
               type="button"
               className="h-11"
               loading={sendWhatsApp.isPending}
-              onClick={() => void handleSendWhatsApp()}
+              onClick={() => void sendReceiptWhatsApp()}
             >
               <MessageCircleIcon className="size-4" aria-hidden="true" />
               Kirim WA
@@ -337,7 +337,7 @@ export function OrderReceiptActionsStep({
           type="button"
           className="h-11"
           loading={createOrder.isPending || uploadingPhotos}
-          onClick={() => void handleSubmit()}
+          onClick={() => void submitOrderReceipt()}
         >
           Submit nota
         </Button>

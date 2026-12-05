@@ -107,7 +107,7 @@ export function CustomerSelectorStep({
     setForm((prev) => ({ ...prev, [key]: value }))
   }
 
-  async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
+  async function createQuickCustomer(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError(null)
 
@@ -222,7 +222,7 @@ export function CustomerSelectorStep({
                       </p>
                     </div>
                     {isActive ? (
-                      <span className="shrink-0 rounded-full bg-primary/15 px-2.5 py-1 text-xs font-medium text-primary">
+                      <span className="shrink-0 rounded-full bg-primary/15 px-2.5 py-1 text-sm font-medium text-primary">
                         Dipilih
                       </span>
                     ) : null}
@@ -256,7 +256,11 @@ export function CustomerSelectorStep({
           </Button>
         }
       >
-        <form id={formId} className="space-y-3" onSubmit={(event) => void handleCreate(event)}>
+        <form
+          id={formId}
+          className="space-y-3"
+          onSubmit={(event) => void createQuickCustomer(event)}
+        >
           <FormErrorAlert message={formError} />
           <FormField label="Nama lengkap" required>
             <Input

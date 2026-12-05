@@ -69,7 +69,7 @@ export function OrderDetailView({ order, organizationId, role }: OrderDetailView
     fileInputRef.current?.click()
   }
 
-  async function handlePhotoSelected(fileList: FileList | null) {
+  async function uploadSelectedPhoto(fileList: FileList | null) {
     const file = fileList?.[0]
     const itemId = uploadingItemId
     setUploadingItemId(null)
@@ -174,7 +174,7 @@ export function OrderDetailView({ order, organizationId, role }: OrderDetailView
                                 <p className="text-muted-foreground">{item.notes}</p>
                               ) : null}
                               {item.photoObjectKey ? (
-                                <p className="text-xs text-muted-foreground">Foto terunggah</p>
+                                <p className="text-sm text-muted-foreground">Foto terunggah</p>
                               ) : null}
                             </div>
                             {showItemEdit ? (
@@ -270,7 +270,7 @@ export function OrderDetailView({ order, organizationId, role }: OrderDetailView
               </div>
               {order.notes?.trim() ? (
                 <div className="border-t border-border pt-3">
-                  <p className="text-xs tracking-[0.06em] text-muted-foreground uppercase">
+                  <p className="text-sm tracking-[0.06em] text-muted-foreground uppercase">
                     Catatan
                   </p>
                   <p className="mt-1 text-muted-foreground">{order.notes}</p>
@@ -308,7 +308,7 @@ export function OrderDetailView({ order, organizationId, role }: OrderDetailView
         type="file"
         accept="image/jpeg,image/png,image/webp"
         className="hidden"
-        onChange={(event) => void handlePhotoSelected(event.target.files)}
+        onChange={(event) => void uploadSelectedPhoto(event.target.files)}
       />
 
       <AddPaymentDialog

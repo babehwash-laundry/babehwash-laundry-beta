@@ -146,7 +146,7 @@ function MasterInventoryPage() {
                     Menipis
                   </Badge>
                 ) : null}
-                <p className="text-xs text-muted-foreground tabular-nums">Min {item.minStockQty}</p>
+                <p className="text-sm text-muted-foreground tabular-nums">Min {item.minStockQty}</p>
               </TableCell>
               <TableCell className="text-sm text-muted-foreground">
                 {outletNameById.get(item.outletId) ?? '—'}
@@ -661,7 +661,7 @@ function InventoryHistoryDialog({
                 <p className="text-sm font-medium text-foreground">
                   {INVENTORY_MOVEMENT_LABEL[movement.movementType]}
                 </p>
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   {formatShortDate(movement.createdAt)}
                   {movement.note ? ` · ${movement.note}` : ''}
                 </p>

@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
           option.count !== undefined ? (
             <span
               className={cn(
-                'rounded-full px-1.5 py-0.5 text-xs tabular-nums',
+                'rounded-full px-1.5 py-0.5 text-sm tabular-nums',
                 isActive ? 'bg-black/15 dark:bg-black/20' : 'bg-background/80 text-foreground',
               )}
             >

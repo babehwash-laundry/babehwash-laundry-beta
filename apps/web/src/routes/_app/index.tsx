@@ -27,10 +27,10 @@ export const Route = createFileRoute('/_app/')({
   component: OwnerDashboardPage,
 })
 
-function operationalHomePath(role: RoleDTO | null): '/pos' | '/produksi' | '/kurir' | null {
+function operationalHomePath(role: RoleDTO | null): '/pos' | '/production' | '/deliveries' | null {
   if (role === 'cashier') return '/pos'
-  if (role === 'workshop') return '/produksi'
-  if (role === 'courier') return '/kurir'
+  if (role === 'workshop') return '/production'
+  if (role === 'courier') return '/deliveries'
   return null
 }
 
@@ -192,7 +192,7 @@ function OwnerDashboardPage() {
                     >
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium text-foreground">{item.name}</p>
-                        <p className="text-xs text-muted-foreground tabular-nums">
+                        <p className="text-sm text-muted-foreground tabular-nums">
                           {item.stockQty} / min {item.minStockQty} {item.unit}
                         </p>
                       </div>

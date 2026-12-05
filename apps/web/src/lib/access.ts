@@ -10,7 +10,7 @@ import {
 } from '@babehwash-laundry-beta/shared/auth'
 
 export type NavId =
-  'dashboard' | 'pos' | 'orders' | 'customers' | 'produksi' | 'kurir' | 'master' | 'settings'
+  'dashboard' | 'pos' | 'orders' | 'customers' | 'production' | 'deliveries' | 'master' | 'settings'
 
 export type AppAction =
   | 'dashboard.read'
@@ -33,8 +33,8 @@ export type NavItem = {
     | '/pos'
     | '/orders'
     | '/customers'
-    | '/produksi'
-    | '/kurir'
+    | '/production'
+    | '/deliveries'
     | '/master/outlets'
     | '/settings/users'
   action: AppAction
@@ -45,8 +45,8 @@ export const navItems: readonly NavItem[] = [
   { id: 'pos', label: 'POS Kasir', to: '/pos', action: 'pos.use' },
   { id: 'orders', label: 'Transaksi', to: '/orders', action: 'orders.read' },
   { id: 'customers', label: 'Pelanggan', to: '/customers', action: 'customers.manage' },
-  { id: 'produksi', label: 'Produksi', to: '/produksi', action: 'production.run' },
-  { id: 'kurir', label: 'Kurir', to: '/kurir', action: 'delivery.run' },
+  { id: 'production', label: 'Produksi', to: '/production', action: 'production.run' },
+  { id: 'deliveries', label: 'Kurir', to: '/deliveries', action: 'delivery.run' },
   { id: 'master', label: 'Master Data', to: '/master/outlets', action: 'master.manage' },
   { id: 'settings', label: 'Pengaturan', to: '/settings/users', action: 'users.manage' },
 ]
@@ -156,10 +156,10 @@ export function routeAccess(role: RoleDTO | null | undefined, pathname: string):
   if (pathname.startsWith('/customers')) {
     return can(role, 'customers.manage') ? 'allow' : 'forbidden'
   }
-  if (pathname.startsWith('/produksi')) {
+  if (pathname.startsWith('/production')) {
     return can(role, 'production.run') ? 'allow' : 'forbidden'
   }
-  if (pathname.startsWith('/kurir')) {
+  if (pathname.startsWith('/deliveries')) {
     return can(role, 'delivery.run') ? 'allow' : 'forbidden'
   }
   if (pathname.startsWith('/orders')) {
@@ -192,8 +192,8 @@ export function pageTitle(pathname: string): string {
   if (pathname.startsWith('/pos')) return 'POS Kasir'
   if (pathname.startsWith('/orders')) return 'Transaksi'
   if (pathname.startsWith('/customers')) return 'Pelanggan'
-  if (pathname.startsWith('/produksi')) return 'Produksi'
-  if (pathname.startsWith('/kurir')) return 'Kurir'
+  if (pathname.startsWith('/production')) return 'Produksi'
+  if (pathname.startsWith('/deliveries')) return 'Kurir'
   if (pathname.startsWith('/master')) return 'Master Data'
   if (pathname.startsWith('/profile')) return 'Profil'
   if (pathname.startsWith('/settings/users')) return 'Pengguna'

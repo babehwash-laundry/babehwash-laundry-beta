@@ -18,7 +18,7 @@ export type UserAvatarProps = {
 }
 
 const SIZE_CLASSES: Record<UserAvatarSize, string> = {
-  sm: 'size-8 text-xs',
+  sm: 'size-8 text-sm',
   md: 'size-9 text-sm',
   lg: 'size-12 text-base',
   xl: 'size-20 text-xl',

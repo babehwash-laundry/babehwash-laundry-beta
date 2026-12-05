@@ -51,7 +51,7 @@ export function AddPaymentDialog({
 
   const selectedMethodId = paymentMethodId || defaultMethodId
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submitPayment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const amount = Number(parseCurrencyInput(amountInput))
     if (!selectedMethodId) {
@@ -100,7 +100,7 @@ export function AddPaymentDialog({
       <form
         id="add-payment-form"
         className="flex flex-col gap-4"
-        onSubmit={(e) => void handleSubmit(e)}
+        onSubmit={(e) => void submitPayment(e)}
       >
         <FormErrorAlert message={error} />
         <FormField label="Metode" htmlFor="payment-method" required>

@@ -203,7 +203,7 @@ function MasterOutletsPage() {
                   <TruncatedText as="div" text={item.name} className="font-semibold" />
                   <ActiveStatus active={item.isActive} />
                 </div>
-                <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+                <p className="mt-1 font-mono text-sm text-muted-foreground tabular-nums">
                   {item.code}
                 </p>
                 <p className="mt-1 text-sm text-muted-foreground tabular-nums">
