@@ -6,13 +6,7 @@ import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { signUp } from '@/lib/auth-client'
-import {
-  authFieldErrors,
-  authFlowCopy,
-  loginCopy,
-  signupSchema,
-  type AuthFieldErrors,
-} from '@/lib/login'
+import { authFieldErrors, authFlowCopy, signupSchema, type AuthFieldErrors } from '@/lib/login'
 
 export const Route = createFileRoute('/signup')({
   ssr: false,
@@ -56,7 +50,11 @@ function SignupPage() {
         await navigate({ href: '/' })
       }
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : loginCopy.unknown)
+      setFormError(
+        error instanceof Error && error.message.trim().length > 0
+          ? error.message
+          : authFlowCopy.signupFailed,
+      )
     } finally {
       setPending(false)
     }

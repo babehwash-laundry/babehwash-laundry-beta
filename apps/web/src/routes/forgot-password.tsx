@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { requestPasswordReset } from '@/lib/auth-client'
-import { authFieldErrors, authFlowCopy, forgotPasswordSchema, loginCopy } from '@/lib/login'
+import { authFieldErrors, authFlowCopy, forgotPasswordSchema } from '@/lib/login'
 
 export const Route = createFileRoute('/forgot-password')({
   ssr: false,
@@ -44,7 +44,11 @@ function ForgotPasswordPage() {
       // Always show the same message so account existence is not revealed.
       setSent(true)
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : loginCopy.unknown)
+      setFormError(
+        error instanceof Error && error.message.trim().length > 0
+          ? error.message
+          : authFlowCopy.forgotFailed,
+      )
     } finally {
       setPending(false)
     }

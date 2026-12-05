@@ -11,7 +11,7 @@ export const loginCopy = {
   credentials: 'Email atau kata sandi tidak cocok.',
   network: 'Tidak bisa menghubungi server. Coba lagi.',
   expired: 'Sesi Anda sudah berakhir. Masuk kembali.',
-  config: 'Layanan masuk belum terkonfigurasi. Hubungi administrator.',
+  config: 'Layanan autentikasi belum terkonfigurasi. Hubungi administrator.',
   rateLimit: 'Terlalu banyak percobaan. Coba lagi nanti.',
   unknown: 'Tidak bisa masuk. Coba lagi.',
   profile: 'Tidak bisa memuat profil. Coba lagi.',
@@ -180,8 +180,10 @@ export function authFieldErrors(error: z.core.$ZodError): AuthFieldErrors {
 
 export const authFlowCopy = {
   signupSuccess: 'Akun dibuat. Periksa email Anda untuk konfirmasi sebelum masuk.',
+  signupFailed: 'Tidak bisa membuat akun. Periksa data Anda lalu coba lagi.',
   forgotSent:
     'Jika email tersebut terdaftar, kami telah mengirim tautan untuk mengatur ulang kata sandi.',
+  forgotFailed: 'Tidak bisa mengirim tautan atur ulang kata sandi. Coba lagi.',
   resetSuccess: 'Kata sandi berhasil diperbarui. Silakan masuk kembali.',
   resetInvalid: 'Tautan atur ulang tidak valid atau sudah kedaluwarsa. Minta tautan baru.',
 } as const
