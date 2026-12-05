@@ -1,5 +1,9 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Auth BFF and Supabase secrets live on apps/api (never on apps/web or in Vite build env).
+  // This Worker proxies /api/* (including /api/auth/*) to apps/api via the API Service Binding.
+  // Origins: the web Worker has no WEB_ORIGIN var; the API Worker's WEB_ORIGIN
+  // (apps/api/wrangler.jsonc: top-level = production, env.staging = staging) must list this site's URL.
   "name": "babehwash-laundry-beta-web",
   "compatibility_date": "2026-11-17",
   "compatibility_flags": ["nodejs_compat"],

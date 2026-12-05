@@ -1,5 +1,11 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Auth BFF + JWKS + DB require Worker secrets (not Vite build env):
+  //   wrangler secret put SUPABASE_URL --cwd apps/api
+  //   wrangler secret put SUPABASE_PUBLISHABLE_KEY --cwd apps/api
+  //   wrangler secret put DATABASE_URL --cwd apps/api
+  // Local: copy apps/api/.env.example -> apps/api/.dev.vars
+  // Staging: add --env staging (CI deploy-staging syncs from STAGING_SUPABASE_* GitHub secrets)
   "name": "babehwash-laundry-beta-api",
   "main": "src/index.ts",
   "compatibility_date": "2026-11-17",
@@ -12,6 +18,9 @@
   },
   "vars": {
     "ENVIRONMENT": "production",
+    // PRODUCTION web origin(s) allowed by API CORS (comma-separated). Replace with your deployed
+    // web URL (e.g. https://app.example.com); `bun run setup:prod` can patch this. Local dev
+    // origins live in apps/api/.dev.vars, not here.
     "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
   },
   "hyperdrive": [
@@ -32,6 +41,8 @@
     "staging": {
       "vars": {
         "ENVIRONMENT": "staging",
+        // STAGING web origin(s) allowed by API CORS. Replace with the staging web Worker URL
+        // (e.g. https://app-staging.example.com); `bun run setup:prod` can patch this.
         "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
       },
       "hyperdrive": [
