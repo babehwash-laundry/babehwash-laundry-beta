@@ -2,6 +2,8 @@
 
 interface ImportMetaEnv {
   readonly VITE_API_URL?: string
+  /** UI locale for auth pages: `id` (default) or `en`. */
+  readonly VITE_APP_LOCALE?: string
 }
 
 interface ImportMeta {
@@ -13,10 +15,8 @@ declare module 'cloudflare:workers' {
     API?: {
       fetch: typeof fetch
     }
-    /** Server-only Supabase project URL for BFF Auth REST (not VITE_). */
-    SUPABASE_URL?: string
-    /** Server-only publishable key for BFF Auth REST (not VITE_). */
-    SUPABASE_PUBLISHABLE_KEY?: string
+    /** Optional API origin override for same-origin `/api/*` proxy & SSR outside Service Binding. */
+    API_ORIGIN?: string
     [key: string]: unknown
   }
 }
