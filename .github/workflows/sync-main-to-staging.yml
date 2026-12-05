@@ -1,0 +1,77 @@
+name: Sync Main to Staging
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-main-to-staging
+  cancel-in-progress: false
+
+jobs:
+  sync-staging:
+    name: Sync main into staging
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+
+      - name: Fast-forward or merge origin/main into staging
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+        run: |
+          if ! git ls-remote --exit-code --heads origin staging >/dev/null 2>&1; then
+            echo "Remote branch 'staging' does not exist; skipping sync."
+            exit 0
+          fi
+
+          git fetch origin main staging
+
+          if git merge-base --is-ancestor origin/main origin/staging; then
+            echo "staging is already up to date with main."
+            exit 0
+          fi
+
+          if git diff --quiet origin/staging origin/main; then
+            echo "staging already matches main file tree (e.g., staging -> main promotion merge); skipping sync until release commit lands."
+            exit 0
+          fi
+
+          git checkout -B staging origin/staging
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          if git merge --ff-only origin/main 2>/dev/null; then
+            echo "Fast-forwarded staging to origin/main."
+          else
+            git merge --no-edit -m "chore: sync main into staging" origin/main
+          fi
+
+          if git push origin staging; then
+            echo "Pushed synced main into staging directly."
+            exit 0
+          fi
+
+          echo "Direct push to staging rejected (ruleset active); falling back to PR."
+          sync_branch="chore/sync-main-to-staging"
+          git push --force origin "HEAD:refs/heads/${sync_branch}"
+
+          existing_pr="$(gh pr list --base staging --head "${sync_branch}" --state open --json number -q '.[0].number' || true)"
+          if [ -n "${existing_pr}" ]; then
+            echo "Updated existing sync PR #${existing_pr}."
+          else
+            gh pr create \
+              --base staging \
+              --head "${sync_branch}" \
+              --title "chore: sync main into staging" \
+              --body "Automated sync of \`main\` into \`staging\` after release (opened via PR because \`staging\` requires pull requests)."
+          fi
