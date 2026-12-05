@@ -79,7 +79,7 @@ export function InvoicePdfView({
       >
         <header className="flex flex-col gap-4 border-b border-border pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-1">
-            <p className="text-xs tracking-[0.08em] text-muted-foreground uppercase">Invoice</p>
+            <p className="text-sm tracking-[0.08em] text-muted-foreground uppercase">Invoice</p>
             <h2 className="text-xl font-semibold tracking-tight">{data.outletName}</h2>
             {data.outletAddress?.trim() ? (
               <p className="text-sm text-muted-foreground">{data.outletAddress.trim()}</p>
@@ -99,7 +99,7 @@ export function InvoicePdfView({
 
         <section className="grid gap-4 py-5 sm:grid-cols-2">
           <div className="space-y-1">
-            <p className="text-xs tracking-[0.06em] text-muted-foreground uppercase">Pelanggan</p>
+            <p className="text-sm tracking-[0.06em] text-muted-foreground uppercase">Pelanggan</p>
             <p className="text-sm font-medium">{data.customerName}</p>
             {data.customerWhatsapp?.trim() ? (
               <p className="text-sm text-muted-foreground">{data.customerWhatsapp.trim()}</p>
@@ -108,7 +108,7 @@ export function InvoicePdfView({
           <div className="space-y-1 sm:text-right">
             {data.fulfillmentLabel?.trim() ? (
               <>
-                <p className="text-xs tracking-[0.06em] text-muted-foreground uppercase">
+                <p className="text-sm tracking-[0.06em] text-muted-foreground uppercase">
                   Pemenuhan
                 </p>
                 <p className="text-sm font-medium">{data.fulfillmentLabel.trim()}</p>
@@ -154,7 +154,7 @@ export function InvoicePdfView({
           <div className="space-y-2 text-sm">
             {data.notes?.trim() ? (
               <>
-                <p className="text-xs tracking-[0.06em] text-muted-foreground uppercase">Catatan</p>
+                <p className="text-sm tracking-[0.06em] text-muted-foreground uppercase">Catatan</p>
                 <p className="text-muted-foreground">{data.notes.trim()}</p>
               </>
             ) : (

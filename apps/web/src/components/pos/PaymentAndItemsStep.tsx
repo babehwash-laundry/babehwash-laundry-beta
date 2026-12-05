@@ -140,7 +140,7 @@ export function PaymentAndItemsStep({
     onChange({ items: draft.items.filter((item) => item.localId !== localId) })
   }
 
-  async function handlePhotoChange(localId: string, fileList: FileList | null) {
+  async function attachCompressedPhoto(localId: string, fileList: FileList | null) {
     const file = fileList?.[0]
     if (!file) return
     setCompressingId(localId)
@@ -161,7 +161,7 @@ export function PaymentAndItemsStep({
     }
   }
 
-  function handleContinue() {
+  function proceedToPreview() {
     setError(null)
     if (needsPaymentMethod && !draft.paymentMethodId) {
       setError('Pilih metode pembayaran.')
@@ -390,7 +390,7 @@ export function PaymentAndItemsStep({
                         className="sr-only"
                         disabled={compressingId === item.localId}
                         onChange={(event) => {
-                          void handlePhotoChange(item.localId, event.target.files)
+                          void attachCompressedPhoto(item.localId, event.target.files)
                           event.target.value = ''
                         }}
                       />
@@ -418,7 +418,7 @@ export function PaymentAndItemsStep({
           <Button type="button" variant="outline" className="h-11" onClick={onBack}>
             Kembali
           </Button>
-          <Button type="button" className="h-11" onClick={handleContinue}>
+          <Button type="button" className="h-11" onClick={proceedToPreview}>
             Preview nota
           </Button>
         </div>

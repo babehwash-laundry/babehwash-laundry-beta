@@ -124,7 +124,7 @@ function MasterPaymentMethodsPage() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <TruncatedText as="div" text={item.name} className="font-semibold" />
-                <p className="mt-1 font-mono text-xs text-muted-foreground tabular-nums">
+                <p className="mt-1 font-mono text-sm text-muted-foreground tabular-nums">
                   {item.code}
                 </p>
               </div>

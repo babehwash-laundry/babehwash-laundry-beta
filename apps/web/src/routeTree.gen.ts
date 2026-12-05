@@ -16,10 +16,10 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as SignupRouteImport } from './routes/signup'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppCustomersRouteImport } from './routes/_app/customers'
-import { Route as AppKurirRouteImport } from './routes/_app/kurir'
+import { Route as AppDeliveriesRouteImport } from './routes/_app/deliveries'
 import { Route as AppOrdersRouteImport } from './routes/_app/orders'
 import { Route as AppPosRouteImport } from './routes/_app/pos'
-import { Route as AppProduksiRouteImport } from './routes/_app/produksi'
+import { Route as AppProductionRouteImport } from './routes/_app/production'
 import { Route as AppProfileRouteImport } from './routes/_app/profile'
 import { Route as ApiSplatRouteImport } from './routes/api.$'
 import { Route as NotaTokenRouteImport } from './routes/nota.$token'
@@ -34,16 +34,6 @@ import { Route as AppOrdersIndexRouteImport } from './routes/_app/orders.index'
 import { Route as AppOrdersOrderIdRouteImport } from './routes/_app/orders.$orderId'
 import { Route as AppSettingsAuditLogsRouteImport } from './routes/_app/settings.audit-logs'
 import { Route as AppSettingsUsersRouteImport } from './routes/_app/settings.users'
-import { Route as ApiAuthCallbackRouteImport } from './routes/api.auth.callback'
-import { Route as ApiAuthForgotPasswordRouteImport } from './routes/api.auth.forgot-password'
-import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
-import { Route as ApiAuthLogoutRouteImport } from './routes/api.auth.logout'
-import { Route as ApiAuthRefreshRouteImport } from './routes/api.auth.refresh'
-import { Route as ApiAuthResetPasswordRouteImport } from './routes/api.auth.reset-password'
-import { Route as ApiAuthSessionRouteImport } from './routes/api.auth.session'
-import { Route as ApiAuthSignupRouteImport } from './routes/api.auth.signup'
-import { Route as ApiAuthUserRouteImport } from './routes/api.auth.user'
-import { Route as ApiAuthOauthGoogleStartRouteImport } from './routes/api.auth.oauth.google.start'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -79,9 +69,9 @@ const AppCustomersRoute = AppCustomersRouteImport.update({
   path: '/customers',
   getParentRoute: () => AppRoute,
 } as any)
-const AppKurirRoute = AppKurirRouteImport.update({
-  id: '/kurir',
-  path: '/kurir',
+const AppDeliveriesRoute = AppDeliveriesRouteImport.update({
+  id: '/deliveries',
+  path: '/deliveries',
   getParentRoute: () => AppRoute,
 } as any)
 const AppOrdersRoute = AppOrdersRouteImport.update({
@@ -94,9 +84,9 @@ const AppPosRoute = AppPosRouteImport.update({
   path: '/pos',
   getParentRoute: () => AppRoute,
 } as any)
-const AppProduksiRoute = AppProduksiRouteImport.update({
-  id: '/produksi',
-  path: '/produksi',
+const AppProductionRoute = AppProductionRouteImport.update({
+  id: '/production',
+  path: '/production',
   getParentRoute: () => AppRoute,
 } as any)
 const AppProfileRoute = AppProfileRouteImport.update({
@@ -169,56 +159,6 @@ const AppSettingsUsersRoute = AppSettingsUsersRouteImport.update({
   path: '/settings/users',
   getParentRoute: () => AppRoute,
 } as any)
-const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
-  id: '/api/auth/callback',
-  path: '/api/auth/callback',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthForgotPasswordRoute = ApiAuthForgotPasswordRouteImport.update({
-  id: '/api/auth/forgot-password',
-  path: '/api/auth/forgot-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthLoginRoute = ApiAuthLoginRouteImport.update({
-  id: '/api/auth/login',
-  path: '/api/auth/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthLogoutRoute = ApiAuthLogoutRouteImport.update({
-  id: '/api/auth/logout',
-  path: '/api/auth/logout',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthRefreshRoute = ApiAuthRefreshRouteImport.update({
-  id: '/api/auth/refresh',
-  path: '/api/auth/refresh',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthResetPasswordRoute = ApiAuthResetPasswordRouteImport.update({
-  id: '/api/auth/reset-password',
-  path: '/api/auth/reset-password',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthSessionRoute = ApiAuthSessionRouteImport.update({
-  id: '/api/auth/session',
-  path: '/api/auth/session',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthSignupRoute = ApiAuthSignupRouteImport.update({
-  id: '/api/auth/signup',
-  path: '/api/auth/signup',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthUserRoute = ApiAuthUserRouteImport.update({
-  id: '/api/auth/user',
-  path: '/api/auth/user',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiAuthOauthGoogleStartRoute = ApiAuthOauthGoogleStartRouteImport.update({
-  id: '/api/auth/oauth/google/start',
-  path: '/api/auth/oauth/google/start',
-  getParentRoute: () => rootRouteImport,
-} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
@@ -227,10 +167,10 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/customers': typeof AppCustomersRoute
-  '/kurir': typeof AppKurirRoute
+  '/deliveries': typeof AppDeliveriesRoute
   '/orders': typeof AppOrdersRouteWithChildren
   '/pos': typeof AppPosRoute
-  '/produksi': typeof AppProduksiRoute
+  '/production': typeof AppProductionRoute
   '/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
   '/nota/$token': typeof NotaTokenRoute
@@ -244,17 +184,7 @@ export interface FileRoutesByFullPath {
   '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/settings/audit-logs': typeof AppSettingsAuditLogsRoute
   '/settings/users': typeof AppSettingsUsersRoute
-  '/api/auth/callback': typeof ApiAuthCallbackRoute
-  '/api/auth/forgot-password': typeof ApiAuthForgotPasswordRoute
-  '/api/auth/login': typeof ApiAuthLoginRoute
-  '/api/auth/logout': typeof ApiAuthLogoutRoute
-  '/api/auth/refresh': typeof ApiAuthRefreshRoute
-  '/api/auth/reset-password': typeof ApiAuthResetPasswordRoute
-  '/api/auth/session': typeof ApiAuthSessionRoute
-  '/api/auth/signup': typeof ApiAuthSignupRoute
-  '/api/auth/user': typeof ApiAuthUserRoute
   '/orders/': typeof AppOrdersIndexRoute
-  '/api/auth/oauth/google/start': typeof ApiAuthOauthGoogleStartRoute
 }
 export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
@@ -262,9 +192,9 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/customers': typeof AppCustomersRoute
-  '/kurir': typeof AppKurirRoute
+  '/deliveries': typeof AppDeliveriesRoute
   '/pos': typeof AppPosRoute
-  '/produksi': typeof AppProduksiRoute
+  '/production': typeof AppProductionRoute
   '/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
   '/nota/$token': typeof NotaTokenRoute
@@ -279,17 +209,7 @@ export interface FileRoutesByTo {
   '/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/settings/audit-logs': typeof AppSettingsAuditLogsRoute
   '/settings/users': typeof AppSettingsUsersRoute
-  '/api/auth/callback': typeof ApiAuthCallbackRoute
-  '/api/auth/forgot-password': typeof ApiAuthForgotPasswordRoute
-  '/api/auth/login': typeof ApiAuthLoginRoute
-  '/api/auth/logout': typeof ApiAuthLogoutRoute
-  '/api/auth/refresh': typeof ApiAuthRefreshRoute
-  '/api/auth/reset-password': typeof ApiAuthResetPasswordRoute
-  '/api/auth/session': typeof ApiAuthSessionRoute
-  '/api/auth/signup': typeof ApiAuthSignupRoute
-  '/api/auth/user': typeof ApiAuthUserRoute
   '/orders': typeof AppOrdersIndexRoute
-  '/api/auth/oauth/google/start': typeof ApiAuthOauthGoogleStartRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -299,10 +219,10 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/signup': typeof SignupRoute
   '/_app/customers': typeof AppCustomersRoute
-  '/_app/kurir': typeof AppKurirRoute
+  '/_app/deliveries': typeof AppDeliveriesRoute
   '/_app/orders': typeof AppOrdersRouteWithChildren
   '/_app/pos': typeof AppPosRoute
-  '/_app/produksi': typeof AppProduksiRoute
+  '/_app/production': typeof AppProductionRoute
   '/_app/profile': typeof AppProfileRoute
   '/api/$': typeof ApiSplatRoute
   '/nota/$token': typeof NotaTokenRoute
@@ -317,17 +237,7 @@ export interface FileRoutesById {
   '/_app/orders/$orderId': typeof AppOrdersOrderIdRoute
   '/_app/settings/audit-logs': typeof AppSettingsAuditLogsRoute
   '/_app/settings/users': typeof AppSettingsUsersRoute
-  '/api/auth/callback': typeof ApiAuthCallbackRoute
-  '/api/auth/forgot-password': typeof ApiAuthForgotPasswordRoute
-  '/api/auth/login': typeof ApiAuthLoginRoute
-  '/api/auth/logout': typeof ApiAuthLogoutRoute
-  '/api/auth/refresh': typeof ApiAuthRefreshRoute
-  '/api/auth/reset-password': typeof ApiAuthResetPasswordRoute
-  '/api/auth/session': typeof ApiAuthSessionRoute
-  '/api/auth/signup': typeof ApiAuthSignupRoute
-  '/api/auth/user': typeof ApiAuthUserRoute
   '/_app/orders/': typeof AppOrdersIndexRoute
-  '/api/auth/oauth/google/start': typeof ApiAuthOauthGoogleStartRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -338,10 +248,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/customers'
-    | '/kurir'
+    | '/deliveries'
     | '/orders'
     | '/pos'
-    | '/produksi'
+    | '/production'
     | '/profile'
     | '/api/$'
     | '/nota/$token'
@@ -355,17 +265,7 @@ export interface FileRouteTypes {
     | '/orders/$orderId'
     | '/settings/audit-logs'
     | '/settings/users'
-    | '/api/auth/callback'
-    | '/api/auth/forgot-password'
-    | '/api/auth/login'
-    | '/api/auth/logout'
-    | '/api/auth/refresh'
-    | '/api/auth/reset-password'
-    | '/api/auth/session'
-    | '/api/auth/signup'
-    | '/api/auth/user'
     | '/orders/'
-    | '/api/auth/oauth/google/start'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/forgot-password'
@@ -373,9 +273,9 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/customers'
-    | '/kurir'
+    | '/deliveries'
     | '/pos'
-    | '/produksi'
+    | '/production'
     | '/profile'
     | '/api/$'
     | '/nota/$token'
@@ -390,17 +290,7 @@ export interface FileRouteTypes {
     | '/orders/$orderId'
     | '/settings/audit-logs'
     | '/settings/users'
-    | '/api/auth/callback'
-    | '/api/auth/forgot-password'
-    | '/api/auth/login'
-    | '/api/auth/logout'
-    | '/api/auth/refresh'
-    | '/api/auth/reset-password'
-    | '/api/auth/session'
-    | '/api/auth/signup'
-    | '/api/auth/user'
     | '/orders'
-    | '/api/auth/oauth/google/start'
   id:
     | '__root__'
     | '/_app'
@@ -409,10 +299,10 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/signup'
     | '/_app/customers'
-    | '/_app/kurir'
+    | '/_app/deliveries'
     | '/_app/orders'
     | '/_app/pos'
-    | '/_app/produksi'
+    | '/_app/production'
     | '/_app/profile'
     | '/api/$'
     | '/nota/$token'
@@ -427,17 +317,7 @@ export interface FileRouteTypes {
     | '/_app/orders/$orderId'
     | '/_app/settings/audit-logs'
     | '/_app/settings/users'
-    | '/api/auth/callback'
-    | '/api/auth/forgot-password'
-    | '/api/auth/login'
-    | '/api/auth/logout'
-    | '/api/auth/refresh'
-    | '/api/auth/reset-password'
-    | '/api/auth/session'
-    | '/api/auth/signup'
-    | '/api/auth/user'
     | '/_app/orders/'
-    | '/api/auth/oauth/google/start'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -448,16 +328,6 @@ export interface RootRouteChildren {
   SignupRoute: typeof SignupRoute
   ApiSplatRoute: typeof ApiSplatRoute
   NotaTokenRoute: typeof NotaTokenRoute
-  ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
-  ApiAuthForgotPasswordRoute: typeof ApiAuthForgotPasswordRoute
-  ApiAuthLoginRoute: typeof ApiAuthLoginRoute
-  ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
-  ApiAuthRefreshRoute: typeof ApiAuthRefreshRoute
-  ApiAuthResetPasswordRoute: typeof ApiAuthResetPasswordRoute
-  ApiAuthSessionRoute: typeof ApiAuthSessionRoute
-  ApiAuthSignupRoute: typeof ApiAuthSignupRoute
-  ApiAuthUserRoute: typeof ApiAuthUserRoute
-  ApiAuthOauthGoogleStartRoute: typeof ApiAuthOauthGoogleStartRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -511,11 +381,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCustomersRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/kurir': {
-      id: '/_app/kurir'
-      path: '/kurir'
-      fullPath: '/kurir'
-      preLoaderRoute: typeof AppKurirRouteImport
+    '/_app/deliveries': {
+      id: '/_app/deliveries'
+      path: '/deliveries'
+      fullPath: '/deliveries'
+      preLoaderRoute: typeof AppDeliveriesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/orders': {
@@ -532,11 +402,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPosRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/produksi': {
-      id: '/_app/produksi'
-      path: '/produksi'
-      fullPath: '/produksi'
-      preLoaderRoute: typeof AppProduksiRouteImport
+    '/_app/production': {
+      id: '/_app/production'
+      path: '/production'
+      fullPath: '/production'
+      preLoaderRoute: typeof AppProductionRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/profile': {
@@ -637,76 +507,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsUsersRouteImport
       parentRoute: typeof AppRoute
     }
-    '/api/auth/callback': {
-      id: '/api/auth/callback'
-      path: '/api/auth/callback'
-      fullPath: '/api/auth/callback'
-      preLoaderRoute: typeof ApiAuthCallbackRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/forgot-password': {
-      id: '/api/auth/forgot-password'
-      path: '/api/auth/forgot-password'
-      fullPath: '/api/auth/forgot-password'
-      preLoaderRoute: typeof ApiAuthForgotPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/login': {
-      id: '/api/auth/login'
-      path: '/api/auth/login'
-      fullPath: '/api/auth/login'
-      preLoaderRoute: typeof ApiAuthLoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/logout': {
-      id: '/api/auth/logout'
-      path: '/api/auth/logout'
-      fullPath: '/api/auth/logout'
-      preLoaderRoute: typeof ApiAuthLogoutRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/refresh': {
-      id: '/api/auth/refresh'
-      path: '/api/auth/refresh'
-      fullPath: '/api/auth/refresh'
-      preLoaderRoute: typeof ApiAuthRefreshRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/reset-password': {
-      id: '/api/auth/reset-password'
-      path: '/api/auth/reset-password'
-      fullPath: '/api/auth/reset-password'
-      preLoaderRoute: typeof ApiAuthResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/session': {
-      id: '/api/auth/session'
-      path: '/api/auth/session'
-      fullPath: '/api/auth/session'
-      preLoaderRoute: typeof ApiAuthSessionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/signup': {
-      id: '/api/auth/signup'
-      path: '/api/auth/signup'
-      fullPath: '/api/auth/signup'
-      preLoaderRoute: typeof ApiAuthSignupRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/user': {
-      id: '/api/auth/user'
-      path: '/api/auth/user'
-      fullPath: '/api/auth/user'
-      preLoaderRoute: typeof ApiAuthUserRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/auth/oauth/google/start': {
-      id: '/api/auth/oauth/google/start'
-      path: '/api/auth/oauth/google/start'
-      fullPath: '/api/auth/oauth/google/start'
-      preLoaderRoute: typeof ApiAuthOauthGoogleStartRouteImport
-      parentRoute: typeof rootRouteImport
-    }
   }
 }
 
@@ -726,10 +526,10 @@ const AppOrdersRouteWithChildren = AppOrdersRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppCustomersRoute: typeof AppCustomersRoute
-  AppKurirRoute: typeof AppKurirRoute
+  AppDeliveriesRoute: typeof AppDeliveriesRoute
   AppOrdersRoute: typeof AppOrdersRouteWithChildren
   AppPosRoute: typeof AppPosRoute
-  AppProduksiRoute: typeof AppProduksiRoute
+  AppProductionRoute: typeof AppProductionRoute
   AppProfileRoute: typeof AppProfileRoute
   AppIndexRoute: typeof AppIndexRoute
   AppMasterInventoryRoute: typeof AppMasterInventoryRoute
@@ -745,10 +545,10 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppCustomersRoute: AppCustomersRoute,
-  AppKurirRoute: AppKurirRoute,
+  AppDeliveriesRoute: AppDeliveriesRoute,
   AppOrdersRoute: AppOrdersRouteWithChildren,
   AppPosRoute: AppPosRoute,
-  AppProduksiRoute: AppProduksiRoute,
+  AppProductionRoute: AppProductionRoute,
   AppProfileRoute: AppProfileRoute,
   AppIndexRoute: AppIndexRoute,
   AppMasterInventoryRoute: AppMasterInventoryRoute,
@@ -772,16 +572,6 @@ const rootRouteChildren: RootRouteChildren = {
   SignupRoute: SignupRoute,
   ApiSplatRoute: ApiSplatRoute,
   NotaTokenRoute: NotaTokenRoute,
-  ApiAuthCallbackRoute: ApiAuthCallbackRoute,
-  ApiAuthForgotPasswordRoute: ApiAuthForgotPasswordRoute,
-  ApiAuthLoginRoute: ApiAuthLoginRoute,
-  ApiAuthLogoutRoute: ApiAuthLogoutRoute,
-  ApiAuthRefreshRoute: ApiAuthRefreshRoute,
-  ApiAuthResetPasswordRoute: ApiAuthResetPasswordRoute,
-  ApiAuthSessionRoute: ApiAuthSessionRoute,
-  ApiAuthSignupRoute: ApiAuthSignupRoute,
-  ApiAuthUserRoute: ApiAuthUserRoute,
-  ApiAuthOauthGoogleStartRoute: ApiAuthOauthGoogleStartRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

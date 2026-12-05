@@ -140,7 +140,7 @@ export function CustomersDirectory() {
                 <TruncatedText as="span" text={customer.fullName} />
               </button>
               {customer.address?.trim() ? (
-                <p className="text-xs text-muted-foreground">
+                <p className="text-sm text-muted-foreground">
                   <TruncatedText as="span" text={customer.address} />
                 </p>
               ) : null}
@@ -167,7 +167,7 @@ export function CustomersDirectory() {
             >
               <p className="font-medium">{customer.fullName}</p>
               <p className="text-sm text-muted-foreground">{customer.whatsappNumber}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
+              <p className="mt-1 text-sm text-muted-foreground">
                 {formatShortDate(customer.createdAt)}
               </p>
             </button>

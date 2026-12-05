@@ -85,7 +85,7 @@ export function RadioCardGroup<T extends string = string>({
                 <span className="block text-sm leading-tight font-semibold text-foreground">
                   {option.label}
                 </span>
-                <span className="mt-0.5 block truncate text-xs text-muted-foreground">
+                <span className="mt-0.5 block truncate text-sm text-muted-foreground">
                   {option.description}
                 </span>
               </div>

@@ -115,9 +115,9 @@ export function ProductionStageChecklist({
                   <span className="mr-2 text-muted-foreground tabular-nums">{index + 1}.</span>
                   {PRODUCTION_STAGE_LABEL[stage]}
                 </p>
-                <p className="text-xs text-muted-foreground sm:text-sm">{meta}</p>
+                <p className="text-sm text-muted-foreground">{meta}</p>
                 {done && stage === 'rak_penyimpanan' && (log?.rackCode || rackCode) ? (
-                  <p className="text-xs text-muted-foreground">Rak {log?.rackCode ?? rackCode}</p>
+                  <p className="text-sm text-muted-foreground">Rak {log?.rackCode ?? rackCode}</p>
                 ) : null}
               </div>
             </li>

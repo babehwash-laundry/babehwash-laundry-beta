@@ -1,23 +1,18 @@
+import type { AuthTokenSuccess } from './auth-rest'
+import type { PublicAuthSession } from './contracts'
 import {
   clearAuthCookies,
-  cookieSecurityFromRequest,
   readAccessTokenCookie,
   readOrgCookie,
   readRefreshTokenCookie,
   setAccessTokenCookie,
   setOrgCookie,
   setRefreshTokenCookie,
-  type CookieSecurity,
+  type AuthCookieContext,
 } from './cookies'
-import { accessCookieMaxAgeSeconds, decodeAccessJwtClaims } from './jwt'
-import type { AuthTokenSuccess } from './auth-rest'
+import { accessCookieMaxAgeSeconds, decodeAccessJwtClaims } from './access-claims'
 
-export type PublicAuthSession = {
-  authenticated: boolean
-  email: string | null
-  expiresAt: number | null
-  organizationId: string | null
-}
+export type { PublicAuthSession }
 
 export function resolveExpiresAt(tokens: AuthTokenSuccess, nowSec = Math.floor(Date.now() / 1000)) {
   if (typeof tokens.expires_at === 'number' && Number.isFinite(tokens.expires_at)) {
@@ -33,29 +28,27 @@ export function resolveExpiresAt(tokens: AuthTokenSuccess, nowSec = Math.floor(D
 
 export function applyTokenCookies(
   tokens: AuthTokenSuccess,
-  request: Request,
+  ctx: AuthCookieContext,
   options?: { organizationId?: string | null },
 ) {
-  const security = cookieSecurityFromRequest(request)
   const expiresAt = resolveExpiresAt(tokens)
   const accessMaxAge = accessCookieMaxAgeSeconds(expiresAt)
-  setAccessTokenCookie(tokens.access_token, accessMaxAge, security)
-  setRefreshTokenCookie(tokens.refresh_token, security)
+  setAccessTokenCookie(ctx, tokens.access_token, accessMaxAge)
+  setRefreshTokenCookie(ctx, tokens.refresh_token)
   if (options?.organizationId) {
-    setOrgCookie(options.organizationId, Math.max(accessMaxAge, 60 * 60 * 24 * 30), security)
+    setOrgCookie(ctx, options.organizationId, Math.max(accessMaxAge, 60 * 60 * 24 * 30))
   }
-  return { security, expiresAt, accessMaxAge }
+  return { security: ctx.security, expiresAt, accessMaxAge }
 }
 
-export function clearSessionCookies(request: Request): CookieSecurity {
-  const security = cookieSecurityFromRequest(request)
-  clearAuthCookies(security)
-  return security
+export function clearSessionCookies(ctx: AuthCookieContext) {
+  clearAuthCookies(ctx)
+  return ctx.security
 }
 
-export function readPublicAuthSession(): PublicAuthSession {
-  const accessToken = readAccessTokenCookie()
-  const organizationId = readOrgCookie() ?? null
+export function readPublicAuthSession(request: Request): PublicAuthSession {
+  const accessToken = readAccessTokenCookie(request)
+  const organizationId = readOrgCookie(request) ?? null
   if (!accessToken) {
     return {
       authenticated: false,
@@ -68,8 +61,8 @@ export function readPublicAuthSession(): PublicAuthSession {
   const claims = decodeAccessJwtClaims(accessToken)
   const nowSec = Math.floor(Date.now() / 1000)
   if (!claims?.exp || claims.exp <= nowSec) {
-    // Access expired — still report authenticated if refresh exists (proxy wave refreshes).
-    const hasRefresh = Boolean(readRefreshTokenCookie())
+    // Access expired — still report authenticated if refresh exists (API middleware refreshes).
+    const hasRefresh = Boolean(readRefreshTokenCookie(request))
     return {
       authenticated: hasRefresh,
       email: claims?.email?.trim().toLowerCase() ?? null,

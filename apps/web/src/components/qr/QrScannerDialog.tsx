@@ -173,7 +173,7 @@ export function QrScannerDialog({
         </div>
       </div>
       {!detectorSupported && cameraReady ? (
-        <p className="absolute inset-x-0 bottom-0 bg-black/60 px-3 py-2 text-center text-xs text-white">
+        <p className="absolute inset-x-0 bottom-0 bg-black/60 px-3 py-2 text-center text-sm text-white">
           Pemindai otomatis tidak tersedia. Gunakan input manual di bawah.
         </p>
       ) : null}

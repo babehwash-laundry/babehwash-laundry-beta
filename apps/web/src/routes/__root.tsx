@@ -103,7 +103,7 @@ function RootError({ error, reset }: ErrorComponentProps) {
           Terjadi masalah tak terduga. Silakan coba lagi atau kembali ke beranda.
         </p>
         {showDetail ? (
-          <pre className="mt-4 overflow-auto rounded-xl bg-muted p-3 text-xs">
+          <pre className="mt-4 overflow-auto rounded-xl bg-muted p-3 text-sm">
             {error instanceof Error ? error.message : String(error)}
           </pre>
         ) : null}

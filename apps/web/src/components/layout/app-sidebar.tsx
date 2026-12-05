@@ -55,8 +55,8 @@ const navIconMap: Record<NavId, typeof LayoutDashboardIcon> = {
   pos: ShoppingCartIcon,
   orders: ReceiptIcon,
   customers: UsersIcon,
-  produksi: PackageIcon,
-  kurir: TruckIcon,
+  production: PackageIcon,
+  deliveries: TruckIcon,
   master: PackageIcon,
   settings: SettingsIcon,
 }
@@ -203,7 +203,7 @@ function NavUser({ me, role }: { me: MeResponseDTO; role: RoleDTO | null }) {
     setMenuOpen(false)
   }
 
-  const handleSignOut = async () => {
+  const signOutUser = async () => {
     setMenuOpen(false)
     await signOut()
     profileStore.current.set(null)
@@ -269,7 +269,7 @@ function NavUser({ me, role }: { me: MeResponseDTO; role: RoleDTO | null }) {
               <Separator className="my-1" />
               <button
                 type="button"
-                onClick={handleSignOut}
+                onClick={signOutUser}
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-destructive hover:bg-destructive/10"
               >
                 <LogOutIcon className="size-4" />

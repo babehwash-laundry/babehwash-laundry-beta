@@ -1,18 +1,16 @@
 import { createDrizzleCustomersRepository } from '../repositories/customers/createDrizzleCustomersRepository'
-import { createDrizzleDeliveriesRepository } from '../repositories/deliveries'
+import { createDrizzleDeliveriesRepository } from '../repositories/deliveries/drizzle'
 import { findAuditLogList } from '../repositories/audit-logs/findAuditLogList'
 import { createMember } from '../repositories/members/createMember'
 import { deleteMember } from '../repositories/members/deleteMember'
 import { findMemberList } from '../repositories/members/findMemberList'
 import { findMembershipOutletBindings } from '../repositories/members/findMembershipOutletBindings'
 import { updateMember } from '../repositories/members/updateMember'
-import {
-  createNotificationLog,
-  findNotificationLogListByOrder,
-  findOrderReceiptContext,
-} from '../repositories/notifications'
+import { createNotificationLog } from '../repositories/notifications/createNotificationLog'
+import { findNotificationLogListByOrder } from '../repositories/notifications/findNotificationLogListByOrder'
+import { findOrderReceiptContext } from '../repositories/notifications/findOrderReceiptContext'
 import { createDrizzleOrdersRepository } from '../repositories/orders/createDrizzleOrdersRepository'
-import { createDrizzleProductionRepository } from '../repositories/production'
+import { createDrizzleProductionRepository } from '../repositories/production/drizzle'
 import { findMemberAvatarByUser } from '../repositories/users/findMemberAvatarByUser'
 import { findUserAvatarById } from '../repositories/users/findUserAvatarById'
 import { updateUserAvatarObjectKey } from '../repositories/users/updateUserAvatarObjectKey'

@@ -6,6 +6,7 @@ import {
 } from '@babehwash-laundry-beta/shared/contracts'
 import { Hono, type Context } from 'hono'
 import { z } from 'zod/v4-mini'
+import { invalidatePrincipalCache } from '../auth/jwt'
 import type { Database } from '../db/client'
 import type { ApiEnv } from '../env'
 import { RepositoryError, errorBody, formatZodError } from '../http/errors'
@@ -163,6 +164,10 @@ outletRoutes.patch('/:outletId', async (c) => {
       actor: actorFromContext(c),
     })
     if (!updated) return c.json(errorBody('not_found', 'Outlet tidak ditemukan'), 404)
+    const principal = c.get('principal')
+    if (principal) {
+      invalidatePrincipalCache(principal.user.id)
+    }
     return c.json(updated)
   } catch (error) {
     if (error instanceof RepositoryError) {
@@ -189,6 +194,10 @@ outletRoutes.delete('/:outletId', async (c) => {
   })
   if (result === 'missing') {
     return c.json(errorBody('not_found', 'Outlet tidak ditemukan'), 404)
+  }
+  const principal = c.get('principal')
+  if (principal) {
+    invalidatePrincipalCache(principal.user.id)
   }
   return c.json({ ok: true })
 })

@@ -6,8 +6,16 @@ import type { AttachmentStorage } from './storage/r2'
 export type ApiEnv = {
   Bindings: {
     WEB_ORIGIN?: string
+    /** API error message locale: `id` (default) or `en`. */
+    APP_LOCALE?: string
+    /** API timezone (preset: `Asia/Jakarta`). */
+    APP_TIMEZONE?: string
     DATABASE_URL?: string
     SUPABASE_URL?: string
+    /** Supabase publishable key for Auth REST (`/auth/*`). Set via Worker secret / `.dev.vars`. */
+    SUPABASE_PUBLISHABLE_KEY?: string
+    /** Enables Google OAuth start (`/auth/oauth/google/start`): `true` | `false` (default `false`). */
+    OAUTH_GOOGLE_ENABLED?: string | boolean
     SUPABASE_JWT_AUD?: string
     SUPABASE_JWT_ISSUER?: string
     HYPERDRIVE?: {

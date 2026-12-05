@@ -26,6 +26,11 @@ bun run db:migrate
 bun run dev
 ```
 
+### Environment & Locale
+
+- **Secrets live in `apps/api/.dev.vars`** locally and in `wrangler secret put` on `apps/api` for staging/production. Supabase keys are read server-side by the API BFF only; the browser and `apps/web` never receive them, so there are no `VITE_SUPABASE_*` variables or `apps/web/.dev.vars`.
+- **`apps/web/.env.local`** holds only non-secret Vite variables such as `VITE_APP_LOCALE` (`id-ID` default) and `VITE_APP_TIMEZONE` (`Asia/Jakarta` default). `apps/api` uses `APP_LOCALE`, `APP_TIMEZONE`, and `OAUTH_GOOGLE_ENABLED`. User-facing copy and locale helpers live in `@babehwash-laundry-beta/shared`.
+
 For manual environment variable details, production setup, and Cloudflare/GitHub CLI configuration, see [docs/ENVIRONMENT_SETUP.md](./docs/ENVIRONMENT_SETUP.md).
 
 ## Available Commands
@@ -38,6 +43,7 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 | `bun run build`            | Build all workspaces (`web` + `api` dry-run)                                               |
 | `bun run lint`             | Run `oxlint` across the repository                                                         |
 | `bun run lint:tw`          | Run Tailwind utility class checks                                                          |
+| `bun run lint:docs`        | Validate documentation links, ADR index, and style rules                                   |
 | `bun run format:check`     | Verify Prettier formatting                                                                 |
 | `bun install`              | Install dependencies and enable `.githooks/pre-commit` (Prettier on staged files)          |
 | `bun run typecheck`        | Generate TanStack routes and run `tsc --noEmit`                                            |
@@ -54,8 +60,8 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 
 ## Included Features & Patterns
 
-- **Authentication & Recovery:** `/login`, `/signup`, `/forgot-password`, and `/reset-password` backed by Supabase Auth (`ES256` JWKS) and an `HttpOnly` cookie SSR bridge.
-- **Multi-Tenant Organizations & RBAC:** `owner`, `admin`, and `viewer` roles enforced with PostgreSQL Row-Level Security (RLS).
+- **Authentication & Recovery:** `/login`, `/signup`, `/forgot-password`, and `/reset-password` backed by Supabase Auth (`ES256` JWKS) and a same-origin BFF on `apps/api` with `HttpOnly` cookies (`babehwash_access`, `babehwash_refresh`, `babehwash_laundry_beta_org`); the client keeps only non-secret session metadata.
+- **Multi-Tenant Organizations & RBAC:** Six operational roles (`owner`, `admin`, `cashier`, `washer`, `courier`, `viewer`) enforced with PostgreSQL Row-Level Security (RLS).
 - **User & Profile Management:** Owner-only user CRUD (`/settings/users`), profile editing with 15 WebP preset avatars + custom R2 avatar uploads (`/profile`), and paginated audit logs (`/settings/audit-logs`).
 - **Global Error Boundary & Feedback:** Root `errorComponent`, Legend State `Toaster`, and centralized locale/timezone configuration (`packages/shared/src/locale.ts`).
 - **API Production Hardening:** `secureHeaders()`, `requestId()`, structured JSON logging, optional Cloudflare rate limiting, `/health` + `/health/ready` readiness probe, provider-agnostic `Mailer`, and Cloudflare Cron `scheduled()` entry point.
@@ -64,6 +70,6 @@ For manual environment variable details, production setup, and Cloudflare/GitHub
 ## Documentation
 
 - [Environment Setup SOP](./docs/ENVIRONMENT_SETUP.md) — Local, Staging, Cloudflare, GitHub, and Production configuration
-- [Architecture Overview](./docs/ARCHITECTURE.md) — Runtime boundaries, SSR cookie bridge, and shared contracts
+- [Architecture Overview](./docs/ARCHITECTURE.md) — Runtime boundaries, API-owned Auth BFF, and shared contracts
 - [Troubleshooting Guide](./docs/TROUBLESHOOTING.md) — Common fixes for CORS, localhost cookies, Hyperdrive caching, and RLS
 - [Architecture Decision Records (ADR)](./docs/adr/README.md) — Baseline decisions and template for recording new architectural choices

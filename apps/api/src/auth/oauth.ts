@@ -6,6 +6,7 @@ export type BuildOAuthAuthorizeUrlInput = {
   redirectTo: string
   codeChallenge: string
   codeChallengeMethod?: 's256'
+  state: string
   scopes?: string
 }
 
@@ -22,6 +23,7 @@ export function buildOAuthAuthorizeUrl(input: BuildOAuthAuthorizeUrlInput): stri
     redirect_to: input.redirectTo,
     code_challenge: input.codeChallenge,
     code_challenge_method: input.codeChallengeMethod ?? 's256',
+    state: input.state,
   })
   if (input.scopes?.trim()) {
     params.set('scopes', input.scopes.trim())

@@ -17,8 +17,8 @@ const navIconMap: Record<NavId, typeof LayoutDashboardIcon> = {
   pos: ShoppingCartIcon,
   orders: ReceiptIcon,
   customers: UsersIcon,
-  produksi: PackageIcon,
-  kurir: TruckIcon,
+  production: PackageIcon,
+  deliveries: TruckIcon,
   master: PackageIcon,
   settings: LayoutDashboardIcon,
 }
@@ -26,8 +26,8 @@ const navIconMap: Record<NavId, typeof LayoutDashboardIcon> = {
 const mobileNavPriority: readonly NavId[] = [
   'dashboard',
   'pos',
-  'produksi',
-  'kurir',
+  'production',
+  'deliveries',
   'orders',
   'customers',
 ]
@@ -50,7 +50,7 @@ export function MobileBottomNav({ role }: { role: RoleDTO | null }) {
         {items.map((item) => {
           const Icon = navIconMap[item.id]
           const active = isNavActive(pathname, item.to)
-          const isCenterScan = showScan && item.id === 'produksi'
+          const isCenterScan = showScan && item.id === 'production'
 
           if (isCenterScan) {
             return (
@@ -65,7 +65,7 @@ export function MobileBottomNav({ role }: { role: RoleDTO | null }) {
                 >
                   <QrCodeIcon className="size-6" />
                 </Link>
-                <span className="mt-10 truncate text-center text-[11px] font-medium text-muted-foreground">
+                <span className="mt-10 truncate text-center text-sm font-medium text-muted-foreground">
                   Scan
                 </span>
               </li>
@@ -77,7 +77,7 @@ export function MobileBottomNav({ role }: { role: RoleDTO | null }) {
               <Link
                 to={item.to as '/'}
                 className={cn(
-                  'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[11px] font-medium',
+                  'flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-sm font-medium',
                   'hover:cursor-pointer active:scale-[0.98]',
                   active ? 'text-primary' : 'text-muted-foreground',
                 )}

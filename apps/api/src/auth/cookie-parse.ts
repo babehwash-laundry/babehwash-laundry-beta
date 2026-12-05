@@ -1,6 +1,5 @@
 /**
- * Client-safe cookie names + header parsers.
- * NEVER import `@tanstack/react-start/server` here — SSR/client modules may import this file.
+ * Cookie names + `Cookie` header parsers (pure Web-standard helpers, `workerd`-safe).
  */
 
 /** Prefer `__Host-` on HTTPS; fall back on local HTTP (prefix requires Secure). */
@@ -28,6 +27,11 @@ export function cookieSecurityFromRequest(request: Request): CookieSecurity {
   } catch {
     return { secure: false }
   }
+}
+
+/** Cookie security from the public web origin (`https:` => `__Host-` cookies with `Secure`). */
+export function cookieSecurityFromOrigin(origin: string): CookieSecurity {
+  return { secure: origin.startsWith('https:') }
 }
 
 export function accessCookieName(secure: boolean) {

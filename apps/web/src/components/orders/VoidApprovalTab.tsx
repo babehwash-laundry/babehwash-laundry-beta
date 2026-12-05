@@ -50,11 +50,11 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
   const total = listQuery.data?.total ?? 0
   const pendingCount = summaryQuery.data?.voidPendingCount
 
-  async function handleApprove(order: OrderSummaryDTO) {
+  async function approveOrderVoid(order: OrderSummaryDTO) {
     await approveVoid.mutateAsync({ orderId: order.id, organizationId })
   }
 
-  async function handleReject(order: OrderSummaryDTO) {
+  async function rejectOrderVoid(order: OrderSummaryDTO) {
     await rejectVoid.mutateAsync({ orderId: order.id, organizationId })
   }
 
@@ -123,11 +123,11 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
               >
                 {order.orderNumber}
               </Link>
-              <p className="text-xs text-muted-foreground">{formatShortDate(order.createdAt)}</p>
+              <p className="text-sm text-muted-foreground">{formatShortDate(order.createdAt)}</p>
             </TableCell>
             <TableCell>
               <TruncatedText as="span" text={order.customerName} className="font-medium" />
-              <p className="text-xs text-muted-foreground">{order.customerWhatsapp}</p>
+              <p className="text-sm text-muted-foreground">{order.customerWhatsapp}</p>
             </TableCell>
             <TableCell>
               <div className="flex flex-wrap gap-1.5">
@@ -144,7 +144,7 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
                   type="button"
                   size="sm"
                   loading={approveVoid.isPending}
-                  onClick={() => void handleApprove(order)}
+                  onClick={() => void approveOrderVoid(order)}
                 >
                   <CheckIcon className="size-3.5" aria-hidden="true" />
                   Setujui
@@ -154,7 +154,7 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
                   size="sm"
                   variant="outline"
                   loading={rejectVoid.isPending}
-                  onClick={() => void handleReject(order)}
+                  onClick={() => void rejectOrderVoid(order)}
                 >
                   <XIcon className="size-3.5" aria-hidden="true" />
                   Tolak
@@ -175,7 +175,7 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
                   {order.orderNumber}
                 </Link>
                 <p className="mt-1 text-sm font-medium">{order.customerName}</p>
-                <p className="text-xs text-muted-foreground">{formatShortDate(order.createdAt)}</p>
+                <p className="text-sm text-muted-foreground">{formatShortDate(order.createdAt)}</p>
               </div>
               <Money amount={order.total} />
             </div>
@@ -189,7 +189,7 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
                 size="sm"
                 className="flex-1"
                 loading={approveVoid.isPending}
-                onClick={() => void handleApprove(order)}
+                onClick={() => void approveOrderVoid(order)}
               >
                 Setujui
               </Button>
@@ -199,7 +199,7 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
                 variant="outline"
                 className="flex-1"
                 loading={rejectVoid.isPending}
-                onClick={() => void handleReject(order)}
+                onClick={() => void rejectOrderVoid(order)}
               >
                 Tolak
               </Button>

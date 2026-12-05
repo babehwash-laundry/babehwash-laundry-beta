@@ -18,7 +18,8 @@ export function PasswordInput({
 }: PasswordInputProps) {
   const [internalVisible, setInternalVisible] = useState(false)
   const visible = isPasswordVisible ?? internalVisible
-  const handleToggle = onTogglePasswordVisibility ?? (() => setInternalVisible((prev) => !prev))
+  const togglePasswordVisibility =
+    onTogglePasswordVisibility ?? (() => setInternalVisible((prev) => !prev))
 
   const toggleIcon = visible ? (
     <EyeOffIcon className="size-4" aria-hidden="true" />
@@ -40,7 +41,7 @@ export function PasswordInput({
         aria-label={visible ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
         aria-pressed={visible}
         className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-xl text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-        onClick={handleToggle}
+        onClick={togglePasswordVisibility}
       >
         {toggleIcon}
       </button>

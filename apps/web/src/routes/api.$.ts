@@ -1,21 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { proxyToApi, type ApiServiceBinding } from '@/lib/api'
+import { extractApiEnvBindings, proxyToApi } from '@/lib/api'
 
 async function proxyApiRequest({ request }: { request: Request }): Promise<Response> {
-  let apiBinding: ApiServiceBinding | null = null
+  let cfEnv: unknown
   try {
-    const cf = await import('cloudflare:workers')
-    const candidate = (cf.env as { API?: ApiServiceBinding } | undefined)?.API
-    if (candidate && typeof candidate.fetch === 'function') {
-      apiBinding = candidate
-    }
+    cfEnv = (await import('cloudflare:workers')).env
   } catch {
     // Fallback to local API origin when running outside Cloudflare Workers
   }
 
+  const { apiBinding, apiOrigin } = extractApiEnvBindings(cfEnv)
   return proxyToApi({
     request,
     apiBindingOverride: apiBinding,
+    apiOriginOverride: apiOrigin,
   })
 }
 

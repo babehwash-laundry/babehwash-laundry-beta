@@ -17,12 +17,12 @@ import { z } from 'zod/v4-mini'
 import type { ApiEnv } from '../env'
 import { RepositoryError, errorBody, formatZodError } from '../http/errors'
 import { requireOrganizationRole } from '../middleware/auth'
-import {
-  createDrizzleDeliveriesRepository,
-  type CreateDeliveryTaskInput,
-  type DeliveriesRepository,
-  type UpdateDeliveryTaskInput,
-} from '../repositories/deliveries'
+import { createDrizzleDeliveriesRepository } from '../repositories/deliveries/drizzle'
+import type {
+  CreateDeliveryTaskInput,
+  DeliveriesRepository,
+  UpdateDeliveryTaskInput,
+} from '../repositories/deliveries/types'
 import {
   createAttachmentObjectKey,
   resolveAttachmentStorage,

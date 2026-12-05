@@ -80,7 +80,7 @@ function CustomerOrders({
               >
                 {order.orderNumber}
               </Link>
-              <p className="text-xs text-muted-foreground">{formatShortDate(order.createdAt)}</p>
+              <p className="text-sm text-muted-foreground">{formatShortDate(order.createdAt)}</p>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 <OrderStatusBadge status={order.status} />
                 <PaymentStatusBadge status={order.paymentStatus} />

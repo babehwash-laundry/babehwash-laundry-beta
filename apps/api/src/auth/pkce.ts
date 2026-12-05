@@ -8,6 +8,7 @@ export type PkceCookiePayload = {
   state: string
   verifier: string
   redirect: string
+  flow?: 'oauth' | 'email'
 }
 
 function bytesToBase64Url(bytes: ArrayBuffer | Uint8Array): string {
@@ -47,8 +48,9 @@ export function parsePkceCookiePayload(raw: string | undefined | null): PkceCook
     const state = typeof parsed.state === 'string' ? parsed.state : ''
     const verifier = typeof parsed.verifier === 'string' ? parsed.verifier : ''
     const redirect = typeof parsed.redirect === 'string' ? parsed.redirect : '/'
+    const flow = parsed.flow === 'oauth' || parsed.flow === 'email' ? parsed.flow : undefined
     if (!state || !verifier) return null
-    return { state, verifier, redirect }
+    return flow ? { state, verifier, redirect, flow } : { state, verifier, redirect }
   } catch {
     return null
   }

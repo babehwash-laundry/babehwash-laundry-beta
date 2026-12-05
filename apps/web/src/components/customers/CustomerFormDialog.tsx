@@ -33,7 +33,7 @@ export function CustomerFormDialog({
   const [notes, setNotes] = useState(customer?.notes ?? '')
   const [error, setError] = useState<string | null>(null)
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function submitCustomerForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const name = fullName.trim()
     const whatsapp = whatsappNumber.trim()
@@ -97,7 +97,7 @@ export function CustomerFormDialog({
       <form
         id="customer-form"
         className="flex flex-col gap-4"
-        onSubmit={(e) => void handleSubmit(e)}
+        onSubmit={(e) => void submitCustomerForm(e)}
       >
         <FormErrorAlert message={error} />
         <FormField label="Nama lengkap" htmlFor="customer-full-name" required>

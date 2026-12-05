@@ -7,7 +7,7 @@ import type {
 } from '@babehwash-laundry-beta/shared/contracts'
 import { RepositoryError } from '../http/errors'
 import { createMemoryCustomersRepository } from '../repositories/customers/createMemoryCustomersRepository'
-import { createMemoryDeliveriesRepository } from '../repositories/deliveries'
+import { createMemoryDeliveriesRepository } from '../repositories/deliveries/memory'
 import type { CreateMemberInput } from '../repositories/members/createMember'
 import type { OrganizationMemberDTO } from '../repositories/members/findMemberList'
 import type { MembershipOutletBinding } from '../repositories/members/findMembershipOutletBindings'
@@ -18,7 +18,7 @@ import type {
   OrderReceiptContext,
 } from '../repositories/notifications/types'
 import { createMemoryOrdersRepository } from '../repositories/orders/createMemoryOrdersRepository'
-import { createMemoryProductionRepository } from '../repositories/production'
+import { createMemoryProductionRepository } from '../repositories/production/memory'
 import {
   buildAvatarFields,
   jakartaDayStart,

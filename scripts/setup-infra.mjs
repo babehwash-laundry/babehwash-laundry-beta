@@ -56,6 +56,7 @@ export function parseEnvContent(content) {
  * Merge key-value updates into an existing .env file while preserving comments and unrelated keys.
  */
 export function mergeEnvContent(existingContent, updates, headerComment = '') {
+  // `null` removes a key; `undefined` leaves it untouched.
   const entries = Object.entries(updates).filter(([, value]) => value !== undefined)
   const remaining = new Map(entries)
   const lines = existingContent ? existingContent.split(/\r?\n/) : []
@@ -69,8 +70,10 @@ export function mergeEnvContent(existingContent, updates, headerComment = '') {
     const activeMatch = line.match(/^\s*([A-Z0-9_]+)\s*=/)
     if (activeMatch && remaining.has(activeMatch[1])) {
       const key = activeMatch[1]
-      output.push(`${key}=${remaining.get(key)}`)
+      const value = remaining.get(key)
       remaining.delete(key)
+      if (value === null) continue
+      output.push(`${key}=${value}`)
       continue
     }
     output.push(line)
@@ -81,6 +84,7 @@ export function mergeEnvContent(existingContent, updates, headerComment = '') {
       output.push('')
     }
     for (const [key, value] of remaining.entries()) {
+      if (value === null) continue
       output.push(`${key}=${value}`)
     }
   }
@@ -373,6 +377,52 @@ export function patchWranglerHyperdriveId(wranglerContent, hyperdriveId, options
 }
 
 /**
+ * Patch `vars.WEB_ORIGIN` in `apps/api/wrangler.jsonc` for the selected scope while keeping JSONC
+ * comments intact. `options.env`: `staging` patches `env.staging.vars`; `production` (default)
+ * patches the top-level `vars`. Returns the content unchanged when no WEB_ORIGIN var is found.
+ */
+export function patchWranglerWebOrigin(wranglerContent, origin, options = {}) {
+  const value = String(origin || '').trim()
+  if (!value || /["\n\r\\]/.test(value)) {
+    throw new Error('Invalid WEB_ORIGIN value.')
+  }
+  const env = options.env === 'staging' ? 'staging' : 'production'
+  const { text } = scopeWranglerContent(wranglerContent, env)
+  const match = /("WEB_ORIGIN"\s*:\s*")([^"]*)(")/.exec(text)
+  if (!match) return wranglerContent
+  const start = match.index + match[1].length
+  return `${wranglerContent.slice(0, start)}${value}${wranglerContent.slice(start + match[2].length)}`
+}
+
+/** Read the current `WEB_ORIGIN` value for the selected scope ('' when absent). */
+export function readWranglerWebOrigin(wranglerContent, options = {}) {
+  const env = options.env === 'staging' ? 'staging' : 'production'
+  const { text } = scopeWranglerContent(wranglerContent, env)
+  return /"WEB_ORIGIN"\s*:\s*"([^"]*)"/.exec(text)?.[1] ?? ''
+}
+
+/**
+ * Detect `wrangler secret put` failures caused by a Worker that has never been deployed
+ * (Cloudflare error 10007 "This Worker does not exist on your account").
+ */
+export function isWorkerNotDeployedError(output) {
+  return /\[code:\s*10007\]|worker (?:does not exist|not found)|this worker does not exist/i.test(
+    String(output || ''),
+  )
+}
+
+/** Scopes requested by on-the-fly `gh auth login` (kept aligned with setup-github FULL_ACCESS_SCOPES). */
+export const GH_LOGIN_SCOPES = [
+  'repo',
+  'workflow',
+  'read:org',
+  'gist',
+  'project',
+  'admin:public_key',
+  'delete_repo',
+]
+
+/**
  * Read basic metadata (worker name, hyperdrive id, R2 bucket names) from `wrangler.jsonc`.
  *
  * `options.env` (default `production`) selects which environment's Hyperdrive ID and R2 buckets
@@ -418,7 +468,9 @@ export function buildStagingGithubPlan({
       ['STAGING_MIGRATE_DATABASE_URL', migrateDatabaseUrl],
       ['PREVIEW_SUPABASE_PUBLISHABLE_KEY', publishableKey],
     ]),
-    variables: keep([['PREVIEW_VITE_SUPABASE_URL', supabaseUrl]]),
+    // Preview/staging URL for API BFF + JWKS (not Vite client). Prefer Secret
+    // STAGING_SUPABASE_URL; PREVIEW_SUPABASE_URL remains a Variable fallback for workflows.
+    variables: keep([['PREVIEW_SUPABASE_URL', supabaseUrl]]),
   }
 }
 
@@ -460,23 +512,26 @@ export function parseSupabaseStatusOutput(output) {
   return { apiUrl, dbUrl, publishableKey }
 }
 
-const BASELINE_WEB_ENV_KEYS = [
-  'VITE_API_URL',
-  'VITE_SUPABASE_URL',
-  'VITE_SUPABASE_PUBLISHABLE_KEY',
-  'VITE_APP_LOCALE',
-  'VITE_APP_TIMEZONE',
-]
+const BASELINE_WEB_ENV_KEYS = ['VITE_API_URL', 'VITE_APP_LOCALE', 'VITE_APP_TIMEZONE']
 
 const BASELINE_API_ENV_KEYS = [
   'ENVIRONMENT',
   'SUPABASE_URL',
+  'SUPABASE_PUBLISHABLE_KEY',
   'DATABASE_URL',
   'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE',
   'WEB_ORIGIN',
   'APP_LOCALE',
   'APP_TIMEZONE',
+  'OAUTH_GOOGLE_ENABLED',
 ]
+
+/** Legacy client-bake keys to strip from apps/web/.env.local (ADR 0010). */
+const LEGACY_WEB_VITE_SUPABASE_CLEARS = {
+  VITE_SUPABASE_URL: null,
+  VITE_SUPABASE_PUBLISHABLE_KEY: null,
+  VITE_SUPABASE_ANON_KEY: null,
+}
 
 /**
  * Extract custom required and commented optional env keys from an `.env.example` file.
@@ -567,14 +622,12 @@ export function inspectSetupState(rootDir) {
     return env
   }
 
-  const webEnv = checkEnvFile('apps/web/.env.local', [
-    'VITE_API_URL',
-    'VITE_SUPABASE_URL',
-    'VITE_SUPABASE_PUBLISHABLE_KEY',
-  ])
+  // Client env: optional VITE_API_URL only — never require VITE_SUPABASE_* or apps/web/.dev.vars.
+  const webEnv = checkEnvFile('apps/web/.env.local', [])
   const apiDevVars = checkEnvFile('apps/api/.dev.vars', [
     'ENVIRONMENT',
     'SUPABASE_URL',
+    'SUPABASE_PUBLISHABLE_KEY',
     'DATABASE_URL',
     'CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE',
   ])
@@ -931,12 +984,35 @@ function runWrangler(rootDir, args, { accountId = '', profile = '', input } = {}
   })
 }
 
+// Per-process GitHub token for the selected account. Never mutates ~/.config/gh/hosts.yml
+// (never switches the global gh account), so parallel workspaces cannot race on the active account.
+let selectedGhToken = ''
+
 function runGh(rootDir, args, { input } = {}) {
+  const env = { ...process.env }
+  if (selectedGhToken) env.GH_TOKEN = selectedGhToken
   return spawnSync('gh', args, {
     cwd: rootDir,
+    env,
     input,
     encoding: 'utf8',
   })
+}
+
+/**
+ * Report a failed `wrangler secret put`. A Worker that was never deployed is not a fatal error:
+ * CI (`deploy-staging.yml` / `deploy.yml`) pushes the secrets on first deploy.
+ */
+function reportSecretPutFailure(label, name, res, workflow) {
+  const output = (res.stderr || res.stdout || '').trim()
+  if (isWorkerNotDeployedError(output)) {
+    console.log(
+      `${C.yellow}Skipped ${label} secret ${name}:${C.reset} the Worker has not had its initial \`wrangler deploy\` yet. GitHub Actions (${workflow}) will push secrets on first deploy, or deploy once and re-run this setup.`,
+    )
+    return 'not-deployed'
+  }
+  console.error(`${C.red}Failed to set ${label} secret ${name}:${C.reset} ${output}`)
+  return 'failed'
 }
 
 function printCheckTable(checks) {
@@ -970,20 +1046,50 @@ async function resolvePasswordEncoding(prompter, password) {
   return prompter.confirm('Is this password already URL-encoded?', true)
 }
 
-function writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri }) {
-  for (const apiEnvRel of ['apps/api/.dev.vars', 'apps/api/.env.local']) {
-    writeEnvFile(
-      join(rootDir, apiEnvRel),
-      {
-        ENVIRONMENT: 'staging',
-        SUPABASE_URL: supabaseUrl,
-        DATABASE_URL: dbUri,
-        CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUri,
-        WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
-      },
-      'Generated by scripts/setup-infra.mjs (Local + Remote Staging)',
-    )
+function writeStagingApiEnvFiles(rootDir, { supabaseUrl, publishableKey, dbUri }) {
+  const header = 'Generated by scripts/setup-infra.mjs (Local + Remote Staging)'
+  writeEnvFile(
+    join(rootDir, 'apps/api/.dev.vars'),
+    {
+      ENVIRONMENT: 'staging',
+      SUPABASE_URL: supabaseUrl,
+      SUPABASE_PUBLISHABLE_KEY: publishableKey,
+      DATABASE_URL: dbUri,
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUri,
+      WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
+    },
+    header,
+  )
+  writeEnvFile(
+    join(rootDir, 'apps/api/.env.local'),
+    {
+      ENVIRONMENT: 'staging',
+      SUPABASE_URL: supabaseUrl,
+      DATABASE_URL: dbUri,
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUri,
+      WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
+    },
+    header,
+  )
+}
+
+/** Client env: optional API URL only; strip legacy VITE_SUPABASE_* bake keys. */
+function writeWebClientEnv(rootDir, { viteApiUrl }, headerComment) {
+  writeEnvFile(
+    join(rootDir, 'apps/web/.env.local'),
+    {
+      VITE_API_URL: viteApiUrl,
+      ...LEGACY_WEB_VITE_SUPABASE_CLEARS,
+    },
+    headerComment,
+  )
+}
+
+function firstNonPlaceholder(...candidates) {
+  for (const value of candidates) {
+    if (value && !PLACEHOLDER_PATTERN.test(value)) return value
   }
+  return ''
 }
 
 function hasGithubRemote(rootDir) {
@@ -1026,8 +1132,28 @@ export function buildGhAccountChoices(accounts, repoOwner = '') {
   return { options, defaultIndex }
 }
 
+/** Resolve `<login>`'s token via `gh auth token` and use it for child processes only. */
+function useGhAccountToken(rootDir, username) {
+  const res = spawnSync('gh', ['auth', 'token', '-h', 'github.com', '-u', username], {
+    cwd: rootDir,
+    encoding: 'utf8',
+  })
+  const token = (res.stdout || '').trim()
+  if (res.status !== 0 || !token) {
+    console.error(
+      `${C.red}Failed to read gh token for ${username}:${C.reset} ${(res.stderr || '').trim()}`,
+    )
+    return false
+  }
+  selectedGhToken = token
+  console.log(
+    `${C.green}Using gh account ${username} for this run (global gh state untouched).${C.reset}`,
+  )
+  return true
+}
+
 /**
- * Ensure the right GitHub CLI account is active before pushing repository secrets/variables.
+ * Ensure the right GitHub CLI account is selected (per-process GH_TOKEN) before pushing repository secrets/variables.
  * Lists logged-in accounts (defaulting to repo owner match) or runs `gh auth login` on the fly.
  */
 async function ensureGhAccountForSecrets(rootDir, prompter) {
@@ -1047,7 +1173,7 @@ async function ensureGhAccountForSecrets(rootDir, prompter) {
     prompter.runInteractive(() =>
       spawnSync(
         'gh',
-        ['auth', 'login', '-h', 'github.com', '-p', 'ssh', '-w', '-s', 'repo,workflow'],
+        ['auth', 'login', '-h', 'github.com', '-p', 'ssh', '-w', '-s', GH_LOGIN_SCOPES.join(',')],
         { cwd: rootDir, stdio: 'inherit' },
       ),
     )
@@ -1075,6 +1201,7 @@ async function ensureGhAccountForSecrets(rootDir, prompter) {
       return null
     }
     const activeAfterLogin = accounts.find((a) => a.active) || accounts[0]
+    if (!useGhAccountToken(rootDir, activeAfterLogin.username)) return null
     return {
       username: activeAfterLogin.username,
       owner: parsedRemote.owner,
@@ -1108,6 +1235,7 @@ async function ensureGhAccountForSecrets(rootDir, prompter) {
     const updatedAccounts = readAccounts()
     const activeAfterLogin = updatedAccounts.find((a) => a.active) || updatedAccounts[0]
     if (!activeAfterLogin) return null
+    if (!useGhAccountToken(rootDir, activeAfterLogin.username)) return null
     return {
       username: activeAfterLogin.username,
       owner: parsedRemote.owner,
@@ -1115,16 +1243,7 @@ async function ensureGhAccountForSecrets(rootDir, prompter) {
     }
   }
 
-  if (!selected.active) {
-    const switchRes = runGh(rootDir, ['auth', 'switch', '-u', selected.username])
-    if (switchRes.status !== 0) {
-      console.error(
-        `${C.red}Failed to switch gh account to ${selected.username}:${C.reset} ${(switchRes.stderr || switchRes.stdout).trim()}`,
-      )
-      return null
-    }
-    console.log(`${C.green}Switched active gh account to ${selected.username}.${C.reset}`)
-  }
+  if (!useGhAccountToken(rootDir, selected.username)) return null
 
   return { username: selected.username, owner: parsedRemote.owner, repo: parsedRemote.repo }
 }
@@ -1142,7 +1261,7 @@ async function offerStagingSecretPush(
   let wranglerProfile = knownProfile
 
   const pushWorkerSecrets = await prompter.confirm(
-    '\nPush SUPABASE_URL and DATABASE_URL to the Cloudflare staging Worker runtime secrets (--env staging)?',
+    '\nPush staging API Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY + DATABASE_URL)?',
     true,
   )
   if (pushWorkerSecrets) {
@@ -1160,19 +1279,19 @@ async function offerStagingSecretPush(
     }
     for (const [name, value] of [
       ['SUPABASE_URL', supabaseUrl],
+      ['SUPABASE_PUBLISHABLE_KEY', publishableKey],
       ['DATABASE_URL', dbUri],
     ]) {
+      if (!value) continue
       const res = runWrangler(
         rootDir,
         ['secret', 'put', name, '--env', 'staging', '--cwd', 'apps/api'],
         { accountId, profile: wranglerProfile, input: `${value}\n` },
       )
       if (res.status === 0) {
-        console.log(`${C.green}Set staging Worker secret: ${name}${C.reset}`)
+        console.log(`${C.green}Set staging API Worker secret: ${name}${C.reset}`)
       } else {
-        console.error(
-          `${C.red}Failed to set staging Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
-        )
+        reportSecretPutFailure('staging API Worker', name, res, 'deploy-staging.yml')
       }
     }
   }
@@ -1270,29 +1389,34 @@ async function runStagingSetup(rootDir) {
         parsed.publishableKey,
       )
 
+      const dockerHeader = 'Generated by scripts/setup-infra.mjs (Local + Docker)'
+      writeWebClientEnv(rootDir, { viteApiUrl: 'http://localhost:3761' }, dockerHeader)
       writeEnvFile(
-        join(rootDir, 'apps/web/.env.local'),
+        join(rootDir, 'apps/api/.dev.vars'),
         {
-          VITE_API_URL: 'http://localhost:3761',
-          VITE_SUPABASE_URL: apiUrl,
-          VITE_SUPABASE_PUBLISHABLE_KEY: pubKey,
+          ENVIRONMENT: 'development',
+          SUPABASE_URL: apiUrl,
+          SUPABASE_PUBLISHABLE_KEY: pubKey,
+          DATABASE_URL: dbUrl,
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUrl,
+          WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
         },
-        'Generated by scripts/setup-infra.mjs (Local + Docker)',
+        dockerHeader,
       )
-      for (const apiEnvRel of ['apps/api/.dev.vars', 'apps/api/.env.local']) {
-        writeEnvFile(
-          join(rootDir, apiEnvRel),
-          {
-            ENVIRONMENT: 'development',
-            SUPABASE_URL: apiUrl,
-            DATABASE_URL: dbUrl,
-            CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUrl,
-            WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
-          },
-          'Generated by scripts/setup-infra.mjs (Local + Docker)',
-        )
-      }
-      console.log(`\n${C.green}Local Docker env files updated.${C.reset}`)
+      writeEnvFile(
+        join(rootDir, 'apps/api/.env.local'),
+        {
+          ENVIRONMENT: 'development',
+          SUPABASE_URL: apiUrl,
+          DATABASE_URL: dbUrl,
+          CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: dbUrl,
+          WEB_ORIGIN: 'http://localhost:3760,http://127.0.0.1:3760',
+        },
+        dockerHeader,
+      )
+      console.log(
+        `\n${C.green}Local Docker env files updated (API BFF → apps/api/.dev.vars; no VITE_SUPABASE_*).${C.reset}`,
+      )
       printCheckTable(inspectSetupState(rootDir))
       return
     }
@@ -1301,28 +1425,32 @@ async function runStagingSetup(rootDir) {
     const existingWebEnv = existsSync(join(rootDir, 'apps/web/.env.local'))
       ? parseEnvContent(readFileSync(join(rootDir, 'apps/web/.env.local'), 'utf8'))
       : {}
+    const existingApiDevVars = existsSync(join(rootDir, 'apps/api/.dev.vars'))
+      ? parseEnvContent(readFileSync(join(rootDir, 'apps/api/.dev.vars'), 'utf8'))
+      : {}
+    const existingWebDevVars = existsSync(join(rootDir, 'apps/web/.dev.vars'))
+      ? parseEnvContent(readFileSync(join(rootDir, 'apps/web/.dev.vars'), 'utf8'))
+      : {}
     const existingApiExample = existsSync(join(rootDir, 'apps/api/.env.example'))
       ? parseEnvContent(readFileSync(join(rootDir, 'apps/api/.env.example'), 'utf8'))
       : {}
 
-    const defaultSupaUrl =
-      existingWebEnv.VITE_SUPABASE_URL &&
-      !PLACEHOLDER_PATTERN.test(existingWebEnv.VITE_SUPABASE_URL)
-        ? existingWebEnv.VITE_SUPABASE_URL
-        : existingApiExample.SUPABASE_URL &&
-            !PLACEHOLDER_PATTERN.test(existingApiExample.SUPABASE_URL)
-          ? existingApiExample.SUPABASE_URL
-          : ''
+    const defaultSupaUrl = firstNonPlaceholder(
+      existingApiDevVars.SUPABASE_URL,
+      existingWebDevVars.SUPABASE_URL, // legacy migrate
+      existingWebEnv.VITE_SUPABASE_URL, // legacy migrate
+      existingApiExample.SUPABASE_URL,
+    )
 
     const supabaseUrl = await prompter.text(
       'Supabase Staging Project URL (https://<ref>.supabase.co)',
       defaultSupaUrl,
     )
-    const defaultPubKey =
-      existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY &&
-      !PLACEHOLDER_PATTERN.test(existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY)
-        ? existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY
-        : ''
+    const defaultPubKey = firstNonPlaceholder(
+      existingApiDevVars.SUPABASE_PUBLISHABLE_KEY,
+      existingWebDevVars.SUPABASE_PUBLISHABLE_KEY, // legacy migrate
+      existingWebEnv.VITE_SUPABASE_PUBLISHABLE_KEY, // legacy migrate
+    )
     const publishableKey = await prompter.text(
       'Supabase Staging Publishable Key (sb_publishable_...)',
       defaultPubKey,
@@ -1346,19 +1474,15 @@ async function runStagingSetup(rootDir) {
       console.log(`${C.yellow}Warning:${C.reset} ${portWarning}`)
     }
 
-    writeEnvFile(
-      join(rootDir, 'apps/web/.env.local'),
-      {
-        VITE_API_URL: 'http://localhost:3761',
-        VITE_SUPABASE_URL: supabaseUrl,
-        VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey,
-      },
-      'Generated by scripts/setup-infra.mjs (Local + Remote Staging)',
-    )
+    const stagingHeader = 'Generated by scripts/setup-infra.mjs (Local + Remote Staging)'
+    writeWebClientEnv(rootDir, { viteApiUrl: 'http://localhost:3761' }, stagingHeader)
 
-    writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri })
+    writeStagingApiEnvFiles(rootDir, { supabaseUrl, publishableKey, dbUri })
     console.log(
       `${C.green}Updated apps/web/.env.local, apps/api/.dev.vars, and apps/api/.env.local.${C.reset}`,
+    )
+    console.log(
+      `${C.dim}API BFF secrets live in apps/api/.dev.vars (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY). Legacy VITE_SUPABASE_* stripped from .env.local.${C.reset}`,
     )
 
     // Cloudflare Hyperdrive & R2
@@ -1449,7 +1573,7 @@ async function runStagingSetup(rootDir) {
               if (rebuilt.portWarning) {
                 console.log(`${C.yellow}Warning:${C.reset} ${rebuilt.portWarning}`)
               }
-              writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri })
+              writeStagingApiEnvFiles(rootDir, { supabaseUrl, publishableKey, dbUri })
               console.log(
                 `${C.green}Updated apps/api/.dev.vars and apps/api/.env.local with new credentials.${C.reset}`,
               )
@@ -1535,6 +1659,109 @@ async function runStagingSetup(rootDir) {
   }
 }
 
+/**
+ * Patch `apps/api/wrangler.jsonc` for production parity: WEB_ORIGIN (staging + production),
+ * production Hyperdrive ID (create or reuse), and production R2 bucket(s).
+ */
+async function configureProdWrangler(rootDir, prompter, { accountId, wranglerProfile, dbUri }) {
+  const wranglerPath = join(rootDir, 'apps/api/wrangler.jsonc')
+  if (!existsSync(wranglerPath)) {
+    console.log(
+      `${C.yellow}apps/api/wrangler.jsonc not found; skipping wrangler patching.${C.reset}`,
+    )
+    return
+  }
+  let content = readFileSync(wranglerPath, 'utf8')
+
+  // WEB_ORIGIN (CORS allow-list for the API) per deployed environment
+  for (const env of ['staging', 'production']) {
+    const current = readWranglerWebOrigin(content, { env })
+    const isLocal = !current || /localhost|127\.0\.0\.1/.test(current)
+    const origin = (
+      await prompter.text(
+        `${env === 'staging' ? 'Staging' : 'Production'} web origin for API WEB_ORIGIN (https://app.example.com; Enter to keep current)`,
+        isLocal ? '' : current,
+      )
+    ).trim()
+    if (!origin) continue
+    try {
+      content = patchWranglerWebOrigin(content, origin, { env })
+      writeFileSync(wranglerPath, content, 'utf8')
+      console.log(`${C.green}Updated ${env} WEB_ORIGIN in apps/api/wrangler.jsonc.${C.reset}`)
+    } catch (err) {
+      console.log(`${C.yellow}Skipped ${env} WEB_ORIGIN:${C.reset} ${err.message}`)
+    }
+  }
+
+  const meta = extractWranglerConfigMeta(content, { env: 'production' })
+
+  // Production Hyperdrive
+  const needsHyperdrive = !meta.hyperdriveId || PLACEHOLDER_PATTERN.test(meta.hyperdriveId)
+  if (needsHyperdrive) {
+    const defaultName = `${meta.workerName.replace(/-api$/, '-db')}`
+    const configName = await prompter.text('Production Hyperdrive configuration name', defaultName)
+    const listRes = runWrangler(rootDir, ['hyperdrive', 'list'], {
+      accountId,
+      profile: wranglerProfile,
+    })
+    let hyperdriveId =
+      listRes.status === 0 ? findExistingHyperdriveId(listRes.stdout, configName) : null
+    if (hyperdriveId) {
+      console.log(
+        `${C.green}Found existing Hyperdrive config "${configName}" (${hyperdriveId.slice(0, 8)}...). Reusing it.${C.reset}`,
+      )
+    } else {
+      const createRes = runWrangler(rootDir, buildHyperdriveCreateArgs(configName, dbUri), {
+        accountId,
+        profile: wranglerProfile,
+      })
+      if (createRes.status === 0) {
+        hyperdriveId = extractHyperdriveId(`${createRes.stdout}\n${createRes.stderr}`)
+      } else {
+        console.error(
+          `${C.red}Failed to create production Hyperdrive:${C.reset} ${(createRes.stderr || createRes.stdout).trim()}`,
+        )
+      }
+    }
+    if (hyperdriveId) {
+      content = patchWranglerHyperdriveId(content, hyperdriveId, { env: 'production' })
+      writeFileSync(wranglerPath, content, 'utf8')
+      console.log(
+        `${C.green}Updated apps/api/wrangler.jsonc with production Hyperdrive ID ${hyperdriveId.slice(0, 8)}...${C.reset}`,
+      )
+    } else {
+      console.log(
+        `${C.yellow}Production Hyperdrive ID not set; paste it manually into apps/api/wrangler.jsonc.${C.reset}`,
+      )
+    }
+  } else {
+    console.log(`${C.green}Production Hyperdrive ID already configured.${C.reset}`)
+  }
+
+  // Production R2 bucket(s) (top-level only; preview buckets belong to staging)
+  const prodScope = scopeWranglerContent(content, 'production').text
+  const prodBuckets = [
+    ...new Set(
+      [...prodScope.matchAll(/"bucket_name"\s*:\s*"([^"]+)"/g)].map((m) => m[1]).filter(Boolean),
+    ),
+  ]
+  for (const bucket of prodBuckets) {
+    const r2Res = runWrangler(rootDir, ['r2', 'bucket', 'create', bucket], {
+      accountId,
+      profile: wranglerProfile,
+    })
+    if (r2Res.status === 0) {
+      console.log(`${C.green}Created production R2 bucket: ${bucket}${C.reset}`)
+    } else if (/already exists/i.test(`${r2Res.stdout}${r2Res.stderr}`)) {
+      console.log(`${C.green}Production R2 bucket already exists: ${bucket}${C.reset}`)
+    } else {
+      console.log(
+        `${C.yellow}R2 bucket "${bucket}" warning:${C.reset} ${(r2Res.stderr || r2Res.stdout).trim()}`,
+      )
+    }
+  }
+}
+
 async function runProdSetup(rootDir) {
   console.log(
     `\n${C.bold}${C.cyan}=== Self-Service Production Setup (Human-Only Gate #2) ===${C.reset}`,
@@ -1575,28 +1802,34 @@ async function runProdSetup(rootDir) {
       '',
     )
 
-    // 1. Cloudflare Worker runtime secrets
+    // 0. Production wrangler.jsonc: WEB_ORIGIN (staging + production), Hyperdrive, R2 bucket
+    await configureProdWrangler(rootDir, prompter, {
+      accountId,
+      wranglerProfile,
+      dbUri: prodDbUri,
+    })
+
+    // 1. Cloudflare Worker runtime secrets (API Auth BFF + JWKS + DB)
     const pushWorkerSecrets = await prompter.confirm(
-      '\nPush SUPABASE_URL and DATABASE_URL to Cloudflare API Worker runtime secrets?',
+      '\nPush API Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY + DATABASE_URL)?',
       true,
     )
     if (pushWorkerSecrets) {
-      const secretsToPush = [
+      for (const [name, value] of [
         ['SUPABASE_URL', prodSupabaseUrl],
+        ['SUPABASE_PUBLISHABLE_KEY', prodPublishableKey],
         ['DATABASE_URL', prodDbUri],
-      ]
-      for (const [name, value] of secretsToPush) {
+      ]) {
+        if (!value) continue
         const res = runWrangler(rootDir, ['secret', 'put', name, '--cwd', 'apps/api'], {
           accountId,
           profile: wranglerProfile,
           input: `${value}\n`,
         })
         if (res.status === 0) {
-          console.log(`${C.green}Set Worker secret: ${name}${C.reset}`)
+          console.log(`${C.green}Set API Worker secret: ${name}${C.reset}`)
         } else {
-          console.error(
-            `${C.red}Failed to set Worker secret ${name}:${C.reset} ${(res.stderr || res.stdout).trim()}`,
-          )
+          reportSecretPutFailure('API Worker', name, res, 'deploy.yml')
         }
       }
     }
@@ -1634,31 +1867,36 @@ async function runProdSetup(rootDir) {
       }
 
       const pushPreview = await prompter.confirm(
-        'Also push Staging/Preview GitHub Secret & Variable from local apps/web/.env.local?',
+        'Also push Staging/Preview GitHub Secret & Variable from local apps/api/.dev.vars?',
         false,
       )
-      if (pushPreview && existsSync(join(rootDir, 'apps/web/.env.local'))) {
-        const webEnv = parseEnvContent(readFileSync(join(rootDir, 'apps/web/.env.local'), 'utf8'))
-        if (webEnv.VITE_SUPABASE_PUBLISHABLE_KEY) {
+      const apiDevVarsPath = join(rootDir, 'apps/api/.dev.vars')
+      if (pushPreview && existsSync(apiDevVarsPath)) {
+        const apiDevVars = parseEnvContent(readFileSync(apiDevVarsPath, 'utf8'))
+        if (apiDevVars.SUPABASE_PUBLISHABLE_KEY) {
           const r1 = runGh(rootDir, ['secret', 'set', 'PREVIEW_SUPABASE_PUBLISHABLE_KEY'], {
-            input: webEnv.VITE_SUPABASE_PUBLISHABLE_KEY,
+            input: apiDevVars.SUPABASE_PUBLISHABLE_KEY,
           })
           if (r1.status === 0) {
             console.log(`${C.green}Set GitHub Secret: PREVIEW_SUPABASE_PUBLISHABLE_KEY${C.reset}`)
           }
         }
-        if (webEnv.VITE_SUPABASE_URL) {
+        if (apiDevVars.SUPABASE_URL) {
           const r2 = runGh(rootDir, [
             'variable',
             'set',
-            'PREVIEW_VITE_SUPABASE_URL',
+            'PREVIEW_SUPABASE_URL',
             '--body',
-            webEnv.VITE_SUPABASE_URL,
+            apiDevVars.SUPABASE_URL,
           ])
           if (r2.status === 0) {
-            console.log(`${C.green}Set GitHub Variable: PREVIEW_VITE_SUPABASE_URL${C.reset}`)
+            console.log(`${C.green}Set GitHub Variable: PREVIEW_SUPABASE_URL${C.reset}`)
           }
         }
+      } else if (pushPreview) {
+        console.log(
+          `${C.yellow}Skipped:${C.reset} apps/api/.dev.vars missing — run setup:staging first.`,
+        )
       }
     }
 

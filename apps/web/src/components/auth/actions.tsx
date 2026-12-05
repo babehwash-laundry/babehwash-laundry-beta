@@ -23,7 +23,7 @@ export function WriteButton({
   }
 
   const statusMessage = message ? (
-    <p role="status" className="text-xs text-muted-foreground">
+    <p role="status" className="text-sm text-muted-foreground">
       {message}
     </p>
   ) : null
@@ -49,7 +49,7 @@ export function ExportButton({ role, action }: { role: RoleDTO | null; action: A
   }
 
   const statusMessage = message ? (
-    <p role="status" className="text-xs text-muted-foreground">
+    <p role="status" className="text-sm text-muted-foreground">
       {message}
     </p>
   ) : null

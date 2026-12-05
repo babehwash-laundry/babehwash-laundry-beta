@@ -1,12 +1,3 @@
-import { AUTH_NO_STORE_HEADERS } from '@/server/auth/responses'
-import {
-  refreshSessionSerialized,
-  resolveProxyAccessToken,
-  type ResolveProxyAccessResult,
-  type SerializedRefreshResult,
-} from '@/server/auth/refresh-lock'
-import { clearSessionCookies } from '@/server/auth/session'
-
 const defaultApiUrl = 'http://localhost:3761'
 const LOCAL_API_ORIGIN = 'http://localhost:3761'
 const SERVICE_BINDING_ORIGIN = 'https://babehwash-laundry-beta-api.internal'
@@ -15,10 +6,13 @@ export type ApiServiceBinding = {
   fetch: typeof fetch
 }
 
-export type ProxyAuthHooks = {
-  resolveAccess?: (request: Request) => Promise<ResolveProxyAccessResult>
-  refreshSession?: (request: Request) => Promise<SerializedRefreshResult>
-  clearSession?: (request: Request) => void
+function isAuthRoutePath(pathname: string): boolean {
+  return (
+    pathname === '/auth' ||
+    pathname.startsWith('/auth/') ||
+    pathname === '/api/auth' ||
+    pathname.startsWith('/api/auth/')
+  )
 }
 
 export function resolveApiBaseUrl(rawUrl: string | undefined): string {
@@ -36,143 +30,134 @@ export function stripApiPrefix(pathname: string): string {
   return stripped.startsWith('/') ? stripped : `/${stripped}`
 }
 
-function applyNoStore(headers: Headers) {
-  headers.set('Cache-Control', AUTH_NO_STORE_HEADERS['Cache-Control'])
-  headers.set('Pragma', AUTH_NO_STORE_HEADERS.Pragma)
-}
-
-function safeClearSession(request: Request, clearSession: (request: Request) => void) {
-  try {
-    clearSession(request)
-  } catch {
-    // Outside TanStack Start ALS (unit tests).
+export function extractApiEnvBindings(env: unknown): {
+  apiBinding: ApiServiceBinding | null
+  apiOrigin: string | null
+} {
+  if (!env || typeof env !== 'object') {
+    return { apiBinding: null, apiOrigin: null }
   }
+  const record = env as { API?: ApiServiceBinding; API_ORIGIN?: unknown }
+  const apiBinding = record.API && typeof record.API.fetch === 'function' ? record.API : null
+  const apiOrigin =
+    typeof record.API_ORIGIN === 'string' && record.API_ORIGIN.trim()
+      ? record.API_ORIGIN.trim()
+      : null
+  return { apiBinding, apiOrigin }
 }
 
-function buildUpstreamHeaders(request: Request, accessToken: string | null): Headers {
+export async function resolveProxyApiOrigin(override?: string | null): Promise<string> {
+  const trimmed = override?.trim()
+  if (trimmed) return trimmed.replace(/\/+$/, '')
+
+  const procOrigin =
+    typeof process !== 'undefined' && process.env?.API_ORIGIN ? process.env.API_ORIGIN.trim() : ''
+  if (procOrigin) return procOrigin.replace(/\/+$/, '')
+
+  return LOCAL_API_ORIGIN
+}
+
+function buildUpstreamHeaders(request: Request, incomingUrl: URL): Headers {
   const headers = new Headers(request.headers)
   headers.delete('host')
-  // NEVER forward browser Cookie jar (refresh token) to the API worker.
-  headers.delete('cookie')
 
-  if (accessToken) {
-    headers.set('Authorization', `Bearer ${accessToken}`)
+  if (!headers.has('x-forwarded-host') && incomingUrl.host) {
+    headers.set('x-forwarded-host', incomingUrl.host)
+  }
+  if (!headers.has('x-forwarded-proto') && incomingUrl.protocol) {
+    headers.set('x-forwarded-proto', incomingUrl.protocol.replace(/:$/, ''))
   }
 
   return headers
 }
 
-async function fetchUpstream({
-  strippedPath,
-  search,
-  method,
+export async function fetchApiUpstream({
+  path,
+  method = 'GET',
   headers,
   body,
-  apiBinding,
+  apiBindingOverride,
+  apiOriginOverride,
+  signal,
 }: {
-  strippedPath: string
-  search: string
-  method: string
+  path: string
+  method?: string
   headers: Headers
-  body: ArrayBuffer | undefined
-  apiBinding: ApiServiceBinding | null
+  body?: ArrayBuffer | undefined
+  apiBindingOverride?: ApiServiceBinding | null
+  apiOriginOverride?: string | null
+  signal?: AbortSignal
 }): Promise<Response> {
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`
   const init: RequestInit = {
     method,
     headers,
     body: body && body.byteLength > 0 ? body : undefined,
     redirect: 'manual',
+    signal,
   }
 
+  const apiBinding = apiBindingOverride ?? null
   if (apiBinding && typeof apiBinding.fetch === 'function') {
-    return apiBinding.fetch(new Request(`${SERVICE_BINDING_ORIGIN}${strippedPath}${search}`, init))
+    return apiBinding.fetch(new Request(`${SERVICE_BINDING_ORIGIN}${normalizedPath}`, init))
   }
 
-  return fetch(`${LOCAL_API_ORIGIN}${strippedPath}${search}`, init)
+  const origin = await resolveProxyApiOrigin(apiOriginOverride)
+  return fetch(`${origin}${normalizedPath}`, init)
 }
 
-function sessionErrorResponse(status: number, message: string): Response {
-  const headers = new Headers(AUTH_NO_STORE_HEADERS)
-  headers.set('Content-Type', 'application/json')
-  return new Response(JSON.stringify({ error: message }), { status, headers })
+function copySetCookieHeaders(upstreamHeaders: Headers, targetHeaders: Headers): boolean {
+  const setCookies =
+    typeof upstreamHeaders.getSetCookie === 'function' ? upstreamHeaders.getSetCookie() : []
+
+  if (setCookies.length > 0) {
+    targetHeaders.delete('set-cookie')
+    for (const cookie of setCookies) {
+      targetHeaders.append('Set-Cookie', cookie)
+    }
+    return true
+  }
+
+  return targetHeaders.has('set-cookie')
 }
 
 /**
- * Same-origin `/api/$` proxy: read access cookie, serialize refresh when near-expiry
- * or upstream 401, inject Bearer, strip Cookie, and mark session-touching responses
- * `Cache-Control: private, no-store`.
+ * Same-origin `/api/$` proxy: forward incoming `Cookie` and origin headers to `apps/api`
+ * (via Service Binding or `API_ORIGIN`), copy all `Set-Cookie` values via `getSetCookie()`,
+ * and enforce `Cache-Control: private, no-store` on `/api/auth/*` or `Set-Cookie` responses.
  */
 export async function proxyToApi({
   request,
   apiBindingOverride,
-  authHooks,
+  apiOriginOverride,
 }: {
   request: Request
   apiBindingOverride?: ApiServiceBinding | null
-  authHooks?: ProxyAuthHooks
+  apiOriginOverride?: string | null
 }): Promise<Response> {
-  const resolveAccess = authHooks?.resolveAccess ?? resolveProxyAccessToken
-  const refreshSession = authHooks?.refreshSession ?? refreshSessionSerialized
-  const clearSession = authHooks?.clearSession ?? clearSessionCookies
-
   const incomingUrl = new URL(request.url)
   const strippedPath = stripApiPrefix(incomingUrl.pathname)
-  const search = incomingUrl.search
+  const upstreamPath = `${strippedPath}${incomingUrl.search}`
 
   const method = request.method.toUpperCase()
   const hasBody = method !== 'GET' && method !== 'HEAD'
   const rawBody = hasBody ? await request.arrayBuffer() : undefined
 
-  const accessResolution = await resolveAccess(request)
-  if (accessResolution.refreshFailed && !accessResolution.accessToken) {
-    return sessionErrorResponse(
-      accessResolution.refreshFailed.status,
-      accessResolution.refreshFailed.message,
-    )
-  }
-
-  let accessToken = accessResolution.accessToken
-  let didRefresh = accessResolution.didRefresh
-  let headers = buildUpstreamHeaders(request, accessToken)
-
-  const apiBinding = apiBindingOverride ?? null
-  let upstreamResponse = await fetchUpstream({
-    strippedPath,
-    search,
+  const headers = buildUpstreamHeaders(request, incomingUrl)
+  const upstreamResponse = await fetchApiUpstream({
+    path: upstreamPath,
     method,
     headers,
     body: rawBody,
-    apiBinding,
+    apiBindingOverride,
+    apiOriginOverride,
   })
 
-  // One serialized refresh + retry on upstream 401 when we have not already refreshed.
-  if (upstreamResponse.status === 401 && !didRefresh) {
-    const refreshed = await refreshSession(request)
-    if (refreshed.ok) {
-      accessToken = refreshed.tokens.access_token
-      didRefresh = true
-      headers = buildUpstreamHeaders(request, accessToken)
-      upstreamResponse = await fetchUpstream({
-        strippedPath,
-        search,
-        method,
-        headers,
-        body: rawBody,
-        apiBinding,
-      })
-    } else if (refreshed.status === 401 || refreshed.status === 429) {
-      safeClearSession(request, clearSession)
-      // Drain upstream body before replacing the response.
-      await upstreamResponse.arrayBuffer().catch(() => undefined)
-      return sessionErrorResponse(refreshed.status, refreshed.message)
-    }
-  } else if (upstreamResponse.status === 401 && didRefresh) {
-    safeClearSession(request, clearSession)
-  }
-
   const responseHeaders = new Headers(upstreamResponse.headers)
-  if (didRefresh || accessToken) {
-    applyNoStore(responseHeaders)
+  const hasSetCookie = copySetCookieHeaders(upstreamResponse.headers, responseHeaders)
+  if (isAuthRoutePath(incomingUrl.pathname) || hasSetCookie) {
+    responseHeaders.set('Cache-Control', 'private, no-store')
+    responseHeaders.set('Pragma', 'no-store')
   }
 
   return new Response(upstreamResponse.body, {

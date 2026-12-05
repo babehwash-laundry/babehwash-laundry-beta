@@ -1,9 +1,13 @@
 import type { MeResponseDTO } from '@babehwash-laundry-beta/shared/auth'
 import { Hono } from 'hono'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createApp } from './app'
+import { ACCESS_COOKIE_LOCAL, REFRESH_COOKIE_LOCAL } from './auth/cookie-parse'
+import { resetRateLimitStateForTests } from './auth/rate-limit'
+import { resetRefreshLockForTests } from './auth/refresh-lock'
 import { createMemoryRepository } from './db/memory-repository'
 import type { ApiEnv } from './env'
+import { captureAuthorization, requirePrincipal } from './middleware/auth'
 import { rateLimit } from './middleware/rate-limit'
 import { healthRoutes } from './routes/health'
 
@@ -241,5 +245,248 @@ describe('api wiring (Wave 3 / Task 09)', () => {
       role: 'workshop',
       outletId: OUTLET_ID,
     })
+  })
+})
+
+function jwt(payload: Record<string, unknown>): string {
+  const segment = btoa(JSON.stringify(payload))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+  return `hdr.${segment}.sig`
+}
+
+const authEnv = {
+  SUPABASE_URL: 'https://example.supabase.co',
+  SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test',
+  WEB_ORIGIN: 'http://localhost:3760',
+}
+
+afterEach(() => {
+  resetRateLimitStateForTests()
+  resetRefreshLockForTests()
+  vi.restoreAllMocks()
+})
+
+describe('auth routes (/auth/*)', () => {
+  it('serves GET /auth/session with no-store headers and the OAuth flag', async () => {
+    const res = await createApp().request(
+      '/auth/session',
+      {},
+      { ...authEnv, OAUTH_GOOGLE_ENABLED: 'true' },
+    )
+    expect(res.status).toBe(200)
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+    expect(await res.json()).toMatchObject({
+      authenticated: false,
+      email: null,
+      oauthGoogleEnabled: true,
+    })
+  })
+
+  it('rejects POST /auth/login from a foreign Origin with a csrf_forbidden envelope', async () => {
+    const res = await createApp().request(
+      '/auth/login',
+      {
+        method: 'POST',
+        headers: { Origin: 'https://evil.example', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'sari@example.com', password: 'password-123' }),
+      },
+      authEnv,
+    )
+    expect(res.status).toBe(403)
+    expect(await res.json()).toMatchObject({ code: 'csrf_forbidden' })
+  })
+
+  it('logs in via POST /auth/login and sets HttpOnly cookies from the web origin', async () => {
+    const access = jwt({ exp: Math.floor(Date.now() / 1000) + 3600, email: 'sari@example.com' })
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValueOnce(
+        Response.json({ access_token: access, refresh_token: 'refresh-1', expires_in: 3600 }),
+      )
+    const res = await createApp().request(
+      'https://babehwash-laundry-beta-api.internal/auth/login',
+      {
+        method: 'POST',
+        headers: {
+          Origin: 'http://localhost:3760',
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ email: 'sari@example.com', password: 'password-123' }),
+      },
+      authEnv,
+    )
+    expect(res.status).toBe(200)
+    const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit]
+    expect(url).toBe('https://example.supabase.co/auth/v1/token?grant_type=password')
+    expect(new Headers(init.headers).get('apikey')).toBe('sb_publishable_test')
+    expect(await res.json()).toMatchObject({ authenticated: true, email: 'sari@example.com' })
+
+    const cookies = res.headers.getSetCookie()
+    expect(cookies.some((c) => c.startsWith(`${ACCESS_COOKIE_LOCAL}=${access}`))).toBe(true)
+    expect(cookies.some((c) => c.startsWith(`${REFRESH_COOKIE_LOCAL}=refresh-1`))).toBe(true)
+    for (const cookie of cookies.filter((c) => c.includes('refresh-1'))) {
+      expect(cookie).toContain('HttpOnly')
+    }
+  })
+
+  it('returns a config envelope when Supabase credentials are missing', async () => {
+    const res = await createApp().request(
+      '/auth/login',
+      {
+        method: 'POST',
+        headers: { Origin: 'http://localhost:3760', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'sari@example.com', password: 'password-123' }),
+      },
+      { WEB_ORIGIN: 'http://localhost:3760' },
+    )
+    expect(res.status).toBe(503)
+    expect(await res.json()).toMatchObject({ code: 'config' })
+  })
+
+  it('clears cookies on POST /auth/logout', async () => {
+    const res = await createApp().request(
+      '/auth/logout',
+      { method: 'POST', headers: { Origin: 'http://localhost:3760' } },
+      authEnv,
+    )
+    expect(res.status).toBe(204)
+    expect(res.headers.getSetCookie().length).toBeGreaterThan(5)
+  })
+
+  it('redirects to the login error page from /auth/callback without PKCE state', async () => {
+    const res = await createApp().request('/auth/callback?code=abc', {}, authEnv)
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('/login?error=pkce_missing')
+  })
+
+  it('redirects /auth/oauth/google/start to config error when OAuth is disabled', async () => {
+    const res = await createApp().request('/auth/oauth/google/start', {}, authEnv)
+    expect(res.status).toBe(302)
+    expect(res.headers.get('location')).toBe('/login?error=config')
+  })
+})
+
+describe('auth middleware (Bearer + HttpOnly cookie fallback)', () => {
+  const principal: MeResponseDTO = makePrincipal({
+    user: {
+      id: USER_ID,
+      email: 'sari@example.com',
+      fullName: 'Sari',
+      avatarPreset: 'preset-01',
+      hasCustomAvatar: false,
+      avatarUrl: null,
+    },
+    memberships: [],
+    activeOrganizationId: null,
+  })
+
+  function protectedApp(tokens: string[]) {
+    const app = new Hono<ApiEnv>()
+    const verify = async (token: string) => {
+      tokens.push(token)
+      return token.startsWith('hdr.') || token === 'explicit' ? principal : null
+    }
+    app.use('*', captureAuthorization(verify))
+    app.get('/protected', requirePrincipal(), (c) =>
+      c.json({ email: c.get('principal')?.user.email, auth: c.req.header('Authorization') }),
+    )
+    return app
+  }
+
+  it('accepts an explicit Authorization Bearer header without touching cookies', async () => {
+    const tokens: string[] = []
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const res = await protectedApp(tokens).request(
+      '/protected',
+      { headers: { Authorization: 'Bearer explicit', cookie: `${REFRESH_COOKIE_LOCAL}=r` } },
+      authEnv,
+    )
+    expect(res.status).toBe(200)
+    expect(tokens).toEqual(['explicit'])
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(res.headers.getSetCookie()).toEqual([])
+  })
+
+  it('uses a fresh access cookie as Bearer without refreshing', async () => {
+    const tokens: string[] = []
+    const access = jwt({ exp: Math.floor(Date.now() / 1000) + 3600 })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const res = await protectedApp(tokens).request(
+      '/protected',
+      { headers: { cookie: `${ACCESS_COOKIE_LOCAL}=${access}; ${REFRESH_COOKIE_LOCAL}=r` } },
+      authEnv,
+    )
+    expect(res.status).toBe(200)
+    expect(await res.json()).toMatchObject({ auth: `Bearer ${access}` })
+    expect(tokens).toEqual([access])
+    expect(fetchSpy).not.toHaveBeenCalled()
+    expect(res.headers.getSetCookie()).toEqual([])
+  })
+
+  it('refreshes a near-expiry access cookie once and attaches new Set-Cookie headers', async () => {
+    const tokens: string[] = []
+    const now = Math.floor(Date.now() / 1000)
+    const stale = jwt({ exp: now + 5 })
+    const rotated = jwt({ exp: now + 3600 })
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      Response.json({
+        access_token: rotated,
+        refresh_token: 'refresh-next',
+        expires_at: now + 3600,
+      }),
+    )
+    const res = await protectedApp(tokens).request(
+      '/protected',
+      {
+        headers: {
+          cookie: `${ACCESS_COOKIE_LOCAL}=${stale}; ${REFRESH_COOKIE_LOCAL}=refresh-old`,
+          Origin: 'http://localhost:3760',
+        },
+      },
+      authEnv,
+    )
+    expect(res.status).toBe(200)
+    expect(fetchSpy).toHaveBeenCalledTimes(1)
+    expect(tokens).toEqual([rotated])
+    expect(res.headers.get('cache-control')).toBe('private, no-store')
+    const cookies = res.headers.getSetCookie()
+    expect(cookies.some((c) => c.startsWith(`${ACCESS_COOKIE_LOCAL}=${rotated}`))).toBe(true)
+    expect(cookies.some((c) => c.startsWith(`${REFRESH_COOKIE_LOCAL}=refresh-next`))).toBe(true)
+  })
+
+  it('answers 401 and clears cookies when the refresh token is rejected', async () => {
+    const tokens: string[] = []
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(JSON.stringify({ msg: 'Invalid Refresh Token' }), { status: 400 }),
+    )
+    const res = await protectedApp(tokens).request(
+      '/protected',
+      { headers: { cookie: `${REFRESH_COOKIE_LOCAL}=refresh-revoked` } },
+      authEnv,
+    )
+    expect(res.status).toBe(401)
+    expect(tokens).toEqual([])
+    const cookies = res.headers.getSetCookie()
+    expect(
+      cookies.some((c) => c.startsWith(`${REFRESH_COOKIE_LOCAL}=;`) && c.includes('Max-Age=0')),
+    ).toBe(true)
+  })
+
+  it('does not refresh inside /auth/* (handlers own their cookies)', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch')
+    const res = await createApp().request(
+      '/auth/session',
+      { headers: { cookie: `${REFRESH_COOKIE_LOCAL}=refresh-old` } },
+      authEnv,
+    )
+    expect(res.status).toBe(200)
+    expect(fetchSpy).not.toHaveBeenCalled()
+  })
+
+  it('still verifies the resource route JWT and rejects unauthenticated requests', async () => {
+    const res = await createApp().request('/me', {}, authEnv)
+    expect(res.status).toBe(401)
   })
 })
