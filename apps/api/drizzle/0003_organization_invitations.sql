@@ -39,26 +39,20 @@ BEGIN
       WITH CHECK (public.has_org_role(organization_id, ARRAY['owner','admin']::public.app_role[]));
   END IF;
 
-  IF NOT EXISTS (
-    SELECT 1 FROM pg_policies
-    WHERE schemaname = 'public'
-      AND tablename = 'organization_invitations'
-      AND policyname = 'organization_invitations_invitee_select'
-  ) THEN
-    CREATE POLICY organization_invitations_invitee_select
-      ON public.organization_invitations
-      FOR SELECT TO authenticated
-      USING (
-        accepted_at IS NULL
-        AND (
-          lower(email) = lower(NULLIF(btrim(coalesce(auth.jwt() ->> 'email', '')), ''))
-          OR EXISTS (
-            SELECT 1 FROM public.users u
-            WHERE u.id = auth.uid()
-              AND lower(u.email) = lower(organization_invitations.email)
-          )
+  DROP POLICY IF EXISTS organization_invitations_invitee_select ON public.organization_invitations;
+  CREATE POLICY organization_invitations_invitee_select
+    ON public.organization_invitations
+    FOR SELECT TO authenticated
+    USING (
+      accepted_at IS NULL
+      AND (
+        lower(email) = lower(NULLIF(btrim(coalesce(current_setting('request.jwt.claim.email', true), '')), ''))
+        OR EXISTS (
+          SELECT 1 FROM public.users u
+          WHERE u.id = auth.uid()
+            AND lower(u.email) = lower(organization_invitations.email)
         )
-      );
-  END IF;
+      )
+    );
 END
 $$;
