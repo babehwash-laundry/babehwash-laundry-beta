@@ -55,12 +55,12 @@ test.describe('Laundry ops E2E (staging credentials)', () => {
     await page.goto('/pos')
     await expect(page.getByText(/POS|Pelanggan|Layanan/i).first()).toBeVisible({ timeout: 20_000 })
 
-    await page.goto('/produksi')
+    await page.goto('/production')
     await expect(page.getByText(/Produksi|Antrian|Scan|Order/i).first()).toBeVisible({
       timeout: 20_000,
     })
 
-    await page.goto('/kurir')
+    await page.goto('/deliveries')
     await expect(page.getByText(/Kurir|Antar|Jemput|Tugas/i).first()).toBeVisible({
       timeout: 20_000,
     })

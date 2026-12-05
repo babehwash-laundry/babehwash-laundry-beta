@@ -24,17 +24,17 @@
 
 ### Wave 1 (Start Immediately)
 
-- [ ] [01-cicd-and-governance-sync.md](./01-cicd-and-governance-sync.md) - Sinkronkan workflow CI/CD, `lint:docs`, `.gitignore`, dan hapus `docs/SIMULATE_ISSUE_CLOSE.md`
+- [x] [01-cicd-and-governance-sync.md](./01-cicd-and-governance-sync.md) - Sinkronkan workflow CI/CD, `lint:docs`, `.gitignore`, dan hapus `docs/SIMULATE_ISSUE_CLOSE.md`
 
 ### Wave 2 (After Wave 1)
 
-- [ ] [02-api-auth-bff-and-audit-fixes.md](./02-api-auth-bff-and-audit-fixes.md) - ADR `0010`, migrasi Auth BFF ke `apps/api`, `writeAuditLog`, `invalidatePrincipalCache`, hapus manual JOIN & barrel `index.ts` (Depends on: `01`)
-- [ ] [03-web-thin-proxy-and-ui-fixes.md](./03-web-thin-proxy-and-ui-fixes.md) - Thin proxy `Cookie`/`Set-Cookie` + SSR, hapus barrel `index.ts`, rename `handle*`, teks UI `>= 14px`, route internal bahasa Inggris (Depends on: `01`)
-- [ ] [04-infra-workflows-and-docs.md](./04-infra-workflows-and-docs.md) - Sinkronkan `.env.example`, docs, `setup-infra.mjs`, serta perbaiki urutan `wrangler deploy` sebelum `wrangler secret bulk` (Depends on: `01`)
+- [x] [02-api-auth-bff-and-audit-fixes.md](./02-api-auth-bff-and-audit-fixes.md) - ADR `0010`, migrasi Auth BFF ke `apps/api`, `writeAuditLog`, `invalidatePrincipalCache`, hapus manual JOIN & barrel `index.ts` (Depends on: `01`)
+- [x] [03-web-thin-proxy-and-ui-fixes.md](./03-web-thin-proxy-and-ui-fixes.md) - Thin proxy `Cookie`/`Set-Cookie` + SSR, hapus barrel `index.ts`, rename `handle*`, teks UI `>= 14px`, route internal bahasa Inggris (Depends on: `01`)
+- [x] [04-infra-workflows-and-docs.md](./04-infra-workflows-and-docs.md) - Sinkronkan `.env.example`, docs, `setup-infra.mjs`, serta perbaiki urutan `wrangler deploy` sebelum `wrangler secret bulk` (Depends on: `01`)
 
 ### Wave 3 (After Wave 2)
 
-- [ ] [05-e2e-verification-and-gate.md](./05-e2e-verification-and-gate.md) - Jalankan seluruh quality gate (`lint`, `lint:tw`, `lint:docs`, `format:check`, `typecheck`, `test`, `build`) dan dry-run Worker (Depends on: `02`, `03`, `04`)
+- [x] [05-e2e-verification-and-gate.md](./05-e2e-verification-and-gate.md) - Jalankan seluruh quality gate (`lint`, `lint:tw`, `lint:docs`, `format:check`, `typecheck`, `test`, `build`) dan dry-run Worker (Depends on: `02`, `03`, `04`)
 
 ## Cross-Task Conflict & Semantic Audit
 
