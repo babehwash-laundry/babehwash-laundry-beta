@@ -183,6 +183,31 @@ export const memberships = pgTable(
   ],
 )
 
+export const organizationInvitations = pgTable(
+  'organization_invitations',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    organizationId: uuid('organization_id')
+      .notNull()
+      .references(() => organizations.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    role: appRole('role').notNull(),
+    invitedBy: uuid('invited_by').references(() => users.id, { onDelete: 'set null' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('organization_invitations_token_hash_unique').on(table.tokenHash),
+    uniqueIndex('organization_invitations_org_email_pending_unique')
+      .on(table.organizationId, table.email)
+      .where(sql`${table.acceptedAt} is null`),
+    index('organization_invitations_org_idx').on(table.organizationId),
+    index('organization_invitations_email_idx').on(table.email),
+  ],
+)
+
 export const auditLogs = pgTable(
   'audit_logs',
   {
@@ -650,6 +675,7 @@ export const organizationsRelations = relations(organizations, ({ one, many }) =
     relationName: 'organizations_updated_by',
   }),
   memberships: many(memberships),
+  organizationInvitations: many(organizationInvitations),
   auditLogs: many(auditLogs),
   outlets: many(outlets),
   services: many(services),
@@ -675,6 +701,9 @@ export const usersRelations = relations(users, ({ one, many }) => ({
     relationName: 'users_updated_by',
   }),
   memberships: many(memberships),
+  organizationInvitations: many(organizationInvitations, {
+    relationName: 'organization_invitations_invited_by',
+  }),
   auditLogs: many(auditLogs, { relationName: 'audit_logs_actor' }),
 }))
 
@@ -713,6 +742,18 @@ export const membershipsRelations = relations(memberships, ({ one }) => ({
     fields: [memberships.updatedBy],
     references: [users.id],
     relationName: 'memberships_updated_by',
+  }),
+}))
+
+export const organizationInvitationsRelations = relations(organizationInvitations, ({ one }) => ({
+  organization: one(organizations, {
+    fields: [organizationInvitations.organizationId],
+    references: [organizations.id],
+  }),
+  invitedByUser: one(users, {
+    fields: [organizationInvitations.invitedBy],
+    references: [users.id],
+    relationName: 'organization_invitations_invited_by',
   }),
 }))
 
@@ -950,6 +991,7 @@ const dbSchemaEntries = {
   users,
   outlets,
   memberships,
+  organizationInvitations,
   auditLogs,
   services,
   perfumes,
@@ -971,6 +1013,7 @@ const dbSchemaEntries = {
   usersRelations,
   outletsRelations,
   membershipsRelations,
+  organizationInvitationsRelations,
   auditLogsRelations,
   servicesRelations,
   perfumesRelations,
@@ -1005,6 +1048,8 @@ export type UserRowDTO = typeof users.$inferSelect
 export type CreateUserRowDTO = typeof users.$inferInsert
 export type MembershipRowDTO = typeof memberships.$inferSelect
 export type CreateMembershipRowDTO = typeof memberships.$inferInsert
+export type OrganizationInvitationRowDTO = typeof organizationInvitations.$inferSelect
+export type CreateOrganizationInvitationRowDTO = typeof organizationInvitations.$inferInsert
 export type AuditLogRowDTO = typeof auditLogs.$inferSelect
 export type CreateAuditLogRowDTO = typeof auditLogs.$inferInsert
 export type OutletRowDTO = typeof outlets.$inferSelect
