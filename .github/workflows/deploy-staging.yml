@@ -20,19 +20,11 @@ jobs:
   deploy:
     name: Build & Deploy Staging Workers
     runs-on: ubuntu-latest
+    environment: staging
+    timeout-minutes: 20
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .node-version
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Validate required secrets
         id: mode
@@ -69,8 +61,8 @@ jobs:
 
           echo "mode=live" >> "$GITHUB_OUTPUT"
 
-      - name: Install
-        run: bun install --frozen-lockfile
+      - name: Setup Toolchain
+        uses: ./.github/actions/setup-toolchain
 
       - name: Build packages
         env:
@@ -94,6 +86,7 @@ jobs:
           bun run db:migrate
 
       - name: Deploy Cloudflare Workers
+        id: deploy_workers
         env:
           CLOUDFLARE_ENV: staging
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -105,15 +98,15 @@ jobs:
 
           if [ "${{ steps.mode.outputs.mode }}" = "live" ]; then
             echo "Deploying @babehwash-laundry-beta/api (babehwash-laundry-beta-api-staging)..."
-            bun --cwd apps/api wrangler deploy --env staging
+            (cd apps/api && bunx wrangler deploy --env staging)
 
             echo "Deploying @babehwash-laundry-beta/web (babehwash-laundry-beta-web-staging)..."
-            bun --cwd apps/web wrangler deploy --env staging
+            (cd apps/web && bunx wrangler deploy --env staging)
 
             # Secrets require an existing Worker; batch-sync in one call to the API Worker.
             echo "Syncing API Worker secrets (SUPABASE_URL + SUPABASE_PUBLISHABLE_KEY)..."
             node -e "process.stdout.write(JSON.stringify({ SUPABASE_URL: process.env.STAGING_SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY: process.env.STAGING_SUPABASE_PUBLISHABLE_KEY }))" \
-              | bun --cwd apps/api wrangler secret bulk --env staging
+              | (cd apps/api && bunx wrangler secret bulk --env staging)
 
             {
               echo "## Cloudflare Staging Deploy Summary"
@@ -126,8 +119,8 @@ jobs:
             } >> "$GITHUB_STEP_SUMMARY"
           else
             echo "Cloudflare credentials not configured; running staging dry-run bundle verification."
-            bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
-            bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+            (cd apps/api && bunx wrangler deploy --env staging --dry-run --outdir dist)
+            (cd apps/web && bunx wrangler deploy --env staging --dry-run --outdir dist)
 
             {
               echo "## Cloudflare Staging Deploy Summary"
@@ -142,4 +135,50 @@ jobs:
               echo "3. \`STAGING_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` (format \`sb_publishable_...\`) — diinjeksikan ke **API Worker** (\`apps/api\`) via \`wrangler secret bulk\`, **bukan** ke \`apps/web\` atau sebagai build var Vite."
               echo "4. *(Opsional)* \`STAGING_MIGRATE_DATABASE_URL\` (wajib jika \`ENABLE_DB_MIGRATE=true\`) dan Variable \`STAGING_VITE_API_URL\`."
             } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Post-deployment health check
+        if: steps.mode.outputs.mode == 'live'
+        env:
+          HEALTHCHECK_URL: ${{ vars.STAGING_HEALTHCHECK_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${HEALTHCHECK_URL:-}" ]; then
+            echo "::notice::STAGING_HEALTHCHECK_URL is not set; skipping post-deployment smoke check. Set vars.STAGING_HEALTHCHECK_URL to enable automated health checks and rollback on failure."
+            exit 0
+          fi
+
+          echo "Running post-deployment health check against ${HEALTHCHECK_URL}..."
+          curl -fsS --retry 5 --retry-delay 5 --retry-connrefused "${HEALTHCHECK_URL}"
+          echo "Staging health check passed."
+
+      - name: Rollback staging Workers on failure
+        if: failure() && steps.mode.outputs.mode == 'live' && steps.deploy_workers.outcome == 'success'
+        env:
+          CLOUDFLARE_ENV: staging
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -uo pipefail
+          api_status=0
+          web_status=0
+
+          echo "Rolling back @babehwash-laundry-beta/api (babehwash-laundry-beta-api-staging)..."
+          (cd apps/api && bunx wrangler rollback --env staging --yes) || api_status=$?
+
+          echo "Rolling back @babehwash-laundry-beta/web (babehwash-laundry-beta-web-staging)..."
+          (cd apps/web && bunx wrangler rollback --env staging --yes) || web_status=$?
+
+          {
+            echo "### Automated Staging Rollback"
+            echo ""
+            if [ "${api_status}" -eq 0 ] && [ "${web_status}" -eq 0 ]; then
+              echo "- **Status**: Rolled back \`babehwash-laundry-beta-api-staging\` and \`babehwash-laundry-beta-web-staging\` after post-deploy failure."
+            else
+              echo "- **Status**: Rollback attempted after post-deploy failure (\`apps/api\` exit=${api_status}, \`apps/web\` exit=${web_status})."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "${api_status}" -ne 0 ] || [ "${web_status}" -ne 0 ]; then
+            exit 1
           fi

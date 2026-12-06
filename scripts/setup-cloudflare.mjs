@@ -13,6 +13,8 @@ import { join, resolve } from 'node:path'
 import readline from 'node:readline'
 import { pathToFileURL } from 'node:url'
 
+import { formatResponsivePrompt } from './setup-infra.mjs'
+
 const PLACEHOLDER_PATTERN = /REPLACE_WITH_/i
 
 const C = {
@@ -275,24 +277,34 @@ export function withCanonicalTty(rl, fn) {
   }
 }
 
+function askResponsive(rl, question, suffix, plainSuffix) {
+  const { header, prompt } = formatResponsivePrompt(
+    question,
+    suffix,
+    process.stdout.columns || 80,
+    { plainSuffix },
+  )
+  if (header) process.stdout.write(header)
+  return new Promise((resolveAnswer) => rl.question(prompt, resolveAnswer))
+}
+
 function promptText(rl, question, defaultValue = '') {
   const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question}${suffix}: `, (answer) => {
-      resolveAnswer(answer.trim() || defaultValue)
-    })
-  })
+  const plainSuffix = defaultValue ? ` (${defaultValue})` : ''
+  return askResponsive(rl, question, suffix, plainSuffix).then(
+    (answer) => answer.trim() || defaultValue,
+  )
 }
 
 function promptConfirm(rl, question, defaultYes = true) {
   const hint = defaultYes ? 'Y/n' : 'y/N'
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question} ${C.dim}(${hint})${C.reset}: `, (answer) => {
+  return askResponsive(rl, question, ` ${C.dim}(${hint})${C.reset}`, ` (${hint})`).then(
+    (answer) => {
       const normalized = answer.trim().toLowerCase()
-      if (!normalized) return resolveAnswer(defaultYes)
-      resolveAnswer(normalized === 'y' || normalized === 'yes')
-    })
-  })
+      if (!normalized) return defaultYes
+      return normalized === 'y' || normalized === 'yes'
+    },
+  )
 }
 
 function resolveWranglerRunner(rootDir) {

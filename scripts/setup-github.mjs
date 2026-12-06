@@ -3,8 +3,8 @@
  * Self-service interactive GitHub SSH & full-access `gh auth` setup CLI.
  *
  * Run directly in your own terminal so credentials & SSH keys stay local:
- *   - `setup:github`         : interactive gh auth, full-access scopes, SSH key, ssh-agent, remote origin, ruleset
- *   - `setup:github protect` : apply/update best-practice GitHub Ruleset on `main` & `staging`
+ *   - `setup:github`         : interactive gh auth, full-access scopes, SSH key, ssh-agent, remote origin, ruleset & environments
+ *   - `setup:github protect` : apply/update best-practice GitHub Ruleset & Environments on `main` & `staging`
  *   - `setup:github check`   : read-only readiness check (never prints tokens or private keys)
  */
 
@@ -14,6 +14,8 @@ import { homedir, hostname } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import readline from 'node:readline'
 import { pathToFileURL } from 'node:url'
+
+import { formatResponsivePrompt } from './setup-infra.mjs'
 
 export const FULL_ACCESS_SCOPES = [
   'repo',
@@ -27,6 +29,10 @@ export const FULL_ACCESS_SCOPES = [
 
 export const DEFAULT_RULESET_NAME = 'Protect main & staging'
 export const DEFAULT_NO_DELETE_RULESET_NAME = 'Prevent deletion of main & staging'
+export const DEFAULT_ENVIRONMENTS = [
+  { name: 'staging', branch: 'staging' },
+  { name: 'production', branch: 'main' },
+]
 
 const C = {
   reset: '\x1b[0m',
@@ -296,34 +302,79 @@ export function inspectGithubSetupState({ ghStatusOutput, remoteUrl }) {
 }
 
 /**
- * Extract job `name:` values under `jobs:` from `.github/workflows/ci.yml`.
+ * Extract unconditional job `name:` values under `jobs:` from `.github/workflows/ci.yml`.
+ * Jobs with a job-level `if:` condition (e.g. PR-only `Branch Policy`) are skipped so
+ * rulesets only require checks that run on every PR/push.
  */
 export function detectCiCheckContexts(workflowYaml) {
   if (!workflowYaml) return []
   const contexts = []
   const seen = new Set()
   let inJobs = false
+  let jobIndent = null
+  let propIndent = null
+  let currentJob = null
+
+  const flushJob = () => {
+    if (!currentJob || currentJob.hasIf || !currentJob.name) return
+    if (!seen.has(currentJob.name)) {
+      seen.add(currentJob.name)
+      contexts.push(currentJob.name)
+    }
+  }
 
   for (const rawLine of workflowYaml.split(/\r?\n/)) {
-    if (/^jobs\s*:\s*$/.test(rawLine)) {
+    if (/^jobs\s*:\s*(?:#.*)?$/.test(rawLine)) {
       inJobs = true
-      continue
-    }
-    if (inJobs && /^\S/.test(rawLine) && !rawLine.trim().startsWith('#')) {
-      inJobs = false
+      jobIndent = null
+      propIndent = null
+      currentJob = null
       continue
     }
     if (!inJobs) continue
 
-    const jobNameMatch = rawLine.match(/^ {4}name:\s*(.+)$/)
-    if (!jobNameMatch) continue
-    const cleaned = jobNameMatch[1].trim().replace(/^['"]|['"]$/g, '')
-    if (cleaned && !seen.has(cleaned)) {
-      seen.add(cleaned)
-      contexts.push(cleaned)
+    const trimmed = rawLine.trim()
+    if (!trimmed || trimmed.startsWith('#')) continue
+
+    if (/^\S/.test(rawLine)) {
+      flushJob()
+      currentJob = null
+      inJobs = false
+      continue
+    }
+
+    const indent = rawLine.match(/^ */)[0].length
+    if (jobIndent === null) {
+      jobIndent = indent
+    }
+
+    if (indent === jobIndent) {
+      flushJob()
+      currentJob = /^[A-Za-z0-9_.-]+\s*:/.test(trimmed) ? { name: '', hasIf: false } : null
+      propIndent = null
+      continue
+    }
+
+    if (!currentJob) continue
+
+    if (propIndent === null && indent > jobIndent) {
+      propIndent = indent
+    }
+
+    if (indent !== propIndent) continue
+
+    if (/^if\s*:/.test(trimmed)) {
+      currentJob.hasIf = true
+      continue
+    }
+
+    const jobNameMatch = trimmed.match(/^name\s*:\s*(.+)$/)
+    if (jobNameMatch) {
+      currentJob.name = jobNameMatch[1].trim().replace(/^['"]|['"]$/g, '')
     }
   }
 
+  flushJob()
   return contexts
 }
 
@@ -364,7 +415,7 @@ export function buildNoDeleteRulesetPayload({
 export function buildBranchProtectionRulesetPayload({
   name = DEFAULT_RULESET_NAME,
   branches = ['main', 'staging'],
-  requiredApprovals = 1,
+  requiredApprovals = 0,
   ciCheckContexts = [],
 } = {}) {
   const rules = [
@@ -428,6 +479,40 @@ export function classifyRulesetApiError(errorOutput) {
   return 'api_error'
 }
 
+/**
+ * Build GitHub Environment and deployment branch-policy payloads for `staging` and `production`.
+ */
+export function buildEnvironmentPayloads(environments = DEFAULT_ENVIRONMENTS) {
+  return environments.map(({ name, branch }) => ({
+    name,
+    branch,
+    environmentPayload: {
+      deployment_branch_policy: {
+        protected_branches: false,
+        custom_branch_policies: true,
+      },
+    },
+    branchPolicyPayload: {
+      name: branch,
+      type: 'branch',
+    },
+  }))
+}
+
+/**
+ * Classify GitHub Environment API errors into plan restrictions (403/422) vs hard API errors.
+ */
+export function classifyEnvironmentApiError(errorOutput) {
+  if (
+    /upgrade to github pro|not available on your plan|make this repository public|HTTP 403|HTTP 422|\b403\b|\b422\b/i.test(
+      errorOutput || '',
+    )
+  ) {
+    return 'plan_restricted'
+  }
+  return 'api_error'
+}
+
 // ---------------------------------------------------------------------------
 // Interactive Terminal & Tooling Helpers
 // ---------------------------------------------------------------------------
@@ -456,33 +541,120 @@ export function withCanonicalTty(rl, fn) {
   }
 }
 
+export function resolveActiveAccountGitEmail(username, run = runCmd, rootDir = process.cwd()) {
+  const emailsRes = run('gh', ['api', 'user/emails'], { cwd: rootDir })
+  if (emailsRes.status === 0 && emailsRes.stdout) {
+    try {
+      const emails = JSON.parse(emailsRes.stdout)
+      if (Array.isArray(emails) && emails.length > 0) {
+        const primary =
+          emails.find((entry) => entry && entry.primary && entry.email) ||
+          emails.find((entry) => entry && entry.verified && entry.email) ||
+          emails.find((entry) => entry && entry.email)
+        if (primary?.email) return primary.email
+      }
+    } catch {
+      // Fall through to user profile lookup
+    }
+  }
+
+  const userRes = run('gh', ['api', 'user'], { cwd: rootDir })
+  if (userRes.status === 0 && userRes.stdout) {
+    try {
+      const user = JSON.parse(userRes.stdout)
+      const login = user?.login || username
+      if (user?.id && login) {
+        return `${user.id}+${login}@users.noreply.github.com`
+      }
+    } catch {
+      // Fall through to noreply fallback
+    }
+  }
+
+  return `${username}@users.noreply.github.com`
+}
+
+export function resolveLocalGitIdentityDefaults({
+  localName = '',
+  localEmail = '',
+  activeUsername,
+  activeEmail = '',
+}) {
+  const trimmedName = localName.trim()
+  const trimmedEmail = localEmail.trim()
+  const defaultName = trimmedName || activeUsername
+  const defaultEmail =
+    trimmedEmail || activeEmail.trim() || `${activeUsername}@users.noreply.github.com`
+  const shouldPromptDefault =
+    !trimmedName || !trimmedEmail || trimmedName.toLowerCase() !== activeUsername.toLowerCase()
+
+  return { defaultName, defaultEmail, shouldPromptDefault }
+}
+
+function askResponsive(rl, question, suffix, plainSuffix) {
+  const { header, prompt } = formatResponsivePrompt(
+    question,
+    suffix,
+    process.stdout.columns || 80,
+    { plainSuffix },
+  )
+  if (header) process.stdout.write(header)
+  return new Promise((resolveAnswer) => rl.question(prompt, resolveAnswer))
+}
+
 function promptText(rl, question, defaultValue = '') {
   const suffix = defaultValue ? ` ${C.dim}(${defaultValue})${C.reset}` : ''
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question}${suffix}: `, (answer) => {
-      resolveAnswer(answer.trim() || defaultValue)
-    })
-  })
+  const plainSuffix = defaultValue ? ` (${defaultValue})` : ''
+  return askResponsive(rl, question, suffix, plainSuffix).then(
+    (answer) => answer.trim() || defaultValue,
+  )
 }
 
 function promptConfirm(rl, question, defaultYes = true) {
   const hint = defaultYes ? 'Y/n' : 'y/N'
-  return new Promise((resolveAnswer) => {
-    rl.question(`${question} ${C.dim}(${hint})${C.reset}: `, (answer) => {
+  return askResponsive(rl, question, ` ${C.dim}(${hint})${C.reset}`, ` (${hint})`).then(
+    (answer) => {
       const normalized = answer.trim().toLowerCase()
-      if (!normalized) return resolveAnswer(defaultYes)
-      resolveAnswer(normalized === 'y' || normalized === 'yes')
-    })
-  })
+      if (!normalized) return defaultYes
+      return normalized === 'y' || normalized === 'yes'
+    },
+  )
 }
 
+// Per-process GitHub token for the chosen account. Never mutates ~/.config/gh/hosts.yml
+// (never switches the global gh account), so parallel workspaces cannot race on the active gh account.
+let selectedGhToken = ''
+
 function runCmd(cmd, args, { cwd = process.cwd(), inherit = false, input } = {}) {
+  const env = { ...process.env }
+  if (cmd === 'gh' && selectedGhToken) env.GH_TOKEN = selectedGhToken
   return spawnSync(cmd, args, {
     cwd,
+    env,
     input,
     encoding: 'utf8',
     stdio: inherit ? 'inherit' : 'pipe',
   })
+}
+
+function ghApiRequest(rootDir, { method = 'GET', endpoint, payload, run = runCmd }) {
+  const args = ['api']
+  if (method && method !== 'GET') {
+    args.push('--method', method)
+  }
+  args.push(
+    '-H',
+    'Accept: application/vnd.github+json',
+    '-H',
+    'X-GitHub-Api-Version: 2022-11-28',
+    endpoint,
+  )
+  const options = { cwd: rootDir }
+  if (payload !== undefined) {
+    args.push('--input', '-')
+    options.input = JSON.stringify(payload)
+  }
+  return run('gh', args, options)
 }
 
 function readCiCheckContexts(rootDir) {
@@ -492,23 +664,11 @@ function readCiCheckContexts(rootDir) {
 }
 
 function applyRepositoryBranchCleanupSettings(rootDir, { owner, repo }) {
-  const payload = buildRepositorySettingsPayload()
-  const patchRes = runCmd(
-    'gh',
-    [
-      'api',
-      '--method',
-      'PATCH',
-      '-H',
-      'Accept: application/vnd.github+json',
-      '-H',
-      'X-GitHub-Api-Version: 2022-11-28',
-      `/repos/${owner}/${repo}`,
-      '--input',
-      '-',
-    ],
-    { cwd: rootDir, input: JSON.stringify(payload) },
-  )
+  const patchRes = ghApiRequest(rootDir, {
+    method: 'PATCH',
+    endpoint: `/repos/${owner}/${repo}`,
+    payload: buildRepositorySettingsPayload(),
+  })
 
   if (patchRes.status !== 0) {
     const errText = `${patchRes.stderr || ''}\n${patchRes.stdout || ''}`.trim()
@@ -529,22 +689,7 @@ function upsertRepositoryRuleset(rootDir, { owner, repo, existingRulesets, paylo
     ? `/repos/${owner}/${repo}/rulesets/${existing.id}`
     : `/repos/${owner}/${repo}/rulesets`
 
-  const saveRes = runCmd(
-    'gh',
-    [
-      'api',
-      '--method',
-      method,
-      '-H',
-      'Accept: application/vnd.github+json',
-      '-H',
-      'X-GitHub-Api-Version: 2022-11-28',
-      endpoint,
-      '--input',
-      '-',
-    ],
-    { cwd: rootDir, input: JSON.stringify(payload) },
-  )
+  const saveRes = ghApiRequest(rootDir, { method, endpoint, payload })
 
   if (saveRes.status !== 0) {
     const errText = `${saveRes.stderr || ''}\n${saveRes.stdout || ''}`.trim()
@@ -564,19 +709,14 @@ function upsertRepositoryRuleset(rootDir, { owner, repo, existingRulesets, paylo
   return { status, message: '' }
 }
 
-function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = [] }) {
-  const listRes = runCmd(
-    'gh',
-    [
-      'api',
-      '-H',
-      'Accept: application/vnd.github+json',
-      '-H',
-      'X-GitHub-Api-Version: 2022-11-28',
-      `/repos/${owner}/${repo}/rulesets`,
-    ],
-    { cwd: rootDir },
-  )
+function applyBranchProtectionRuleset(
+  rootDir,
+  { owner, repo, ciCheckContexts = [], requiredApprovals = 0 },
+) {
+  const listRes = ghApiRequest(rootDir, {
+    method: 'GET',
+    endpoint: `/repos/${owner}/${repo}/rulesets`,
+  })
 
   if (listRes.status !== 0) {
     const errText = `${listRes.stderr || ''}\n${listRes.stdout || ''}`.trim()
@@ -613,9 +753,198 @@ function applyBranchProtectionRuleset(rootDir, { owner, repo, ciCheckContexts = 
     owner,
     repo,
     existingRulesets,
-    payload: buildBranchProtectionRulesetPayload({ ciCheckContexts }),
+    payload: buildBranchProtectionRulesetPayload({ ciCheckContexts, requiredApprovals }),
     detail: ciDetail,
   })
+}
+
+function parseBranchPoliciesResponse(stdout) {
+  try {
+    const parsed = JSON.parse(stdout || '{}')
+    if (Array.isArray(parsed?.branch_policies)) return parsed.branch_policies
+    if (Array.isArray(parsed)) return parsed
+  } catch {
+    // Ignore malformed JSON and treat as empty policy list
+  }
+  return []
+}
+
+function ensureSingleGitHubEnvironment(rootDir, { owner, repo, env, run, log }) {
+  const envEndpoint = `/repos/${owner}/${repo}/environments/${env.name}`
+  const policiesEndpoint = `${envEndpoint}/deployment-branch-policies`
+
+  const handlePlanOrError = (
+    res,
+    { allowBareEnvFallback = false, environmentCreated = true } = {},
+  ) => {
+    const errText = `${res.stderr || ''}\n${res.stdout || ''}`.trim()
+    if (classifyEnvironmentApiError(errText) !== 'plan_restricted') {
+      return { name: env.name, branch: env.branch, status: 'error', message: errText }
+    }
+
+    let created = environmentCreated
+    if (allowBareEnvFallback) {
+      const fallbackRes = ghApiRequest(rootDir, {
+        method: 'PUT',
+        endpoint: envEndpoint,
+        payload: {},
+        run,
+      })
+      created = fallbackRes.status === 0
+    }
+
+    log(
+      `${C.yellow}Environment protection skipped (${env.name}):${C.reset} ${
+        created ? 'environment created without branch restriction because ' : ''
+      }custom deployment branch policies on private repositories require GitHub Pro, Team, or Enterprise (or a public repository).`,
+    )
+    return {
+      name: env.name,
+      branch: env.branch,
+      status: 'skipped_plan',
+      environmentCreated: created,
+      message: errText,
+    }
+  }
+
+  const putRes = ghApiRequest(rootDir, {
+    method: 'PUT',
+    endpoint: envEndpoint,
+    payload: env.environmentPayload,
+    run,
+  })
+  if (putRes.status !== 0) {
+    return handlePlanOrError(putRes, { allowBareEnvFallback: true })
+  }
+
+  const listRes = ghApiRequest(rootDir, {
+    method: 'GET',
+    endpoint: policiesEndpoint,
+    run,
+  })
+  if (listRes.status !== 0) {
+    return handlePlanOrError(listRes)
+  }
+
+  const existingPolicies = parseBranchPoliciesResponse(listRes.stdout)
+  const hasPolicy = existingPolicies.some(
+    (policy) => policy?.name === env.branch && (!policy?.type || policy.type === 'branch'),
+  )
+  if (hasPolicy) {
+    log(
+      `${C.green}Environment ready:${C.reset} "${env.name}" on ${owner}/${repo} (branch policy: ${env.branch})`,
+    )
+    return { name: env.name, branch: env.branch, status: 'unchanged' }
+  }
+
+  const postRes = ghApiRequest(rootDir, {
+    method: 'POST',
+    endpoint: policiesEndpoint,
+    payload: env.branchPolicyPayload,
+    run,
+  })
+  if (postRes.status !== 0) {
+    return handlePlanOrError(postRes)
+  }
+
+  log(
+    `${C.green}Environment configured:${C.reset} "${env.name}" on ${owner}/${repo} (branch policy: ${env.branch})`,
+  )
+  return { name: env.name, branch: env.branch, status: 'configured' }
+}
+
+/**
+ * Idempotently create/update `staging` and `production` GitHub Environments with custom
+ * branch deployment policies (`staging` -> `staging`, `production` -> `main`), handling
+ * plan-restricted 403/422 responses gracefully without failing setup.
+ */
+export function ensureGitHubEnvironments(
+  rootDir,
+  { owner, repo, environments = DEFAULT_ENVIRONMENTS } = {},
+  run = runCmd,
+  log = console.log,
+) {
+  if (!owner || !repo) {
+    return {
+      status: 'error',
+      environments: [],
+      message: 'Repository owner and name are required.',
+    }
+  }
+
+  const results = []
+  for (const env of buildEnvironmentPayloads(environments)) {
+    const envResult = ensureSingleGitHubEnvironment(rootDir, { owner, repo, env, run, log })
+    results.push(envResult)
+    if (envResult.status === 'error') {
+      return { status: 'error', environments: results, message: envResult.message }
+    }
+  }
+
+  const prodResult = results.find((r) => r.name === 'production')
+  if (prodResult) {
+    const envSettingsUrl = `https://github.com/${owner}/${repo}/settings/environments`
+    if (prodResult.status === 'skipped_plan') {
+      log(
+        `${C.yellow}Next step (production):${C.reset} Upgrade to GitHub Pro, Team, or Enterprise (or make the repo public), then enable Required Reviewers and restrict deployment branches to \`${prodResult.branch}\` at ${envSettingsUrl}`,
+      )
+    } else {
+      log(
+        `${C.cyan}Next step (production):${C.reset} Enable Required Reviewers in GitHub Settings -> Environments -> production (${envSettingsUrl}) to require manual approval before production deployments.`,
+      )
+    }
+  }
+
+  const hasSkippedPlan = results.some((r) => r.status === 'skipped_plan')
+  return {
+    status: hasSkippedPlan ? 'skipped_plan' : 'configured',
+    environments: results,
+    message: '',
+  }
+}
+
+/**
+ * Ensure local `main` and `staging` branches exist and are pushed to `origin`, so the first
+ * `staging -> main` release PR works immediately. Never force-pushes or rewrites existing refs.
+ * `run` is injectable for tests.
+ */
+export function ensureInitialBranches(rootDir, run = runCmd, log = console.log) {
+  const result = { created: [], pushed: [], skipped: false }
+  const hasCommit = run('git', ['rev-parse', '--verify', 'HEAD'], { cwd: rootDir }).status === 0
+  if (!hasCommit) {
+    log(
+      `${C.yellow}No commits yet:${C.reset} commit once, then re-run \`setup:github\` to create and push \`main\` + \`staging\`.`,
+    )
+    result.skipped = true
+    return result
+  }
+  for (const branch of ['main', 'staging']) {
+    const exists =
+      run('git', ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`], { cwd: rootDir })
+        .status === 0
+    if (!exists) {
+      const res = run('git', ['branch', branch, 'HEAD'], { cwd: rootDir })
+      if (res.status === 0) {
+        result.created.push(branch)
+        log(`${C.green}Created local branch:${C.reset} ${branch}`)
+      } else {
+        log(`${C.yellow}Could not create ${branch}:${C.reset} ${(res.stderr || '').trim()}`)
+        continue
+      }
+    }
+    const remoteHas = run('git', ['ls-remote', '--exit-code', '--heads', 'origin', branch], {
+      cwd: rootDir,
+    })
+    if (remoteHas.status === 0) continue
+    const push = run('git', ['push', '-u', 'origin', `${branch}:${branch}`], { cwd: rootDir })
+    if (push.status === 0) {
+      result.pushed.push(branch)
+      log(`${C.green}Pushed branch to origin:${C.reset} ${branch}`)
+    } else {
+      log(`${C.yellow}Could not push ${branch}:${C.reset} ${(push.stderr || '').trim()}`)
+    }
+  }
+  return result
 }
 
 function getGhStatusOutput() {
@@ -677,6 +1006,7 @@ async function runInteractiveSetup(rootDir) {
     // Step B: Account selection / login & full-access scopes
     let accounts = parseGhAuthStatus(getGhStatusOutput())
     let activeAccount = null
+    let chosenUsername = ''
 
     if (accounts.length > 0) {
       console.log(`${C.bold}Existing GitHub CLI accounts:${C.reset}`)
@@ -692,15 +1022,24 @@ async function runInteractiveSetup(rootDir) {
 
       if (choice >= 1 && choice <= accounts.length) {
         const chosen = accounts[choice - 1]
+        chosenUsername = chosen.username
         if (!chosen.active) {
-          const sw = withCanonicalTty(rl, () =>
-            runCmd('gh', ['auth', 'switch', '--user', chosen.username], {
-              inherit: true,
-            }),
-          )
-          if (sw.status !== 0) {
-            throw new Error(`Failed to switch gh account to ${chosen.username}.`)
+          const tokenRes = runCmd('gh', [
+            'auth',
+            'token',
+            '--hostname',
+            'github.com',
+            '--user',
+            chosen.username,
+          ])
+          const token = (tokenRes.stdout || '').trim()
+          if (tokenRes.status !== 0 || !token) {
+            throw new Error(`Failed to read gh token for ${chosen.username}.`)
           }
+          selectedGhToken = token
+          console.log(
+            `${C.green}Using gh account ${chosen.username} for this run (global gh state untouched).${C.reset}`,
+          )
         }
       } else {
         const loginRes = withCanonicalTty(rl, () =>
@@ -749,7 +1088,9 @@ async function runInteractiveSetup(rootDir) {
     }
 
     accounts = parseGhAuthStatus(getGhStatusOutput())
-    activeAccount = accounts.find((a) => a.active)
+    activeAccount =
+      (chosenUsername && accounts.find((a) => a.username === chosenUsername)) ||
+      accounts.find((a) => a.active)
     if (!activeAccount) {
       throw new Error('Could not determine active GitHub account after login.')
     }
@@ -761,7 +1102,11 @@ async function runInteractiveSetup(rootDir) {
         `\nActive account "${activeAccount.username}" is missing full-access scopes (${missingScopes.join(', ')}). Refresh now?`,
         true,
       )
-      if (doRefresh) {
+      if (doRefresh && selectedGhToken) {
+        console.log(
+          `${C.yellow}Run \`gh auth refresh -h github.com -s ${FULL_ACCESS_SCOPES.join(',')}\` after making ${activeAccount.username} the active gh account; skipped to keep global gh state untouched.${C.reset}`,
+        )
+      } else if (doRefresh) {
         withCanonicalTty(rl, () =>
           runCmd(
             'gh',
@@ -886,7 +1231,7 @@ async function runInteractiveSetup(rootDir) {
         const action = await promptText(
           rl,
           '\nNo `origin` remote found. [1 = Create new GitHub repo, 2 = Connect existing repo, 3 = Skip]',
-          '3',
+          '1',
         )
         if (action === '1') {
           const defaultRepoName = rootDir.split('/').pop() || 'my-app'
@@ -953,24 +1298,30 @@ async function runInteractiveSetup(rootDir) {
         }
       }
 
+      const localName = (
+        runCmd('git', ['config', '--local', 'user.name'], { cwd: rootDir }).stdout || ''
+      ).trim()
+      const localEmail = (
+        runCmd('git', ['config', '--local', 'user.email'], { cwd: rootDir }).stdout || ''
+      ).trim()
+      const activeEmail = localEmail
+        ? ''
+        : resolveActiveAccountGitEmail(activeAccount.username, runCmd, rootDir)
+      const { defaultName, defaultEmail, shouldPromptDefault } = resolveLocalGitIdentityDefaults({
+        localName,
+        localEmail,
+        activeUsername: activeAccount.username,
+        activeEmail,
+      })
+
       const setLocalIdentity = await promptConfirm(
         rl,
         'Configure repo-local git user.name and user.email?',
-        false,
+        shouldPromptDefault,
       )
       if (setLocalIdentity) {
-        const currentName = (
-          runCmd('git', ['config', 'user.name'], { cwd: rootDir }).stdout || ''
-        ).trim()
-        const currentEmail = (
-          runCmd('git', ['config', 'user.email'], { cwd: rootDir }).stdout || ''
-        ).trim()
-        const gitName = await promptText(rl, 'git user.name', currentName || activeAccount.username)
-        const gitEmail = await promptText(
-          rl,
-          'git user.email',
-          currentEmail || `${activeAccount.username}@users.noreply.github.com`,
-        )
+        const gitName = await promptText(rl, 'git user.name', defaultName)
+        const gitEmail = await promptText(rl, 'git user.email', defaultEmail)
         runCmd('git', ['config', '--local', 'user.name', gitName], { cwd: rootDir })
         runCmd('git', ['config', '--local', 'user.email', gitEmail], { cwd: rootDir })
         console.log(`${C.green}Updated repo-local git identity.${C.reset}`)
@@ -978,6 +1329,7 @@ async function runInteractiveSetup(rootDir) {
 
       const finalOrigin = parseGitRemoteRepo(getOriginRemoteUrl(rootDir))
       if (finalOrigin) {
+        ensureInitialBranches(rootDir)
         const cleanupRes = applyRepositoryBranchCleanupSettings(rootDir, {
           owner: finalOrigin.owner,
           repo: finalOrigin.repo,
@@ -993,14 +1345,34 @@ async function runInteractiveSetup(rootDir) {
         )
         if (protectBranches) {
           const ciCheckContexts = readCiCheckContexts(rootDir)
+          const needsTeamReview = await promptConfirm(
+            rl,
+            'Require >= 1 approving review per PR (team collaboration)? Solo maintainers should keep No.',
+            false,
+          )
+          const requiredApprovals = needsTeamReview
+            ? Math.max(
+                1,
+                Number.parseInt(await promptText(rl, 'Required approving reviews', '1'), 10) || 1,
+              )
+            : 0
           const res = applyBranchProtectionRuleset(rootDir, {
             owner: finalOrigin.owner,
             repo: finalOrigin.repo,
             ciCheckContexts,
+            requiredApprovals,
           })
           if (res.status === 'error') {
             console.log(`${C.yellow}Ruleset warning:${C.reset} ${res.message}`)
           }
+        }
+
+        const envRes = ensureGitHubEnvironments(rootDir, {
+          owner: finalOrigin.owner,
+          repo: finalOrigin.repo,
+        })
+        if (envRes.status === 'error') {
+          console.log(`${C.yellow}Environments warning:${C.reset} ${envRes.message}`)
         }
       }
     }
@@ -1043,6 +1415,14 @@ async function runProtectCommand(rootDir) {
   })
   if (res.status === 'error') {
     console.error(`${C.red}Failed to apply branch protection ruleset:${C.reset} ${res.message}`)
+    return false
+  }
+  const envRes = ensureGitHubEnvironments(rootDir, {
+    owner: origin.owner,
+    repo: origin.repo,
+  })
+  if (envRes.status === 'error') {
+    console.error(`${C.red}Failed to configure GitHub Environments:${C.reset} ${envRes.message}`)
     return false
   }
   return true
