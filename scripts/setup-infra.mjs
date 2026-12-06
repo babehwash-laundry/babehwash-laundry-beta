@@ -526,7 +526,7 @@ const BASELINE_API_ENV_KEYS = [
   'OAUTH_GOOGLE_ENABLED',
 ]
 
-/** Legacy client-bake keys to strip from apps/web/.env.local (ADR 0010). */
+/** Legacy client-bake keys to strip from apps/web/.env.local (ADR 0008). */
 const LEGACY_WEB_VITE_SUPABASE_CLEARS = {
   VITE_SUPABASE_URL: null,
   VITE_SUPABASE_PUBLISHABLE_KEY: null,
@@ -1573,7 +1573,7 @@ async function runStagingSetup(rootDir) {
               if (rebuilt.portWarning) {
                 console.log(`${C.yellow}Warning:${C.reset} ${rebuilt.portWarning}`)
               }
-              writeStagingApiEnvFiles(rootDir, { supabaseUrl, publishableKey, dbUri })
+              writeStagingApiEnvFiles(rootDir, { supabaseUrl, dbUri })
               console.log(
                 `${C.green}Updated apps/api/.dev.vars and apps/api/.env.local with new credentials.${C.reset}`,
               )
