@@ -18,27 +18,18 @@ jobs:
   preview:
     name: Build & Preview Cloudflare Workers
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .node-version
-
-      - name: Install
-        run: bun install --frozen-lockfile
+      - name: Setup Toolchain
+        uses: ./.github/actions/setup-toolchain
 
       - name: Build packages
         env:
           CLOUDFLARE_ENV: staging
-          # Prefer same-origin /api; optional preview override only. NEVER bake VITE_SUPABASE_*.
+          # Prefer same-origin /api; optional preview override only. Never bake client-side Supabase keys.
           VITE_API_URL: ${{ vars.PREVIEW_VITE_API_URL || '/api' }}
         run: bun run build
 
@@ -66,11 +57,11 @@ jobs:
               echo "Uploading ${pkg_label} staging preview version (${ALIAS})..."
               set +e
               local output
-              output=$(bun --cwd "${pkg_dir}" wrangler versions upload \
+              output=$( (cd "${pkg_dir}" && bunx wrangler versions upload \
                 --env staging \
                 --preview-alias "${ALIAS}" \
                 --tag "${ALIAS}" \
-                --message "Preview PR #${PR_NUMBER}" 2>&1)
+                --message "Preview PR #${PR_NUMBER}") 2>&1)
               local status=$?
               set -e
               echo "${output}"
@@ -83,44 +74,45 @@ jobs:
               fi
             }
 
-            upload_preview "apps/api" "@starter/api"
+            upload_preview "apps/api" "@babehwash-laundry-beta/api"
             if [ "${NEEDS_INITIAL_DEPLOY}" = "false" ]; then
-              upload_preview "apps/web" "@starter/web"
+              upload_preview "apps/web" "@babehwash-laundry-beta/web"
             fi
 
             if [ "${NEEDS_INITIAL_DEPLOY}" = "true" ]; then
               echo "Staging Worker(s) have not been deployed once yet; falling back to --env staging --dry-run."
-              bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
-              bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+              (cd apps/api && bunx wrangler deploy --env staging --dry-run --outdir dist)
+              (cd apps/web && bunx wrangler deploy --env staging --dry-run --outdir dist)
 
               {
                 echo "- **Mode**: Initial-Deploy Dry-Run Fallback (\`wrangler deploy --env staging --dry-run\`)"
-                echo "- **Status**: \`@starter/api\` dan \`@starter/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
+                echo "- **Status**: \`@babehwash-laundry-beta/api\` dan \`@babehwash-laundry-beta/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
                 echo "- **Catatan**: Worker staging (\`babehwash-laundry-beta-api-staging\`, \`babehwash-laundry-beta-web-staging\`) belum pernah di-deploy pertama kali, sehingga \`wrangler versions upload --env staging\` dilewati. Merge sekali ke \`staging\` agar \`deploy-staging.yml\` membuat Worker awal."
               } >> "$GITHUB_STEP_SUMMARY"
             else
               {
                 echo "- **Mode**: Live Cloudflare Staging Preview Upload"
                 echo "- **Preview Alias**: \`${ALIAS}\`"
-                echo "- **Workers**: \`babehwash-laundry-beta-api-staging\` (\`@starter/api\`), \`babehwash-laundry-beta-web-staging\` (\`@starter/web\`)"
+                echo "- **Workers**: \`babehwash-laundry-beta-api-staging\` (\`@babehwash-laundry-beta/api\`), \`babehwash-laundry-beta-web-staging\` (\`@babehwash-laundry-beta/web\`)"
                 echo "- **Status**: Versi preview berhasil diunggah via \`wrangler versions upload --env staging\`."
               } >> "$GITHUB_STEP_SUMMARY"
             fi
           else
             echo "Cloudflare credentials not configured; running staging dry-run bundle verification."
 
-            bun --cwd apps/api wrangler deploy --env staging --dry-run --outdir dist
-            bun --cwd apps/web wrangler deploy --env staging --dry-run --outdir dist
+            (cd apps/api && bunx wrangler deploy --env staging --dry-run --outdir dist)
+            (cd apps/web && bunx wrangler deploy --env staging --dry-run --outdir dist)
 
             {
               echo "- **Mode**: Bundle Verification Dry-Run (\`wrangler deploy --dry-run\`)"
-              echo "- **Status**: \`@starter/api\` dan \`@starter/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
+              echo "- **Status**: \`@babehwash-laundry-beta/api\` dan \`@babehwash-laundry-beta/web\` berhasil di-build dan lolos verifikasi bundle Wrangler."
               echo "- **Catatan**: Secret Cloudflare belum dikonfigurasi pada repositori, sehingga upload preview dilewati secara aman."
               echo ""
               echo "### Langkah Konfigurasi Secret Cloudflare"
               echo "Tambahkan Repository Secrets berikut di **Settings -> Secrets and variables -> Actions**:"
               echo "1. \`CLOUDFLARE_API_TOKEN\` — **Account API Token** (Manage Account -> Account API Tokens -> Create Token) dengan template **Edit Cloudflare Workers**. Deploy Worker baru pertama kali butuh scope account/product-level Admin; tambahkan \`Zone -> Workers Routes: Write\` jika memakai custom domain/route."
               echo "2. \`CLOUDFLARE_ACCOUNT_ID\` — Account ID Cloudflare Workers Anda."
-              echo "3. *(Opsional untuk frontend preview)* \`PREVIEW_SUPABASE_PUBLISHABLE_KEY\` (Secret, format \`sb_publishable_...\`) serta \`PREVIEW_VITE_API_URL\` dan \`PREVIEW_VITE_SUPABASE_URL\` (Repository Variables)."
+              echo "3. *(Web BFF runtime — set via wrangler on staging Worker, not Vite build)* \`STAGING_SUPABASE_URL\` / \`PREVIEW_SUPABASE_URL\` dan \`STAGING_SUPABASE_PUBLISHABLE_KEY\` / \`PREVIEW_SUPABASE_PUBLISHABLE_KEY\` (Secret). Preview versions reuse staging Worker secrets."
+              echo "4. *(Opsional)* Variable \`PREVIEW_VITE_API_URL\` bila perlu override API base (default \`/api\`)."
             } >> "$GITHUB_STEP_SUMMARY"
           fi

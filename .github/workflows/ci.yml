@@ -20,6 +20,7 @@ jobs:
     name: Branch Policy
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Enforce PR target branch policy for main
         env:
@@ -30,9 +31,40 @@ jobs:
             exit 1
           fi
 
-  check:
-    name: lint, typecheck, test, build
+  static-checks:
+    name: Static Checks
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Lint Tailwind
+        run: bun run lint:tw
+
+      - name: Lint Docs
+        run: bun run lint:docs
+
+      - name: Format
+        run: bun run format:check
+
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Check Drizzle migrations
+        working-directory: apps/api
+        run: bunx drizzle-kit check
+
+  test:
+    name: Integration & RLS Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -51,42 +83,15 @@ jobs:
       RLS_TEST_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/app_rls_test
     steps:
       - name: Checkout
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.2
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version-file: .node-version
-
-      - name: Install
-        run: bun install --frozen-lockfile
-
-      - name: Lint
-        run: bun run lint
-
-      - name: Lint Tailwind
-        run: bun run lint:tw
-
-      - name: Lint docs
-        run: bun run lint:docs
-
-      - name: Format
-        run: bun run format:check
-
-      - name: Typecheck
-        run: bun run typecheck
-
-      - name: Check Drizzle migrations
-        run: bun --cwd apps/api drizzle-kit check
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
 
       - name: Prepare test databases
+        working-directory: apps/api
         run: |
-          bun --cwd apps/api -e "
+          node --input-type=module -e "
             import postgres from 'postgres';
             const authStubSql = \`
               CREATE SCHEMA IF NOT EXISTS auth;
@@ -122,7 +127,27 @@ jobs:
         run: bun run db:migrate
 
       - name: Test
-        run: bun run test
+        run: bun run test -- --reporter=default --reporter=junit --outputFile.junit=test-results/junit.xml
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-test-results
+          path: test-results/junit.xml
+          retention-days: 14
+          if-no-files-found: ignore
+
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Setup toolchain
+        uses: ./.github/actions/setup-toolchain
 
       - name: Build
         run: bun run build
