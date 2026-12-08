@@ -35,6 +35,7 @@
     "db:generate": "bun run --filter '@babehwash-laundry-beta/api' db:generate",
     "db:migrate": "bun run --filter '@babehwash-laundry-beta/api' db:migrate",
     "db:seed": "bun run --filter '@babehwash-laundry-beta/api' db:seed",
+    "setup:start": "node scripts/setup-start.mjs",
     "setup:staging": "node scripts/setup-infra.mjs staging",
     "setup:prod": "node scripts/setup-infra.mjs prod",
     "setup:check": "node scripts/setup-infra.mjs check",
