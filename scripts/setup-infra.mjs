@@ -149,6 +149,9 @@ export function classifyHyperdriveError(output) {
   return 'other'
 }
 
+const TRANSACTION_POOLER_ERROR =
+  'Port 6543 (Transaction Pooler) is incompatible with Drizzle and Cloudflare Hyperdrive. In Supabase Dashboard -> Connect -> Connection String, select Method: Session pooler (port 5432) instead.'
+
 /**
  * Build a valid PostgreSQL Session Pooler URI with URL-encoded password.
  */
@@ -176,6 +179,11 @@ export function buildPostgresPoolerUri({
       )
     }
     const [, scheme, user, uriPass, hostPort, dbPath = '/postgres', query = ''] = match
+    const hostOnlyPort = hostPort.includes(':') ? hostPort : `${hostPort}:${port}`
+    const normalizedPort = hostOnlyPort.split(':').pop()
+    if (hostPort.endsWith(':6543') || normalizedPort === '6543') {
+      throw new Error(TRANSACTION_POOLER_ERROR)
+    }
 
     let effectivePass
     if (password !== '') {
@@ -200,14 +208,9 @@ export function buildPostgresPoolerUri({
       effectivePass = isSafelyPercentEncoded(uriPass) ? uriPass : encodeURIComponent(uriPass)
     }
 
-    const hostOnlyPort = hostPort.includes(':') ? hostPort : `${hostPort}:${port}`
-    const normalizedPort = hostOnlyPort.split(':').pop()
     return {
       uri: `${scheme.toLowerCase()}://${user}:${effectivePass}@${hostOnlyPort}${dbPath}${query}`,
-      portWarning:
-        normalizedPort === '6543'
-          ? 'Port 6543 (Transaction Pooler) detected. Port 5432 (Session Pooler) is recommended for Drizzle & Hyperdrive.'
-          : null,
+      portWarning: null,
     }
   }
 
@@ -215,18 +218,19 @@ export function buildPostgresPoolerUri({
   const host = poolerHost.trim()
   if (!ref) throw new Error('Supabase project ref is required.')
   if (!host) throw new Error('Supabase Session Pooler host is required.')
+  const hostWithoutScheme = host.replace(/^https?:\/\//, '')
+  if (hostWithoutScheme.endsWith(':6543') || String(port).trim() === '6543') {
+    throw new Error(TRANSACTION_POOLER_ERROR)
+  }
   if (!password || PLACEHOLDER_PATTERN.test(password)) {
     throw new Error('Database password is required.')
   }
 
-  const cleanHost = host.replace(/^https?:\/\//, '').replace(/:\d+$/, '')
+  const cleanHost = hostWithoutScheme.replace(/:\d+$/, '')
   const encodedPassword = encodePasswordValue(password, alreadyEncoded)
   return {
     uri: `postgresql://postgres.${ref}:${encodedPassword}@${cleanHost}:${port}/${database}`,
-    portWarning:
-      String(port) === '6543'
-        ? 'Port 6543 (Transaction Pooler) detected. Port 5432 (Session Pooler) is recommended for Drizzle & Hyperdrive.'
-        : null,
+    portWarning: null,
   }
 }
 
@@ -1353,6 +1357,55 @@ async function offerStagingSecretPush(
   }
 }
 
+function detectPackageManager(rootDir) {
+  const pkgPath = join(rootDir, 'package.json')
+  if (existsSync(pkgPath)) {
+    try {
+      const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'))
+      if (typeof pkg.packageManager === 'string') {
+        if (pkg.packageManager.startsWith('bun@')) return 'bun'
+        if (pkg.packageManager.startsWith('pnpm@')) return 'pnpm'
+        if (pkg.packageManager.startsWith('npm@')) return 'npm'
+      }
+    } catch {
+      // Fall through to lockfile detection
+    }
+  }
+  if (
+    existsSync(join(rootDir, 'pnpm-workspace.yaml')) ||
+    existsSync(join(rootDir, 'pnpm-lock.yaml'))
+  ) {
+    return 'pnpm'
+  }
+  if (existsSync(join(rootDir, 'package-lock.json'))) return 'npm'
+  return 'bun'
+}
+
+/**
+ * Format the post-`setup:staging` Supabase Auth checklist and next dev command.
+ */
+export function formatPostStagingChecklist({
+  webOrigin = 'http://localhost:3760',
+  pm = 'bun',
+} = {}) {
+  const origin =
+    String(webOrigin || 'http://localhost:3760')
+      .split(',')[0]
+      .trim()
+      .replace(/\/+$/, '') || 'http://localhost:3760'
+  const packageManager = String(pm || 'bun').trim() || 'bun'
+
+  return [
+    'Next steps (Supabase Auth & Local Dev):',
+    '  1. Open Supabase Dashboard -> Authentication -> URL Configuration -> Redirect URLs and add:',
+    `     - ${origin}/api/auth/callback`,
+    `     - ${origin}/**`,
+    '  2. For staging UAT, open Authentication -> Sign In / Providers -> Email and disable "Confirm email"',
+    '     (avoids the 2 emails/hour built-in mailer rate limit; re-enable with Custom SMTP before production).',
+    `  3. Start the app with \`${packageManager} run dev\` and open ${origin}.`,
+  ].join('\n')
+}
+
 async function runStagingSetup(rootDir) {
   console.log(
     `\n${C.bold}${C.cyan}=== Self-Service Staging Setup (Human-Only Gate #1) ===${C.reset}`,
@@ -1654,6 +1707,12 @@ async function runStagingSetup(rootDir) {
         `${C.yellow}Some items still need attention above before starting staging verification.${C.reset}\n`,
       )
     }
+    console.log(
+      `${formatPostStagingChecklist({
+        webOrigin: 'http://localhost:3760',
+        pm: detectPackageManager(rootDir),
+      })}\n`,
+    )
   } finally {
     prompter.close()
   }
