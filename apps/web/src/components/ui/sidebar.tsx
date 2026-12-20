@@ -399,16 +399,59 @@ export function SidebarSeparator({ className, ...props }: ComponentProps<typeof 
 }
 
 export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const [canScrollUp, setCanScrollUp] = useState(false)
+  const [canScrollDown, setCanScrollDown] = useState(false)
+
+  const updateScrollHints = useCallback(() => {
+    const el = scrollRef.current
+    if (!el) return
+    setCanScrollUp(el.scrollTop > 2)
+    setCanScrollDown(el.scrollTop + el.clientHeight < el.scrollHeight - 2)
+  }, [])
+
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    updateScrollHints()
+    const observer =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(updateScrollHints) : null
+    observer?.observe(el)
+    window.addEventListener('resize', updateScrollHints)
+    return () => {
+      observer?.disconnect()
+      window.removeEventListener('resize', updateScrollHints)
+    }
+  }, [updateScrollHints])
+
   return (
-    <div
-      data-slot="sidebar-content"
-      data-sidebar="content"
-      className={cn(
-        'flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-0 py-2 group-data-[collapsible=icon]:overflow-visible',
-        className,
-      )}
-      {...props}
-    />
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      <div
+        ref={scrollRef}
+        data-slot="sidebar-content"
+        data-sidebar="content"
+        onScroll={updateScrollHints}
+        className={cn(
+          'flex min-h-0 sidebar-scroll flex-1 flex-col gap-1 overflow-y-auto px-0 py-1.5 group-data-[collapsible=icon]:overflow-visible',
+          className,
+        )}
+        {...props}
+      />
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-x-0 top-0 z-10 h-7 bg-linear-to-b from-sidebar to-transparent transition-opacity duration-200 group-data-[collapsible=icon]:hidden motion-reduce:transition-none',
+          canScrollUp ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+      <div
+        aria-hidden="true"
+        className={cn(
+          'pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t from-sidebar to-transparent transition-opacity duration-200 group-data-[collapsible=icon]:hidden motion-reduce:transition-none',
+          canScrollDown ? 'opacity-100' : 'opacity-0',
+        )}
+      />
+    </div>
   )
 }
 
@@ -436,7 +479,7 @@ export function SidebarGroupLabel({
         'data-slot': 'sidebar-group-label',
         'data-sidebar': 'group-label',
         className: cn(
-          'flex h-8 shrink-0 items-center px-5 text-sm font-semibold text-muted-foreground transition-[margin,opacity] duration-200 ease-linear motion-reduce:transition-none',
+          'flex h-7 shrink-0 items-center px-5 text-sm font-semibold text-muted-foreground transition-[margin,opacity] duration-200 ease-linear motion-reduce:transition-none',
           'group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0',
           className,
         ),
@@ -462,7 +505,7 @@ export function SidebarMenu({ className, ...props }: ComponentProps<'ul'>) {
     <ul
       data-slot="sidebar-menu"
       data-sidebar="menu"
-      className={cn('flex w-full min-w-0 flex-col gap-1', className)}
+      className={cn('flex w-full min-w-0 flex-col gap-0.5', className)}
       {...props}
     />
   )
@@ -484,7 +527,7 @@ const sidebarMenuButtonVariants = cva(
   {
     variants: {
       size: {
-        default: 'min-h-12 py-2.5',
+        default: 'min-h-11 py-2 md:min-h-10 md:py-1.5',
         sm: 'min-h-10 py-1.5 text-sm',
         lg: 'min-h-12 border-r-0 px-3 py-2 group-data-[collapsible=icon]:size-11',
       },
