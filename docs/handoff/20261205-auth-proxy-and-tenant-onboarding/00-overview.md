@@ -26,18 +26,18 @@
 
 ### Wave 1 (Start Immediately in Parallel)
 
-- [ ] [01-finalize-auth-proxy-and-signup-copy.md](./01-finalize-auth-proxy-and-signup-copy.md) - Consolidate local Service Binding `503` fallback, `503` classification, and signup/forgot copy on a feature branch
-- [ ] [02-adr-and-shared-onboarding-contracts.md](./02-adr-and-shared-onboarding-contracts.md) - Record ADR 0011 and freeze shared `zod/v4-mini` DTOs for organization creation and invitations
-- [ ] [03-organization-invitations-migration.md](./03-organization-invitations-migration.md) - Add idempotent `0003_organization_invitations.sql` migration, RLS policies, Drizzle journal, and schema
+- [x] [01-finalize-auth-proxy-and-signup-copy.md](./01-finalize-auth-proxy-and-signup-copy.md) - Consolidate local Service Binding `503` fallback, `503` classification, and signup/forgot copy on a feature branch
+- [x] [02-adr-and-shared-onboarding-contracts.md](./02-adr-and-shared-onboarding-contracts.md) - Record ADR 0011 and freeze shared `zod/v4-mini` DTOs for organization creation and invitations
+- [x] [03-organization-invitations-migration.md](./03-organization-invitations-migration.md) - Add idempotent `0003_organization_invitations.sql` migration, RLS policies, Drizzle journal, and schema
 
 ### Wave 2 (After Wave 1)
 
-- [ ] [04-api-organizations-and-invitations.md](./04-api-organizations-and-invitations.md) - Implement modular Drizzle repositories, Hono routes, and API tests for organizations and invitations (Depends on: `02`, `03`)
-- [ ] [05-web-two-path-onboarding-and-org-switcher.md](./05-web-two-path-onboarding-and-org-switcher.md) - Replace `NoOrganizationAccess` with 2-path onboarding UI, `/invite/$token` flow, and Org Switcher creation action (Depends on: `01`, `02`)
+- [x] [04-api-organizations-and-invitations.md](./04-api-organizations-and-invitations.md) - Implement modular Drizzle repositories, Hono routes, and API tests for organizations and invitations (Depends on: `02`, `03`)
+- [x] [05-web-two-path-onboarding-and-org-switcher.md](./05-web-two-path-onboarding-and-org-switcher.md) - Replace `NoOrganizationAccess` with 2-path onboarding UI, `/invite/$token` flow, and Org Switcher creation action (Depends on: `01`, `02`)
 
 ### Wave 3 (After Wave 2)
 
-- [ ] [06-staging-migration-uat-and-cleanup.md](./06-staging-migration-uat-and-cleanup.md) - Apply staging migration, run quality gate, verify Owner/Member/Dual-role flows in browser, and clean up test records (Depends on: `04`, `05`)
+- [x] [06-staging-migration-uat-and-cleanup.md](./06-staging-migration-uat-and-cleanup.md) - Apply staging migration, run quality gate, verify Owner/Member/Dual-role flows in browser, and clean up test records (Depends on: `04`, `05`)
 
 ## Cross-Task Conflict & Semantic Audit
 
