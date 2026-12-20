@@ -80,7 +80,7 @@ function NotFound() {
             to="/"
             className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.98]"
           >
-            Kembali ke dasbor
+            Kembali ke ringkasan
           </Link>
         </div>
       </section>

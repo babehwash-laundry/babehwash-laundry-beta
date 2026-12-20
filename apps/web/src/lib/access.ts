@@ -41,7 +41,7 @@ export type NavItem = {
 }
 
 export const navItems: readonly NavItem[] = [
-  { id: 'dashboard', label: 'Dasbor', to: '/', action: 'dashboard.read' },
+  { id: 'dashboard', label: 'Ringkasan', to: '/', action: 'dashboard.read' },
   { id: 'pos', label: 'POS Kasir', to: '/pos', action: 'pos.use' },
   { id: 'orders', label: 'Transaksi', to: '/orders', action: 'orders.read' },
   { id: 'customers', label: 'Pelanggan', to: '/customers', action: 'customers.manage' },
@@ -188,7 +188,7 @@ export function roleLabel(role: RoleDTO | null | undefined): string {
 }
 
 export function pageTitle(pathname: string): string {
-  if (pathname === '/') return 'Dasbor'
+  if (pathname === '/') return 'Ringkasan'
   if (pathname.startsWith('/pos')) return 'POS Kasir'
   if (pathname.startsWith('/orders')) return 'Transaksi'
   if (pathname.startsWith('/customers')) return 'Pelanggan'

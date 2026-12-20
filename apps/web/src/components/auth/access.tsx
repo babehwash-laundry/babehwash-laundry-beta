@@ -530,7 +530,7 @@ export function Forbidden() {
         </p>
         <div className="mt-6">
           <Button render={<Link to="/" />} className="px-6">
-            Kembali ke dasbor
+            Kembali ke ringkasan
           </Button>
         </div>
       </Card>

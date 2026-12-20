@@ -126,7 +126,7 @@ export function AppSidebar({
                       isActive={active}
                       tooltip={item.label}
                     >
-                      <Icon className="size-4 shrink-0" />
+                      <Icon className="size-5 shrink-0" />
                       <span className="truncate group-data-[collapsible=icon]:hidden">
                         {item.label}
                       </span>
@@ -153,7 +153,7 @@ export function AppSidebar({
                         isActive={active}
                         tooltip={item.label}
                       >
-                        <Icon className="size-4 shrink-0" />
+                        <Icon className="size-5 shrink-0" />
                         <span className="truncate group-data-[collapsible=icon]:hidden">
                           {item.label}
                         </span>
