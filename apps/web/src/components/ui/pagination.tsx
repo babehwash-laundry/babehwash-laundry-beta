@@ -1,4 +1,5 @@
-import { Slot } from '@radix-ui/react-slot'
+import { mergeProps } from '@base-ui/react/merge-props'
+import { useRender } from '@base-ui/react/use-render'
 import { ChevronLeftIcon, ChevronRightIcon, MoreHorizontalIcon } from 'lucide-react'
 import { useId, useMemo, type ComponentProps } from 'react'
 import {
@@ -154,23 +155,19 @@ export type PaginationLinkProps = {
   isActive?: boolean
   size?: 'icon' | 'default'
   disabled?: boolean
-  asChild?: boolean
+  render?: useRender.RenderProp
   href?: string
   target?: string
   rel?: string
 } & ComponentProps<'button'>
 
-export function PaginationLink({
-  className,
-  isActive = false,
-  size = 'icon',
-  disabled = false,
-  asChild = false,
-  href,
-  type = 'button',
-  ...props
-}: PaginationLinkProps) {
-  const classes = cn(
+function buildPaginationLinkClasses(
+  size: 'icon' | 'default',
+  isActive: boolean,
+  disabled: boolean,
+  className?: string,
+): string {
+  return cn(
     'inline-flex cursor-pointer items-center justify-center rounded-lg text-sm whitespace-nowrap tabular-nums transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none',
     size === 'icon' ? 'h-9 min-w-9 px-2.5' : 'h-9 px-3',
     isActive
@@ -179,48 +176,53 @@ export function PaginationLink({
     disabled && 'pointer-events-none opacity-50',
     className,
   )
+}
 
-  if (asChild) {
-    return (
-      <Slot
-        data-slot="pagination-link"
-        data-active={isActive || undefined}
-        aria-current={isActive ? 'page' : undefined}
-        aria-disabled={disabled || undefined}
-        className={classes}
-        {...props}
-      />
-    )
+export function PaginationLink({
+  className,
+  isActive = false,
+  size = 'icon',
+  disabled = false,
+  render,
+  href,
+  type = 'button',
+  ...props
+}: PaginationLinkProps) {
+  const classes = buildPaginationLinkClasses(size, isActive, disabled, className)
+  const sharedProps = {
+    'data-slot': 'pagination-link',
+    'data-active': isActive || undefined,
+    'aria-current': isActive ? ('page' as const) : undefined,
+    'aria-disabled': disabled || undefined,
+    className: classes,
+  }
+
+  const rendered = useRender({
+    enabled: Boolean(render),
+    render,
+    props: mergeProps<'a'>(
+      sharedProps as ComponentProps<'a'>,
+      props as unknown as ComponentProps<'a'>,
+    ),
+  })
+
+  if (rendered) {
+    return rendered
   }
 
   if (href !== undefined) {
     const anchorProps = props as unknown as ComponentProps<'a'>
     return (
       <a
-        data-slot="pagination-link"
-        data-active={isActive || undefined}
-        aria-current={isActive ? 'page' : undefined}
-        aria-disabled={disabled || undefined}
+        {...sharedProps}
         href={disabled ? undefined : href}
         tabIndex={disabled ? -1 : anchorProps.tabIndex}
-        className={classes}
         {...anchorProps}
       />
     )
   }
 
-  return (
-    <button
-      type={type}
-      disabled={disabled}
-      data-slot="pagination-link"
-      data-active={isActive || undefined}
-      aria-current={isActive ? 'page' : undefined}
-      aria-disabled={disabled || undefined}
-      className={classes}
-      {...props}
-    />
-  )
+  return <button type={type} disabled={disabled} {...sharedProps} {...props} />
 }
 
 export type PaginationPreviousProps = PaginationLinkProps

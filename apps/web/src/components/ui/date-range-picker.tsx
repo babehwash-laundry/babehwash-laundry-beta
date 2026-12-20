@@ -185,7 +185,7 @@ function MonthGrid({
     <button
       type="button"
       aria-label="Bulan sebelumnya"
-      className="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex size-9 cursor-pointer items-center justify-center rounded-4xl text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       onClick={onPrevMonth}
     >
       <ChevronLeftIcon className="size-4" aria-hidden="true" />
@@ -197,7 +197,7 @@ function MonthGrid({
       type="button"
       aria-label="Bulan berikutnya"
       className={cn(
-        'size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        'size-9 cursor-pointer items-center justify-center rounded-4xl text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
         showNextOnMobile ? 'flex md:hidden' : 'flex',
       )}
       onClick={onNextMonth}
@@ -251,7 +251,7 @@ function MonthGrid({
               aria-label={formatDisplayDate(ymd)}
               aria-pressed={isEdge}
               className={cn(
-                'flex size-9 cursor-pointer items-center justify-center rounded-full text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+                'flex size-9 cursor-pointer items-center justify-center rounded-4xl text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
                 isEdge && 'bg-primary font-semibold text-primary-foreground',
                 !isEdge &&
                   isInRange &&
@@ -348,7 +348,7 @@ export function DateRangePicker({
       type="button"
       aria-label="Hapus rentang tanggal"
       data-slot="date-range-picker-clear"
-      className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="absolute top-1/2 right-1.5 flex size-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-4xl text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       onClick={(event) => {
         event.stopPropagation()
         onChange({ from: '', to: '' })
@@ -364,27 +364,32 @@ export function DateRangePicker({
   return (
     <Popover open={isOpen} onOpenChange={applyOpenChange}>
       <div className="relative flex w-full items-center">
-        <PopoverTrigger asChild disabled={disabled}>
-          <button
-            id={id}
-            type="button"
-            disabled={disabled}
-            aria-label={ariaLabel}
-            aria-describedby={ariaDescribedBy}
-            aria-invalid={normalizedAriaInvalid}
-            data-slot="date-range-picker-trigger"
-            className={cn(
-              'aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25 flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-2 text-left text-sm leading-5 font-medium text-foreground transition-colors hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60',
-              showClear && 'pr-10',
-              className,
-            )}
-          >
-            <CalendarIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className={cn('min-w-0 truncate', labelInfo.isEmpty && 'text-muted-foreground')}>
-              {labelInfo.text}
-            </span>
-          </button>
-        </PopoverTrigger>
+        <PopoverTrigger
+          disabled={disabled}
+          render={
+            <button
+              id={id}
+              type="button"
+              disabled={disabled}
+              aria-label={ariaLabel}
+              aria-describedby={ariaDescribedBy}
+              aria-invalid={normalizedAriaInvalid}
+              data-slot="date-range-picker-trigger"
+              className={cn(
+                'aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25 flex h-11 w-full cursor-pointer items-center gap-2.5 rounded-xl border border-input bg-card px-3.5 py-2 text-left text-sm leading-5 font-medium text-foreground transition-colors hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60',
+                showClear && 'pr-10',
+                className,
+              )}
+            >
+              <CalendarIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <span
+                className={cn('min-w-0 truncate', labelInfo.isEmpty && 'text-muted-foreground')}
+              >
+                {labelInfo.text}
+              </span>
+            </button>
+          }
+        />
 
         {clearButton}
       </div>

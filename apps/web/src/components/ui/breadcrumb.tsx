@@ -1,4 +1,5 @@
-import { Slot } from '@radix-ui/react-slot'
+import { mergeProps } from '@base-ui/react/merge-props'
+import { useRender } from '@base-ui/react/use-render'
 import { ChevronRightIcon } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import { cn } from '@/lib/utils'
@@ -30,22 +31,21 @@ export function BreadcrumbItem({ className, ...props }: ComponentProps<'li'>) {
   )
 }
 
-export function BreadcrumbLink({
-  asChild,
-  className,
-  ...props
-}: ComponentProps<'a'> & { asChild?: boolean }) {
-  const Comp = asChild ? Slot : 'a'
-  return (
-    <Comp
-      data-slot="breadcrumb-link"
-      className={cn(
-        'cursor-pointer rounded-sm transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',
-        className,
-      )}
-      {...props}
-    />
-  )
+export function BreadcrumbLink({ render, className, ...props }: useRender.ComponentProps<'a'>) {
+  return useRender({
+    defaultTagName: 'a',
+    render,
+    props: mergeProps<'a'>(
+      {
+        'data-slot': 'breadcrumb-link',
+        className: cn(
+          'cursor-pointer rounded-sm transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:outline-none',
+          className,
+        ),
+      } as ComponentProps<'a'>,
+      props,
+    ),
+  })
 }
 
 export function BreadcrumbPage({ className, ...props }: ComponentProps<'span'>) {

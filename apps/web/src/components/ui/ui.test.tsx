@@ -299,7 +299,7 @@ describe('UI Design System components', () => {
     expect(confirmHtml).toContain('Hapus')
   })
 
-  it('renders Popover trigger and SSR-safe dialog content with Wise styling and asChild support', () => {
+  it('renders Popover trigger and SSR-safe dialog content with Wise styling and render prop support', () => {
     const closedHtml = renderToStaticMarkup(
       <Popover>
         <PopoverTrigger>Filter lanjutan</PopoverTrigger>
@@ -320,9 +320,7 @@ describe('UI Design System components', () => {
 
     const openHtml = renderToStaticMarkup(
       <Popover defaultOpen>
-        <PopoverTrigger asChild>
-          <Button variant="outline">Info saldo</Button>
-        </PopoverTrigger>
+        <PopoverTrigger render={<Button variant="outline">Info saldo</Button>} />
         <PopoverContent side="top" align="end" sideOffset={8}>
           <PopoverHeader>
             <PopoverTitle>Detail saldo</PopoverTitle>
@@ -461,15 +459,17 @@ describe('UI Design System components', () => {
     expect(openRangeHtml).toContain('bg-secondary')
   })
 
-  it('integrates PopoverTrigger asChild cleanly with SidebarMenuButton including collapsed tooltip mode', () => {
+  it('integrates PopoverTrigger render prop cleanly with SidebarMenuButton including collapsed tooltip mode', () => {
     const html = renderToStaticMarkup(
       <SidebarProvider defaultOpen={false}>
         <Popover>
-          <PopoverTrigger asChild>
-            <SidebarMenuButton tooltip="Sari Wulandari">
-              <span>Sari</span>
-            </SidebarMenuButton>
-          </PopoverTrigger>
+          <PopoverTrigger
+            render={
+              <SidebarMenuButton tooltip="Sari Wulandari">
+                <span>Sari</span>
+              </SidebarMenuButton>
+            }
+          />
           <PopoverContent>
             <div>Menu akun</div>
           </PopoverContent>
