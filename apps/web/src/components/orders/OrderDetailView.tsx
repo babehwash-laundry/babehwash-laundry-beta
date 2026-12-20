@@ -293,10 +293,12 @@ export function OrderDetailView({ order, organizationId, role }: OrderDetailView
             </CardHeader>
             <CardContent className="flex flex-col items-start gap-3">
               <QrCodeSvg payload={order.qrCodePayload} size={120} />
-              <Button asChild variant="outline" size="sm">
-                <a href={publicNotaPath} target="_blank" rel="noreferrer">
-                  Buka /nota/{order.publicToken.slice(0, 8)}…
-                </a>
+              <Button
+                variant="outline"
+                size="sm"
+                render={<a href={publicNotaPath} target="_blank" rel="noreferrer" />}
+              >
+                Buka /nota/{order.publicToken.slice(0, 8)}…
               </Button>
             </CardContent>
           </Card>
