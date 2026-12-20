@@ -3,7 +3,10 @@ import type { MeResponseDTO, RoleDTO } from '@babehwash-laundry-beta/shared/auth
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate, useRouterState } from '@tanstack/react-router'
 import {
+  BoxesIcon,
   ChevronsUpDownIcon,
+  CreditCardIcon,
+  DropletsIcon,
   HistoryIcon,
   LayoutDashboardIcon,
   LogOutIcon,
@@ -11,8 +14,12 @@ import {
   PackageIcon,
   ReceiptIcon,
   SettingsIcon,
+  ShirtIcon,
   ShoppingCartIcon,
+  SparklesIcon,
+  StoreIcon,
   SunIcon,
+  TicketPercentIcon,
   TruckIcon,
   UserCogIcon,
   UsersIcon,
@@ -61,6 +68,29 @@ const navIconMap: Record<NavId, typeof LayoutDashboardIcon> = {
   settings: SettingsIcon,
 }
 
+type MasterNavLink = {
+  to:
+    | '/master/outlets'
+    | '/master/services'
+    | '/master/perfumes'
+    | '/master/items'
+    | '/master/inventory'
+    | '/master/payment-methods'
+    | '/master/vouchers'
+  label: string
+  icon: typeof StoreIcon
+}
+
+const masterNavList: readonly MasterNavLink[] = [
+  { to: '/master/outlets', label: 'Outlet', icon: StoreIcon },
+  { to: '/master/services', label: 'Layanan', icon: SparklesIcon },
+  { to: '/master/perfumes', label: 'Parfum', icon: DropletsIcon },
+  { to: '/master/items', label: 'Item', icon: ShirtIcon },
+  { to: '/master/inventory', label: 'Inventori', icon: BoxesIcon },
+  { to: '/master/payment-methods', label: 'Metode bayar', icon: CreditCardIcon },
+  { to: '/master/vouchers', label: 'Voucher', icon: TicketPercentIcon },
+]
+
 type SettingsNavLink = {
   to: '/settings/users' | '/settings/audit-logs'
   label: string
@@ -90,7 +120,10 @@ export function AppSidebar({
   const activePathname = useRouterState({ select: (state) => state.location.pathname })
   const { isMobile: isMobileViewport, setOpenMobile } = useSidebar()
 
-  const mainNavList = visibleNav(role).filter((navEntry) => navEntry.id !== 'settings')
+  const mainNavList = visibleNav(role).filter(
+    (navEntry) => navEntry.id !== 'settings' && navEntry.id !== 'master',
+  )
+  const showMasterGroup = can(role, 'master.manage')
   const visibleSettingsNavList = settingsNavList.filter(
     (settingsEntry) => !settingsEntry.action || can(role, settingsEntry.action),
   )
@@ -137,6 +170,34 @@ export function AppSidebar({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+
+        {showMasterGroup ? (
+          <SidebarGroup>
+            <SidebarGroupLabel>Master Data</SidebarGroupLabel>
+            <SidebarGroupContent>
+              <SidebarMenu>
+                {masterNavList.map((item) => {
+                  const Icon = item.icon
+                  const active = isNavActive(activePathname, item.to)
+                  return (
+                    <SidebarMenuItem key={item.to}>
+                      <SidebarMenuButton
+                        render={<Link to={item.to} onClick={hideMobileSidebar} />}
+                        isActive={active}
+                        tooltip={item.label}
+                      >
+                        <Icon className="size-5 shrink-0" />
+                        <span className="truncate group-data-[collapsible=icon]:hidden">
+                          {item.label}
+                        </span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        ) : null}
 
         {visibleSettingsNavList.length > 0 ? (
           <SidebarGroup>
