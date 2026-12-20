@@ -362,11 +362,12 @@ export function SidebarInset({ className, ...props }: ComponentProps<'div'>) {
 }
 
 export function SidebarHeader({ className, ...props }: ComponentProps<'div'>) {
+  const { isMobile } = useSidebar()
   return (
     <div
       data-slot="sidebar-header"
       data-sidebar="header"
-      className={cn('flex flex-col gap-2 p-3', className)}
+      className={cn('flex flex-col gap-2 p-3', isMobile && 'pr-16', className)}
       {...props}
     />
   )
