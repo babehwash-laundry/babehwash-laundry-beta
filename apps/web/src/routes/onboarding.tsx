@@ -77,8 +77,8 @@ function OnboardingPendingSkeleton() {
         <Skeleton className="h-8 w-64 rounded-lg" />
         <Skeleton className="h-5 w-full max-w-md rounded-lg" />
         <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-          <Skeleton className="h-72 rounded-[28px]" />
-          <Skeleton className="h-72 rounded-[28px]" />
+          <Skeleton className="h-72 rounded-4xl" />
+          <Skeleton className="h-72 rounded-4xl" />
         </div>
       </div>
     </main>
@@ -91,7 +91,7 @@ function OnboardingLoadError({ error }: ErrorComponentProps) {
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
-      <section className="w-full max-w-lg rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8">
+      <section className="w-full max-w-lg rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
         <div className="flex items-center gap-3">
           <AppLogoMark size="lg" />
           <p className="font-display text-base font-bold tracking-tight text-foreground">
@@ -103,9 +103,7 @@ function OnboardingLoadError({ error }: ErrorComponentProps) {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{message}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Button asChild>
-            <Link to="/login">Masuk kembali</Link>
-          </Button>
+          <Button render={<Link to="/login" />}>Masuk kembali</Button>
         </div>
       </section>
     </main>

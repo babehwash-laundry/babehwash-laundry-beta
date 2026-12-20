@@ -166,9 +166,12 @@ function OwnerDashboardPage() {
                   transaksi.
                 </p>
               )}
-              <Button asChild variant="outline" className="min-h-11">
-                {/* Route owned by Task 14; cast keeps typed router happy until that wave lands. */}
-                <Link to={'/orders' as '/'}>Buka transaksi</Link>
+              <Button
+                variant="outline"
+                className="min-h-11"
+                render={<Link to={'/orders' as '/'} />}
+              >
+                Buka transaksi
               </Button>
             </CardContent>
           </Card>
@@ -205,8 +208,12 @@ function OwnerDashboardPage() {
                 </ul>
               )}
               {canManageMaster ? (
-                <Button asChild variant="outline" className="min-h-11">
-                  <Link to="/master/inventory">Kelola inventori</Link>
+                <Button
+                  variant="outline"
+                  className="min-h-11"
+                  render={<Link to="/master/inventory" />}
+                >
+                  Kelola inventori
                 </Button>
               ) : null}
             </CardContent>

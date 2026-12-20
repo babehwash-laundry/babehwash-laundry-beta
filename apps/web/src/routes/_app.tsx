@@ -137,7 +137,7 @@ function SessionError({ error }: ErrorComponentProps) {
 
   return (
     <main className="mx-auto flex min-h-svh max-w-lg flex-col justify-center px-4 py-10">
-      <section className="rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8">
+      <section className="rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
         <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
           Tidak bisa memuat sesi
         </h1>

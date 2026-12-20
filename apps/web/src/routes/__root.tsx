@@ -68,7 +68,7 @@ function RootDocument({ children }: { children: ReactNode }) {
 function NotFound() {
   return (
     <main className="mx-auto flex min-h-svh max-w-lg flex-col justify-center bg-background px-4 py-10 text-foreground">
-      <section className="rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8">
+      <section className="rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
         <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
           Halaman tidak ditemukan
         </h1>
@@ -94,7 +94,7 @@ function RootError({ error, reset }: ErrorComponentProps) {
     <main className="mx-auto flex min-h-svh max-w-lg flex-col justify-center bg-background px-4 py-10 text-foreground">
       <section
         role="alert"
-        className="rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8"
+        className="rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8"
       >
         <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
           Terjadi kesalahan
