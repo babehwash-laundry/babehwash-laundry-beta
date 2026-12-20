@@ -2,7 +2,7 @@ import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { useSelector } from '@legendapp/state/react'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { ChevronDownIcon, PanelLeftIcon, XIcon } from 'lucide-react'
+import { ArrowDownIcon, PanelLeftIcon, XIcon } from 'lucide-react'
 import {
   createContext,
   useCallback,
@@ -455,11 +455,12 @@ export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
         <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center group-data-[collapsible=icon]:hidden">
           <button
             type="button"
+            aria-label="Scroll ke bawah untuk menu lain"
+            title="Scroll ke bawah"
             onClick={() => scrollRef.current?.scrollBy({ top: 180, behavior: 'smooth' })}
-            className="pointer-events-auto inline-flex cursor-pointer items-center gap-1 rounded-full border border-sidebar-border bg-sidebar/95 px-3 py-1 text-sm font-medium text-sidebar-foreground/85 shadow-xs backdrop-blur-xs transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="pointer-events-auto inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-sidebar-border bg-sidebar/95 text-sidebar-primary shadow-xs backdrop-blur-xs transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
-            <ChevronDownIcon className="size-4 text-sidebar-primary" aria-hidden="true" />
-            Menu lain di bawah
+            <ArrowDownIcon className="size-4" aria-hidden="true" />
           </button>
         </div>
       ) : null}
