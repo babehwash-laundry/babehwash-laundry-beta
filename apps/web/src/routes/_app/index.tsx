@@ -22,7 +22,7 @@ import { useAppProfile } from '@/lib/use-app-profile'
 
 export const Route = createFileRoute('/_app/')({
   head: () => ({
-    meta: [{ title: 'Dasbor · Babehwash Laundry' }],
+    meta: [{ title: 'Ringkasan · Babehwash Laundry' }],
   }),
   component: OwnerDashboardPage,
 })
@@ -98,7 +98,7 @@ function OwnerDashboardPage() {
   } else if (isError) {
     body = (
       <ErrorState
-        description="Ringkasan dasbor gagal dimuat."
+        description="Ringkasan operasional gagal dimuat."
         onRetry={() => {
           void refetchSummary()
           void refetchInventory()
@@ -225,7 +225,7 @@ function OwnerDashboardPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <PageHeader title="Dasbor" description="Ringkasan operasional outlet hari ini." />
+      <PageHeader title="Ringkasan" description="Ringkasan operasional outlet hari ini." />
       {body}
     </div>
   )

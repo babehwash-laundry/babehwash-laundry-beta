@@ -106,7 +106,7 @@ test.describe('Auth & routing smoke', () => {
 
     await expect(page.getByRole('heading', { name: 'Halaman tidak ditemukan' })).toBeVisible()
     await expect(page.getByText('Halaman yang Anda buka tidak tersedia.')).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Kembali ke dasbor' })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Kembali ke ringkasan' })).toBeVisible()
   })
 
   test('does not expose Supabase keys or call Supabase from the browser on public pages', async ({

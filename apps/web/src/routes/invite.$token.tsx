@@ -111,7 +111,7 @@ function InviteLoadError({ error }: ErrorComponentProps) {
         <div className="mt-6 flex flex-wrap gap-3">
           <Button render={<Link to="/login" />}>Masuk kembali</Button>
           <Button variant="outline" render={<Link to="/" />}>
-            Ke dasbor
+            Ke ringkasan
           </Button>
         </div>
       </section>
@@ -218,7 +218,7 @@ function InviteAcceptPage() {
               disabled={pending || signingOut}
               className="w-full sm:w-auto"
             >
-              {me.memberships.length > 0 ? 'Kembali ke dasbor' : 'Batal'}
+              {me.memberships.length > 0 ? 'Kembali ke ringkasan' : 'Batal'}
             </Button>
           </div>
         </div>
