@@ -122,7 +122,9 @@ export function AppSidebar({
                         onClick={hideMobileSidebar}
                       >
                         <Icon className="size-4 shrink-0" />
-                        <span>{item.label}</span>
+                        <span className="truncate group-data-[collapsible=icon]:hidden">
+                          {item.label}
+                        </span>
                       </Link>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
@@ -145,7 +147,9 @@ export function AppSidebar({
                       <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
                         <Link to={item.to} onClick={hideMobileSidebar}>
                           <Icon className="size-4 shrink-0" />
-                          <span>{item.label}</span>
+                          <span className="truncate group-data-[collapsible=icon]:hidden">
+                            {item.label}
+                          </span>
                         </Link>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
