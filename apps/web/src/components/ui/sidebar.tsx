@@ -2,7 +2,7 @@ import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { useSelector } from '@legendapp/state/react'
 import { cva, type VariantProps } from 'class-variance-authority'
-import { PanelLeftIcon, XIcon } from 'lucide-react'
+import { ArrowDownIcon, PanelLeftIcon, XIcon } from 'lucide-react'
 import {
   createContext,
   useCallback,
@@ -447,10 +447,23 @@ export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
       <div
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-x-0 bottom-0 z-10 h-10 bg-linear-to-t from-sidebar to-transparent transition-opacity duration-200 group-data-[collapsible=icon]:hidden motion-reduce:transition-none',
+          'pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 bg-linear-to-t from-sidebar via-sidebar/80 to-transparent transition-opacity duration-200 group-data-[collapsible=icon]:hidden motion-reduce:transition-none',
           canScrollDown ? 'opacity-100' : 'opacity-0',
         )}
       />
+      {canScrollDown ? (
+        <div className="pointer-events-none absolute inset-x-0 bottom-2 z-20 flex justify-center group-data-[collapsible=icon]:hidden">
+          <button
+            type="button"
+            aria-label="Scroll ke bawah untuk menu lain"
+            title="Scroll ke bawah"
+            onClick={() => scrollRef.current?.scrollBy({ top: 180, behavior: 'smooth' })}
+            className="pointer-events-auto inline-flex size-8 cursor-pointer items-center justify-center rounded-full border border-sidebar-border bg-sidebar/95 text-sidebar-primary shadow-xs backdrop-blur-xs transition-colors hover:bg-sidebar-accent hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          >
+            <ArrowDownIcon className="size-4" aria-hidden="true" />
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }
