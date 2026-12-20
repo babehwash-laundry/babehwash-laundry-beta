@@ -28,7 +28,7 @@ export function CurrencyInput({
   onChange,
   ...props
 }: CurrencyInputProps) {
-  const formatCurrencyChange = (event: ChangeEvent<HTMLInputElement>) => {
+  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
     const formatted = formatCurrencyInput(event.target.value)
     const nextValue = formatted === '' && emptyFallback !== undefined ? emptyFallback : formatted
     onValueChange(nextValue)
@@ -45,7 +45,7 @@ export function CurrencyInput({
         inputMode={inputMode}
         value={value}
         className={cn('tabular-nums', className)}
-        onChange={formatCurrencyChange}
+        onChange={handleChange}
         {...props}
       />
       <InputGroupAddon align="inline-start">

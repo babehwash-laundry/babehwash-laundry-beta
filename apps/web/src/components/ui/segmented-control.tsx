@@ -34,7 +34,7 @@ export function SegmentedControl<T extends string>({
       role={isTabs ? 'tablist' : 'group'}
       aria-label={ariaLabel}
       className={cn(
-        'inline-flex flex-wrap items-center gap-1 rounded-full bg-muted/80 p-1 ring-1 ring-border',
+        'inline-flex flex-wrap items-center gap-1 rounded-4xl bg-muted/80 p-1 ring-1 ring-border',
         fullWidthOnMobile ? 'w-full sm:w-auto' : undefined,
         className,
       )}
@@ -45,7 +45,7 @@ export function SegmentedControl<T extends string>({
           option.count !== undefined ? (
             <span
               className={cn(
-                'rounded-full px-1.5 py-0.5 text-sm tabular-nums',
+                'rounded-4xl px-1.5 py-0.5 text-sm tabular-nums',
                 isActive ? 'bg-black/15 dark:bg-black/20' : 'bg-background/80 text-foreground',
               )}
             >
@@ -63,7 +63,7 @@ export function SegmentedControl<T extends string>({
             aria-pressed={!isTabs ? isActive : undefined}
             onClick={() => onValueChange(option.value)}
             className={cn(
-              'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+              'inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-4xl px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
               fullWidthOnMobile ? 'flex-1 sm:flex-initial' : undefined,
               isActive
                 ? 'bg-primary text-primary-foreground shadow-xs'

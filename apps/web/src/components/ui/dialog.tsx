@@ -36,6 +36,123 @@ export type DialogProps = {
   role?: 'dialog' | 'alertdialog'
 }
 
+type CachedDialogContent = {
+  title: string
+  description?: string
+  children?: ReactNode
+  footer?: ReactNode
+}
+
+function DialogInnerContent({
+  titleId,
+  descriptionId,
+  display,
+  role,
+  onClose,
+}: {
+  titleId: string
+  descriptionId: string
+  display: CachedDialogContent
+  role: 'dialog' | 'alertdialog'
+  onClose: () => void
+}) {
+  return (
+    <>
+      <div
+        data-slot="dialog-header"
+        className={cn(
+          'flex shrink-0 items-start justify-between gap-4 px-6 pt-6 sm:px-7 sm:pt-7',
+          display.children ? 'border-b border-border/60 pb-4' : 'pb-2',
+        )}
+      >
+        <div className="min-w-0 space-y-1.5">
+          <h2
+            id={titleId}
+            className="font-display text-xl leading-7 font-bold tracking-tight text-foreground sm:text-2xl"
+          >
+            {display.title}
+          </h2>
+          {display.description ? (
+            <p id={descriptionId} className="text-sm text-muted-foreground">
+              {display.description}
+            </p>
+          ) : null}
+        </div>
+        {role === 'dialog' ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            aria-label="Tutup dialog"
+            className="size-10 shrink-0"
+            onClick={onClose}
+          >
+            <XIcon className="size-4" aria-hidden="true" />
+          </Button>
+        ) : null}
+      </div>
+      {display.children ? (
+        <div
+          data-slot="dialog-body"
+          className="min-h-0 flex-1 scrollbar-none overflow-y-auto px-6 py-4 sm:px-7 sm:py-5 [&::-webkit-scrollbar]:hidden"
+        >
+          {display.children}
+        </div>
+      ) : null}
+      {display.footer ? (
+        <div
+          data-slot="dialog-footer"
+          className={cn(
+            'flex shrink-0 flex-wrap justify-end gap-2 px-6 py-4 sm:px-7',
+            display.children && 'border-t border-border/60',
+          )}
+        >
+          {display.footer}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
+function DialogSsrFallback({
+  role,
+  titleId,
+  descriptionId,
+  hasDescription,
+  className,
+  innerContent,
+}: {
+  role: 'dialog' | 'alertdialog'
+  titleId: string
+  descriptionId: string
+  hasDescription: boolean
+  className?: string
+  innerContent: ReactNode
+}) {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+      <div
+        className={cn('fixed inset-0 bg-foreground/50', role === 'dialog' && 'cursor-pointer')}
+        aria-hidden="true"
+      />
+      <div
+        data-slot="dialog-content"
+        role={role}
+        aria-modal="true"
+        aria-labelledby={titleId}
+        aria-describedby={hasDescription ? descriptionId : undefined}
+        tabIndex={-1}
+        className={cn(
+          'relative z-10 flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-4xl border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] outline-none',
+          className,
+        )}
+      >
+        {innerContent}
+      </div>
+    </div>
+  )
+}
+
 export function Dialog({
   open,
   onOpenChange,
@@ -50,12 +167,7 @@ export function Dialog({
   const titleId = useId()
   const descriptionId = useId()
   const mounted = useIsClient()
-  const [cachedContent, setCachedContent] = useState<{
-    title: string
-    description?: string
-    children?: ReactNode
-    footer?: ReactNode
-  } | null>(null)
+  const [cachedContent, setCachedContent] = useState<CachedDialogContent | null>(null)
 
   useEffect(() => {
     if (!open) return
@@ -70,100 +182,31 @@ export function Dialog({
     }
   }, [open, title, description, children, footer])
 
-  const displayTitle = open ? title : (cachedContent?.title ?? title)
-  const displayDescription = open ? description : (cachedContent?.description ?? description)
-  const displayChildren = open ? children : (cachedContent?.children ?? children)
-  const displayFooter = open ? footer : (cachedContent?.footer ?? footer)
-
-  const descriptionNode = displayDescription ? (
-    <p id={descriptionId} className="text-sm text-muted-foreground">
-      {displayDescription}
-    </p>
-  ) : null
-
-  const closeButton =
-    role === 'dialog' ? (
-      <Button
-        type="button"
-        variant="outline"
-        size="icon"
-        aria-label="Tutup dialog"
-        className="size-10 shrink-0"
-        onClick={() => onOpenChange(false)}
-      >
-        <XIcon className="size-4" aria-hidden="true" />
-      </Button>
-    ) : null
-
-  const bodyNode = displayChildren ? (
-    <div
-      data-slot="dialog-body"
-      className="min-h-0 flex-1 scrollbar-none overflow-y-auto px-6 py-4 sm:px-7 sm:py-5 [&::-webkit-scrollbar]:hidden"
-    >
-      {displayChildren}
-    </div>
-  ) : null
-
-  const footerNode = displayFooter ? (
-    <div
-      data-slot="dialog-footer"
-      className={cn(
-        'flex shrink-0 flex-wrap justify-end gap-2 px-6 py-4 sm:px-7',
-        displayChildren && 'border-t border-border/60',
-      )}
-    >
-      {displayFooter}
-    </div>
-  ) : null
+  const display: CachedDialogContent = open
+    ? { title, description, children, footer }
+    : (cachedContent ?? { title, description, children, footer })
 
   const innerContent = (
-    <>
-      <div
-        data-slot="dialog-header"
-        className={cn(
-          'flex shrink-0 items-start justify-between gap-4 px-6 pt-6 sm:px-7 sm:pt-7',
-          displayChildren ? 'border-b border-border/60 pb-4' : 'pb-2',
-        )}
-      >
-        <div className="min-w-0 space-y-1.5">
-          <h2
-            id={titleId}
-            className="font-display text-xl leading-7 font-bold tracking-tight text-foreground sm:text-2xl"
-          >
-            {displayTitle}
-          </h2>
-          {descriptionNode}
-        </div>
-        {closeButton}
-      </div>
-      {bodyNode}
-      {footerNode}
-    </>
+    <DialogInnerContent
+      titleId={titleId}
+      descriptionId={descriptionId}
+      display={display}
+      role={role}
+      onClose={() => onOpenChange(false)}
+    />
   )
 
   if (!mounted) {
     if (!open) return null
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div
-          className={cn('fixed inset-0 bg-foreground/50', role === 'dialog' && 'cursor-pointer')}
-          aria-hidden="true"
-        />
-        <div
-          data-slot="dialog-content"
-          role={role}
-          aria-modal="true"
-          aria-labelledby={titleId}
-          aria-describedby={description ? descriptionId : undefined}
-          tabIndex={-1}
-          className={cn(
-            'relative z-10 flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-[28px] border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] outline-none',
-            className,
-          )}
-        >
-          {innerContent}
-        </div>
-      </div>
+      <DialogSsrFallback
+        role={role}
+        titleId={titleId}
+        descriptionId={descriptionId}
+        hasDescription={Boolean(description)}
+        className={className}
+        innerContent={innerContent}
+      />
     )
   }
 
@@ -192,7 +235,7 @@ export function Dialog({
             aria-describedby={description ? descriptionId : undefined}
             initialFocus={initialFocusRef}
             className={cn(
-              'relative flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-[28px] border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] transition-[opacity,transform] duration-200 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
+              'relative flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-4xl border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] transition-[opacity,transform] duration-200 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
               className,
             )}
           >

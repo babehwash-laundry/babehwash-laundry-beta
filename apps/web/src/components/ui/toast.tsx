@@ -36,7 +36,7 @@ export function ToastList({
             type="button"
             aria-label="Tutup notifikasi"
             onClick={() => onDismiss(item.id)}
-            className="-my-1 -mr-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full hover:bg-black/5"
+            className="-my-1 -mr-2 inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-4xl hover:bg-black/5"
           >
             <span aria-hidden="true">×</span>
           </button>
