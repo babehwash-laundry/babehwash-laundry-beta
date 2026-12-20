@@ -81,10 +81,10 @@ describe('CurrencyInput', () => {
   it('formats typed input via formatCurrencyInput and calls onValueChange', () => {
     const onValueChange = vi.fn()
     const element = CurrencyInput({ value: '', onValueChange }) as ReactElement
-    const changeInput = findInputOnChange(element)
+    const handleChange = findInputOnChange(element)
 
-    expect(changeInput).toBeDefined()
-    changeInput?.({ target: { value: '1250000abc' } } as ChangeEvent<HTMLInputElement>)
+    expect(handleChange).toBeDefined()
+    handleChange?.({ target: { value: '1250000abc' } } as ChangeEvent<HTMLInputElement>)
 
     expect(onValueChange).toHaveBeenCalledWith('1.250.000')
   })
@@ -96,9 +96,9 @@ describe('CurrencyInput', () => {
       emptyFallback: '0',
       onValueChange,
     }) as ReactElement
-    const changeInput = findInputOnChange(element)
+    const handleChange = findInputOnChange(element)
 
-    changeInput?.({ target: { value: '' } } as ChangeEvent<HTMLInputElement>)
+    handleChange?.({ target: { value: '' } } as ChangeEvent<HTMLInputElement>)
 
     expect(onValueChange).toHaveBeenCalledWith('0')
   })

@@ -26,14 +26,14 @@ export function TableSkeleton({ rows = 5, className }: TableSkeletonProps) {
           className="flex min-h-16 items-center justify-between gap-4 py-3"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Skeleton className="size-10 shrink-0 rounded-full" />
+            <Skeleton className="size-10 shrink-0 rounded-4xl" />
             <div className="min-w-0 flex-1 space-y-2">
               <Skeleton className="h-4 w-44 max-w-[65%] rounded-lg" />
               <Skeleton className="h-3 w-32 max-w-[45%] rounded-lg" />
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-3">
-            <Skeleton className="hidden h-6 w-20 rounded-full sm:block" />
+            <Skeleton className="hidden h-6 w-20 rounded-4xl sm:block" />
             <Skeleton className="h-4 w-24 rounded-lg" />
           </div>
         </div>
@@ -52,7 +52,7 @@ export type EmptyStateProps = {
 
 export function EmptyState({ icon: Icon, title, description, action, className }: EmptyStateProps) {
   const iconBadge = Icon ? (
-    <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+    <div className="mb-3 flex size-12 items-center justify-center rounded-4xl bg-muted text-muted-foreground">
       <Icon className="size-6" aria-hidden="true" />
     </div>
   ) : null
@@ -94,7 +94,7 @@ export function ErrorState({
       role="alert"
       className={cn('flex flex-col items-center justify-center p-8 text-center', className)}
     >
-      <div className="mb-3 flex size-12 items-center justify-center rounded-full bg-destructive-soft text-destructive">
+      <div className="mb-3 flex size-12 items-center justify-center rounded-4xl bg-destructive-soft text-destructive">
         <CircleAlertIcon className="size-6" aria-hidden="true" />
       </div>
       <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-foreground">{title}</h2>
@@ -155,7 +155,7 @@ export function StatusNotice({ tone, text, detail, onDismiss, className }: Statu
       <div className="flex min-w-0 items-start gap-3 sm:items-center">
         <div
           className={cn(
-            'flex size-8 shrink-0 items-center justify-center rounded-full',
+            'flex size-8 shrink-0 items-center justify-center rounded-4xl',
             isError
               ? 'bg-destructive text-destructive-foreground'
               : 'bg-primary text-primary-foreground',
@@ -214,7 +214,7 @@ export function KpiCardSkeleton({
           >
             <div className="flex items-start justify-between gap-2">
               <Skeleton className={cn('h-5 w-28 rounded-lg', isHero && 'bg-white/20')} />
-              <Skeleton className={cn('size-8 shrink-0 rounded-full', isHero && 'bg-white/20')} />
+              <Skeleton className={cn('size-8 shrink-0 rounded-4xl', isHero && 'bg-white/20')} />
             </div>
             <div className="mt-2 min-w-0">
               <Skeleton
@@ -271,7 +271,7 @@ export function ResponsiveListSkeleton({
           <Card key={index} className="p-4">
             <div className="flex items-start justify-between gap-3">
               <div className="flex min-w-0 flex-1 items-start gap-3">
-                <Skeleton className="size-10 shrink-0 rounded-full" />
+                <Skeleton className="size-10 shrink-0 rounded-4xl" />
                 <div className="min-w-0 flex-1 space-y-2">
                   <Skeleton className="h-4 w-40 max-w-[75%] rounded-lg" />
                   <Skeleton className="h-3 w-48 max-w-[85%] rounded-lg" />
@@ -280,7 +280,7 @@ export function ResponsiveListSkeleton({
               <Skeleton className="h-4 w-24 shrink-0 rounded-lg" />
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
-              <Skeleton className="h-6 w-24 rounded-full" />
+              <Skeleton className="h-6 w-24 rounded-4xl" />
               <div className="flex items-center gap-1">
                 <Skeleton className="size-11 rounded-xl" />
                 <Skeleton className="size-11 rounded-xl" />

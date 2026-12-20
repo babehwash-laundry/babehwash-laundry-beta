@@ -67,7 +67,7 @@ export function KpiCard({
   const iconBadge = Icon ? (
     <span
       className={cn(
-        'inline-flex size-8 shrink-0 items-center justify-center rounded-full',
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-4xl',
         isHero
           ? 'bg-primary-foreground/15 text-primary-foreground'
           : 'bg-secondary text-secondary-foreground',
