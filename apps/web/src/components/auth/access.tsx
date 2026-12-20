@@ -529,8 +529,8 @@ export function Forbidden() {
           Halaman ini tidak tersedia untuk peran Anda.
         </p>
         <div className="mt-6">
-          <Button asChild className="px-6">
-            <Link to="/">Kembali ke dasbor</Link>
+          <Button render={<Link to="/" />} className="px-6">
+            Kembali ke dasbor
           </Button>
         </div>
       </Card>

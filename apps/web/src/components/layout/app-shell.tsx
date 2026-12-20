@@ -72,8 +72,11 @@ export function AppShell({
   const breadcrumbTrail = subRoute ? (
     <>
       <BreadcrumbItem className="hidden md:inline-flex">
-        <BreadcrumbLink asChild className="inline-flex min-h-6 items-center">
-          <Link to={subRoute.parentTo as '/'}>{sectionTitle}</Link>
+        <BreadcrumbLink
+          render={<Link to={subRoute.parentTo as '/'} />}
+          className="inline-flex min-h-6 items-center"
+        >
+          {sectionTitle}
         </BreadcrumbLink>
       </BreadcrumbItem>
       <BreadcrumbSeparator className="hidden md:inline-flex" />
@@ -103,8 +106,11 @@ export function AppShell({
             <Breadcrumb className="min-w-0">
               <BreadcrumbList className="flex-nowrap overflow-hidden">
                 <BreadcrumbItem className="hidden sm:inline-flex">
-                  <BreadcrumbLink asChild className="inline-flex min-h-6 items-center">
-                    <Link to="/">Babehwash Laundry</Link>
+                  <BreadcrumbLink
+                    render={<Link to="/" />}
+                    className="inline-flex min-h-6 items-center"
+                  >
+                    Babehwash Laundry
                   </BreadcrumbLink>
                 </BreadcrumbItem>
                 <BreadcrumbSeparator className="hidden sm:inline-flex" />

@@ -115,17 +115,21 @@ export function AppSidebar({
                 const active = isNavActive(activePathname, item.to)
                 return (
                   <SidebarMenuItem key={item.id}>
-                    <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                      <Link
-                        // Routes land in Wave 4; keep nav wired ahead of page registration.
-                        to={item.to as '/'}
-                        onClick={hideMobileSidebar}
-                      >
-                        <Icon className="size-4 shrink-0" />
-                        <span className="truncate group-data-[collapsible=icon]:hidden">
-                          {item.label}
-                        </span>
-                      </Link>
+                    <SidebarMenuButton
+                      render={
+                        <Link
+                          // Routes land in Wave 4; keep nav wired ahead of page registration.
+                          to={item.to as '/'}
+                          onClick={hideMobileSidebar}
+                        />
+                      }
+                      isActive={active}
+                      tooltip={item.label}
+                    >
+                      <Icon className="size-4 shrink-0" />
+                      <span className="truncate group-data-[collapsible=icon]:hidden">
+                        {item.label}
+                      </span>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )
@@ -144,13 +148,15 @@ export function AppSidebar({
                   const active = isNavActive(activePathname, item.to)
                   return (
                     <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton asChild isActive={active} tooltip={item.label}>
-                        <Link to={item.to} onClick={hideMobileSidebar}>
-                          <Icon className="size-4 shrink-0" />
-                          <span className="truncate group-data-[collapsible=icon]:hidden">
-                            {item.label}
-                          </span>
-                        </Link>
+                      <SidebarMenuButton
+                        render={<Link to={item.to} onClick={hideMobileSidebar} />}
+                        isActive={active}
+                        tooltip={item.label}
+                      >
+                        <Icon className="size-4 shrink-0" />
+                        <span className="truncate group-data-[collapsible=icon]:hidden">
+                          {item.label}
+                        </span>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   )
@@ -202,25 +208,27 @@ function NavUser({ me, role }: { me: MeResponseDTO; role: RoleDTO | null }) {
     <SidebarMenu>
       <SidebarMenuItem>
         <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-          <PopoverTrigger asChild>
-            <SidebarMenuButton
-              size="lg"
-              className="w-full cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-            >
-              <UserAvatar
-                fullName={me.user.fullName}
-                email={me.user.email}
-                avatarPreset={me.user.avatarPreset}
-                avatarUrl={me.user.avatarUrl}
-                hasCustomAvatar={me.user.hasCustomAvatar}
-                size="sm"
+          <PopoverTrigger
+            render={
+              <SidebarMenuButton
+                size="lg"
+                className="w-full cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
               />
-              <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
-                <span className="truncate font-semibold">{displayName}</span>
-                <span className="truncate text-sm text-muted-foreground">{roleText}</span>
-              </div>
-              <ChevronsUpDownIcon className="ml-auto size-4 shrink-0 group-data-[collapsible=icon]:hidden" />
-            </SidebarMenuButton>
+            }
+          >
+            <UserAvatar
+              fullName={me.user.fullName}
+              email={me.user.email}
+              avatarPreset={me.user.avatarPreset}
+              avatarUrl={me.user.avatarUrl}
+              hasCustomAvatar={me.user.hasCustomAvatar}
+              size="sm"
+            />
+            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight group-data-[collapsible=icon]:hidden">
+              <span className="truncate font-semibold">{displayName}</span>
+              <span className="truncate text-sm text-muted-foreground">{roleText}</span>
+            </div>
+            <ChevronsUpDownIcon className="ml-auto size-4 shrink-0 group-data-[collapsible=icon]:hidden" />
           </PopoverTrigger>
           <PopoverContent
             align="end"
