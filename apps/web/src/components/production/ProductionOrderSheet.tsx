@@ -74,7 +74,7 @@ export function ProductionOrderSheet({
         aria-describedby={description ? descriptionId : undefined}
         className={cn(
           'relative z-10 flex max-h-[90svh] w-full max-w-lg flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] outline-none',
-          'rounded-t-[28px] md:rounded-[28px]',
+          'rounded-t-4xl md:rounded-4xl',
           'transition-[opacity,transform] duration-300 ease-out',
           className,
         )}

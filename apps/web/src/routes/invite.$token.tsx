@@ -73,7 +73,7 @@ function InvitePendingSkeleton() {
         role="status"
         aria-label="Memuat undangan"
         aria-busy="true"
-        className="w-full max-w-lg rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8"
+        className="w-full max-w-lg rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8"
       >
         <div className="flex items-center gap-3">
           <Skeleton className="size-10 rounded-xl" />
@@ -97,7 +97,7 @@ function InviteLoadError({ error }: ErrorComponentProps) {
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
-      <section className="w-full max-w-lg rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8">
+      <section className="w-full max-w-lg rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
         <div className="flex items-center gap-3">
           <AppLogoMark size="lg" />
           <p className="font-display text-base font-bold tracking-tight text-foreground">
@@ -109,11 +109,9 @@ function InviteLoadError({ error }: ErrorComponentProps) {
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{message}</p>
         <div className="mt-6 flex flex-wrap gap-3">
-          <Button asChild>
-            <Link to="/login">Masuk kembali</Link>
-          </Button>
-          <Button asChild variant="outline">
-            <Link to="/">Ke dasbor</Link>
+          <Button render={<Link to="/login" />}>Masuk kembali</Button>
+          <Button variant="outline" render={<Link to="/" />}>
+            Ke dasbor
           </Button>
         </div>
       </section>
@@ -180,7 +178,7 @@ function InviteAcceptPage() {
 
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
-      <section className="w-full max-w-lg rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8">
+      <section className="w-full max-w-lg rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
         <div className="flex items-center gap-3">
           <AppLogoMark size="lg" />
           <p className="font-display text-base font-bold tracking-tight text-foreground">
@@ -215,12 +213,12 @@ function InviteAcceptPage() {
               {pending ? 'Memproses undangan...' : 'Terima undangan'}
             </Button>
             <Button
-              asChild
+              render={<Link to="/" />}
               variant="outline"
               disabled={pending || signingOut}
               className="w-full sm:w-auto"
             >
-              <Link to="/">{me.memberships.length > 0 ? 'Kembali ke dasbor' : 'Batal'}</Link>
+              {me.memberships.length > 0 ? 'Kembali ke dasbor' : 'Batal'}
             </Button>
           </div>
         </div>

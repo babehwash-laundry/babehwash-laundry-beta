@@ -153,24 +153,26 @@ export function OrgSwitcher({ me }: { me: MeResponseDTO }) {
       <SidebarMenu>
         <SidebarMenuItem>
           <Popover open={menuOpen} onOpenChange={setMenuOpen}>
-            <PopoverTrigger asChild>
-              <SidebarMenuButton
-                size="lg"
-                aria-label="Pilih atau buat organisasi"
-                className="w-full cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
-              >
-                <AppLogoMark size="md" />
-                <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
-                  <span className="truncate font-display text-sm font-bold tracking-tight text-sidebar-foreground">
-                    Babehwash Laundry
-                  </span>
-                  <span className="truncate text-sm text-muted-foreground">{organizationName}</span>
-                </div>
-                <ChevronsUpDownIcon
-                  className="ml-auto size-4 shrink-0 group-data-[collapsible=icon]:hidden"
-                  aria-hidden="true"
+            <PopoverTrigger
+              render={
+                <SidebarMenuButton
+                  size="lg"
+                  aria-label="Pilih atau buat organisasi"
+                  className="w-full cursor-pointer data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
                 />
-              </SidebarMenuButton>
+              }
+            >
+              <AppLogoMark size="md" />
+              <div className="grid min-w-0 flex-1 text-left leading-tight group-data-[collapsible=icon]:hidden">
+                <span className="truncate font-display text-sm font-bold tracking-tight text-sidebar-foreground">
+                  Babehwash Laundry
+                </span>
+                <span className="truncate text-sm text-muted-foreground">{organizationName}</span>
+              </div>
+              <ChevronsUpDownIcon
+                className="ml-auto size-4 shrink-0 group-data-[collapsible=icon]:hidden"
+                aria-hidden="true"
+              />
             </PopoverTrigger>
             <PopoverContent
               align="start"

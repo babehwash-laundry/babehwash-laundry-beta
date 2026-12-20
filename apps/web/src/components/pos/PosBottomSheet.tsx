@@ -109,7 +109,7 @@ export function PosBottomSheet({
           aria-modal="true"
           aria-labelledby={titleId}
           className={cn(
-            'relative z-10 flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-border bg-card text-card-foreground shadow-lg sm:rounded-[28px]',
+            'relative z-10 flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-4xl border border-border bg-card text-card-foreground shadow-lg sm:rounded-4xl',
             className,
           )}
         >
@@ -128,7 +128,7 @@ export function PosBottomSheet({
             aria-labelledby={titleId}
             aria-describedby={displayDescription ? descriptionId : undefined}
             className={cn(
-              'relative flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-[24px] border border-border bg-card text-card-foreground shadow-lg transition-[opacity,transform] duration-240 ease-out outline-none data-ending-style:translate-y-4 data-ending-style:opacity-0 data-starting-style:translate-y-4 data-starting-style:opacity-0 sm:rounded-[28px] sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-95 sm:data-starting-style:translate-y-0 sm:data-starting-style:scale-95',
+              'relative flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-4xl border border-border bg-card text-card-foreground shadow-lg transition-[opacity,transform] duration-240 ease-out outline-none data-ending-style:translate-y-4 data-ending-style:opacity-0 data-starting-style:translate-y-4 data-starting-style:opacity-0 sm:rounded-4xl sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-95 sm:data-starting-style:translate-y-0 sm:data-starting-style:scale-95',
               className,
             )}
           >

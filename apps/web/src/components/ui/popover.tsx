@@ -1,12 +1,10 @@
 import { Popover as PopoverPrimitive } from '@base-ui/react/popover'
 import {
   createContext,
-  isValidElement,
   useContext,
   useSyncExternalStore,
   type ButtonHTMLAttributes,
   type HTMLAttributes,
-  type ReactElement,
   type ReactNode,
   type Ref,
 } from 'react'
@@ -55,12 +53,12 @@ export function Popover({ open, defaultOpen = false, onOpenChange, children }: P
 }
 
 export type PopoverTriggerProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  asChild?: boolean
+  render?: PopoverPrimitive.Trigger.Props['render']
   ref?: Ref<HTMLButtonElement>
 }
 
 export function PopoverTrigger({
-  asChild = false,
+  render,
   className,
   disabled,
   children,
@@ -71,27 +69,18 @@ export function PopoverTrigger({
   const { ssrOpen } = useContext(PopoverSsrContext)
   const ssrAriaExpanded = !mounted ? ssrOpen : undefined
 
-  if (asChild && isValidElement(children)) {
-    return (
-      <PopoverPrimitive.Trigger
-        ref={ref}
-        data-slot="popover-trigger"
-        disabled={disabled}
-        aria-expanded={ssrAriaExpanded}
-        render={children as ReactElement}
-        className={className}
-        {...props}
-      />
-    )
-  }
-
   return (
     <PopoverPrimitive.Trigger
       ref={ref}
       data-slot="popover-trigger"
       disabled={disabled}
       aria-expanded={ssrAriaExpanded}
-      className={cn('cursor-pointer disabled:cursor-not-allowed disabled:opacity-50', className)}
+      render={render}
+      className={
+        render
+          ? className
+          : cn('cursor-pointer disabled:cursor-not-allowed disabled:opacity-50', className)
+      }
       {...props}
     >
       {children}

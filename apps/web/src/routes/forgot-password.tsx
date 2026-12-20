@@ -115,7 +115,7 @@ function Alert({ tone, message }: { tone: 'success' | 'destructive'; message: st
 function AuthCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
-      <section className="w-full max-w-105 rounded-[28px] border border-border bg-card p-6 text-card-foreground sm:p-8">
+      <section className="w-full max-w-105 rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
         <div className="flex items-center gap-3">
           <AppLogoMark size="lg" />
           <p className="font-display text-base font-bold tracking-tight text-foreground">

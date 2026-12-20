@@ -119,66 +119,51 @@ export function DeliveryTaskCard({
 
       <div className="grid grid-cols-3 gap-2">
         <Button
-          type="button"
+          type={phoneHref ? undefined : 'button'}
           variant="outline"
           className="min-h-11"
           disabled={!phoneHref}
-          asChild={Boolean(phoneHref)}
+          render={
+            phoneHref ? (
+              <a href={phoneHref} aria-label={`Telepon ${task.customerName}`} />
+            ) : undefined
+          }
         >
-          {phoneHref ? (
-            <a href={phoneHref} aria-label={`Telepon ${task.customerName}`}>
-              <PhoneIcon className="size-4" aria-hidden="true" />
-              Telepon
-            </a>
-          ) : (
-            <>
-              <PhoneIcon className="size-4" aria-hidden="true" />
-              Telepon
-            </>
-          )}
+          <PhoneIcon className="size-4" aria-hidden="true" />
+          Telepon
         </Button>
         <Button
-          type="button"
+          type={waHref ? undefined : 'button'}
           variant="outline"
           className="min-h-11"
           disabled={!waHref}
-          asChild={Boolean(waHref)}
+          render={
+            waHref ? (
+              <a
+                href={waHref}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`WhatsApp ${task.customerName}`}
+              />
+            ) : undefined
+          }
         >
-          {waHref ? (
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`WhatsApp ${task.customerName}`}
-            >
-              <MessageCircleIcon className="size-4" aria-hidden="true" />
-              WA
-            </a>
-          ) : (
-            <>
-              <MessageCircleIcon className="size-4" aria-hidden="true" />
-              WA
-            </>
-          )}
+          <MessageCircleIcon className="size-4" aria-hidden="true" />
+          WA
         </Button>
         <Button
-          type="button"
+          type={mapsHref ? undefined : 'button'}
           variant="outline"
           className="min-h-11"
           disabled={!mapsHref}
-          asChild={Boolean(mapsHref)}
+          render={
+            mapsHref ? (
+              <a href={mapsHref} target="_blank" rel="noreferrer" aria-label="Buka peta" />
+            ) : undefined
+          }
         >
-          {mapsHref ? (
-            <a href={mapsHref} target="_blank" rel="noreferrer" aria-label="Buka peta">
-              <NavigationIcon className="size-4" aria-hidden="true" />
-              Peta
-            </a>
-          ) : (
-            <>
-              <NavigationIcon className="size-4" aria-hidden="true" />
-              Peta
-            </>
-          )}
+          <NavigationIcon className="size-4" aria-hidden="true" />
+          Peta
         </Button>
       </div>
 

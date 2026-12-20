@@ -1,4 +1,5 @@
-import { Slot } from '@radix-ui/react-slot'
+import { mergeProps } from '@base-ui/react/merge-props'
+import { useRender } from '@base-ui/react/use-render'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { LoaderCircleIcon } from 'lucide-react'
 import type { ButtonHTMLAttributes, Ref } from 'react'
@@ -35,7 +36,11 @@ const buttonVariants = cva(
 
 export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> &
   VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
+    /**
+     * Replaces the rendered element (e.g. `render={<a href="/" />}`). Disabled/loading
+     * indicator behavior only applies to the default native `<button>`.
+     */
+    render?: useRender.RenderProp
     loading?: boolean
     ref?: Ref<HTMLButtonElement>
   }
@@ -44,7 +49,7 @@ export function Button({
   className,
   variant,
   size,
-  asChild = false,
+  render,
   loading = false,
   disabled,
   children,
@@ -52,35 +57,36 @@ export function Button({
   ...props
 }: ButtonProps) {
   const isDisabled = Boolean(disabled || loading)
-
-  if (asChild) {
-    return (
-      <Slot
-        className={cn(buttonVariants({ variant, size }), className)}
-        aria-busy={loading || undefined}
-        {...props}
-      >
-        {children}
-      </Slot>
-    )
-  }
-
   const loadingIndicator = loading ? (
     <LoaderCircleIcon className="size-4 animate-spin" aria-hidden="true" />
   ) : null
 
-  return (
-    <button
-      ref={ref}
-      className={cn(buttonVariants({ variant, size }), className)}
-      disabled={isDisabled}
-      aria-busy={loading || undefined}
-      {...props}
-    >
-      {loadingIndicator}
-      {children}
-    </button>
-  )
+  return useRender({
+    defaultTagName: 'button',
+    render,
+    ref,
+    props: mergeProps<'button'>(
+      render
+        ? {
+            className: cn(buttonVariants({ variant, size }), className),
+            'aria-busy': loading || undefined,
+            children,
+          }
+        : {
+            type: 'button',
+            className: cn(buttonVariants({ variant, size }), className),
+            disabled: isDisabled,
+            'aria-busy': loading || undefined,
+            children: (
+              <>
+                {loadingIndicator}
+                {children}
+              </>
+            ),
+          },
+      props,
+    ),
+  })
 }
 
 export { buttonVariants }

@@ -324,17 +324,20 @@ export function DatePicker({
           onBlur={commitEditingText}
           onKeyDown={processInputKeyDown}
         />
-        <PopoverTrigger asChild disabled={disabled}>
-          <button
-            type="button"
-            disabled={disabled}
-            aria-label="Pilih tanggal"
-            data-slot="date-picker-trigger"
-            className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <CalendarIcon className="size-4" aria-hidden="true" />
-          </button>
-        </PopoverTrigger>
+        <PopoverTrigger
+          disabled={disabled}
+          render={
+            <button
+              type="button"
+              disabled={disabled}
+              aria-label="Pilih tanggal"
+              data-slot="date-picker-trigger"
+              className="absolute top-1/2 right-1.5 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <CalendarIcon className="size-4" aria-hidden="true" />
+            </button>
+          }
+        />
       </div>
 
       <PopoverContent
@@ -348,7 +351,7 @@ export function DatePicker({
             <button
               type="button"
               aria-label="Bulan sebelumnya"
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-4xl text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={() => setViewMonth((prev) => addMonths(prev, -1))}
             >
               <ChevronLeftIcon className="size-4" aria-hidden="true" />
@@ -357,7 +360,7 @@ export function DatePicker({
             <button
               type="button"
               aria-label="Bulan berikutnya"
-              className="flex size-9 cursor-pointer items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              className="flex size-9 cursor-pointer items-center justify-center rounded-4xl text-foreground transition-colors hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               onClick={() => setViewMonth((prev) => addMonths(prev, 1))}
             >
               <ChevronRightIcon className="size-4" aria-hidden="true" />
@@ -395,7 +398,7 @@ export function DatePicker({
                   aria-label={formatDisplayDate(ymd)}
                   aria-pressed={isSelected}
                   className={cn(
-                    'flex size-9 cursor-pointer items-center justify-center rounded-full text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40',
+                    'flex size-9 cursor-pointer items-center justify-center rounded-4xl text-sm tabular-nums transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-40',
                     isSelected && 'bg-primary font-semibold text-primary-foreground',
                     !isSelected && 'text-foreground hover:bg-accent',
                     !isSelected && isToday && 'font-semibold ring-1 ring-ring/45 ring-inset',
