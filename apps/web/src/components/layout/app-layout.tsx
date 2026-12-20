@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { Outlet, useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect } from 'react'
-import { Forbidden, NoOrganizationAccess } from '@/components/auth/access'
+import { Forbidden } from '@/components/auth/access'
 import { SessionWatch } from '@/components/auth/session-watch'
 import { AppShell } from '@/components/layout/app-shell'
 import { AppShellSkeleton } from '@/components/layout/app-shell-skeleton'
@@ -83,7 +83,16 @@ export function AppLayout() {
     }
   }, [activePathname, navigate, profile, queryClient])
 
-  if (!profile) {
+  const needsOnboarding = profile
+    ? routeAccess(profile.role, activePathname) === 'no-organization'
+    : false
+
+  useEffect(() => {
+    if (!needsOnboarding) return
+    void navigate({ to: '/onboarding', replace: true })
+  }, [needsOnboarding, navigate])
+
+  if (!profile || needsOnboarding) {
     return <AppShellSkeleton />
   }
 
@@ -91,9 +100,7 @@ export function AppLayout() {
   const access = routeAccess(role, activePathname)
 
   let routeContent = <Outlet />
-  if (access === 'no-organization') {
-    routeContent = <NoOrganizationAccess />
-  } else if (access === 'forbidden') {
+  if (access === 'forbidden') {
     routeContent = <Forbidden />
   }
 
