@@ -30,6 +30,9 @@ export const Route = createFileRoute('/_app')({
       }
 
       const role = activeRole(bootstrap.me)
+      if (role === null) {
+        throw redirect({ to: '/onboarding', replace: true })
+      }
       const access = routeAccess(role, location.pathname)
       context.queryClient.setQueryData(['me'], bootstrap.me)
 
@@ -62,6 +65,9 @@ export const Route = createFileRoute('/_app')({
       const existingState = context.queryClient.getQueryState(options.queryKey)
       if (existingMe && existingState && existingState.dataUpdatedAt > 0) {
         const role = activeRole(existingMe)
+        if (role === null) {
+          throw redirect({ to: '/onboarding', replace: true })
+        }
         const access = routeAccess(role, location.pathname)
         profileStore.current.set({ me: existingMe, role, access })
         writeCachedMeSnapshot(existingMe, gate.session)
@@ -70,6 +76,9 @@ export const Route = createFileRoute('/_app')({
 
       const me = await context.queryClient.ensureQueryData(options)
       const role = activeRole(me)
+      if (role === null) {
+        throw redirect({ to: '/onboarding', replace: true })
+      }
       const access = routeAccess(role, location.pathname)
       profileStore.current.set({ me, role, access })
 

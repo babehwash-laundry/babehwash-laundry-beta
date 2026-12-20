@@ -1,10 +1,10 @@
-import type { RoleDTO } from '@babehwash-laundry-beta/shared/auth'
+import type { MeResponseDTO, RoleDTO } from '@babehwash-laundry-beta/shared/auth'
 import {
   CreateOrganizationInputSchema,
   type InvitationSummary,
 } from '@babehwash-laundry-beta/shared/contracts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useRouter, useRouterState } from '@tanstack/react-router'
+import { Link, useNavigate, useRouter } from '@tanstack/react-router'
 import {
   Building2Icon,
   LogOutIcon,
@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { can, roleLabel, type AppAction } from '@/lib/access'
 import { signOut } from '@/lib/auth-client'
 import { formatShortDate } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import {
   acceptInvitation,
   createOrganization,
@@ -87,12 +88,18 @@ function validateOrgNameInput(value: string): string | undefined {
 }
 
 /** 2-path onboarding view shown when the signed-in user has no active organization. */
-export function NoOrganizationAccess() {
+export function NoOrganizationAccess({
+  me: meProp,
+  standalone = false,
+}: {
+  me?: MeResponseDTO
+  standalone?: boolean
+} = {}) {
   const profile = useOptionalAppProfile()
   const navigate = useNavigate()
   const router = useRouter()
   const queryClient = useQueryClient()
-  const activePathname = useRouterState({ select: (state) => state.location.pathname })
+  const me = meProp ?? profile?.me
 
   const [orgName, setOrgName] = useState('')
   const [orgNameError, setOrgNameError] = useState<string | undefined>()
@@ -110,10 +117,10 @@ export function NoOrganizationAccess() {
   const orgInputId = useId()
   const tokenInputId = useId()
 
-  const userEmail = profile?.me.user.email ?? null
-  const existingMemberships = profile?.me.memberships ?? []
+  const userEmail = me?.user.email ?? null
+  const existingMemberships = me?.memberships ?? []
 
-  const invitationsQuery = useQuery(myInvitationsQueryOptions(Boolean(profile?.me)))
+  const invitationsQuery = useQuery(myInvitationsQueryOptions(Boolean(me)))
   const pendingInvitations = (invitationsQuery.data?.items ?? []).filter(
     (invitation) => invitation.acceptedAt === null,
   )
@@ -151,9 +158,10 @@ export function NoOrganizationAccess() {
       await refreshActiveSessionProfile({
         queryClient,
         router,
-        pathname: activePathname,
+        pathname: '/',
       })
       toast.success(`Organisasi ${created.organization.name} siap digunakan.`)
+      await navigate({ to: '/', replace: true })
     } catch (err) {
       setCreateFormError(err instanceof Error ? err.message : 'Gagal membuat organisasi.')
     } finally {
@@ -169,9 +177,10 @@ export function NoOrganizationAccess() {
       await refreshActiveSessionProfile({
         queryClient,
         router,
-        pathname: activePathname,
+        pathname: '/',
       })
       toast.success(`Berhasil bergabung ke ${accepted.invitation.organizationName}.`)
+      await navigate({ to: '/', replace: true })
     } catch (err) {
       setInviteFormError(err instanceof Error ? err.message : 'Gagal menerima undangan.')
     } finally {
@@ -196,9 +205,10 @@ export function NoOrganizationAccess() {
       await refreshActiveSessionProfile({
         queryClient,
         router,
-        pathname: activePathname,
+        pathname: '/',
       })
       toast.success(`Berhasil bergabung ke ${accepted.invitation.organizationName}.`)
+      await navigate({ to: '/', replace: true })
     } catch (err) {
       setInviteFormError(err instanceof Error ? err.message : 'Gagal memproses kode undangan.')
     } finally {
@@ -213,9 +223,10 @@ export function NoOrganizationAccess() {
       await refreshActiveSessionProfile({
         queryClient,
         router,
-        pathname: activePathname,
+        pathname: '/',
       })
       toast.success('Organisasi aktif berhasil dipilih.')
+      await navigate({ to: '/', replace: true })
     } catch (err) {
       toast.error(err instanceof Error ? err.message : 'Gagal mengaktifkan organisasi.')
     } finally {
@@ -261,7 +272,7 @@ export function NoOrganizationAccess() {
     )
   } else if (pendingInvitations.length === 0) {
     invitationsContent = (
-      <div className="rounded-xl border border-border bg-muted/40 px-4 py-3.5 text-sm text-muted-foreground">
+      <div className="rounded-xl border border-dashed border-border/80 bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
         Belum ada undangan tertunda untuk {userEmail ?? 'email ini'}.
       </div>
     )
@@ -306,7 +317,7 @@ export function NoOrganizationAccess() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 py-4 sm:py-8">
+    <div className={standalone ? 'space-y-6' : 'mx-auto max-w-4xl space-y-6 py-4 sm:py-8'}>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-1">
           <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
@@ -315,23 +326,25 @@ export function NoOrganizationAccess() {
           <p className="text-sm leading-relaxed text-muted-foreground">
             Buat organisasi baru sebagai pemilik atau bergabung lewat undangan tim.
           </p>
-          {userEmail ? (
+          {!standalone && userEmail ? (
             <p className="text-sm text-muted-foreground">
               Masuk sebagai <span className="font-medium text-foreground">{userEmail}</span>
             </p>
           ) : null}
         </div>
-        <Button
-          type="button"
-          variant="outline"
-          loading={signingOut}
-          disabled={isBusy && !signingOut}
-          className="w-full shrink-0 sm:w-auto"
-          onClick={() => void signOutFromOrganization()}
-        >
-          <LogOutIcon className="size-4" aria-hidden="true" />
-          Keluar
-        </Button>
+        {standalone ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            loading={signingOut}
+            disabled={isBusy && !signingOut}
+            className="w-full shrink-0 sm:w-auto"
+            onClick={() => void signOutFromOrganization()}
+          >
+            <LogOutIcon className="size-4" aria-hidden="true" />
+            Keluar
+          </Button>
+        )}
       </div>
 
       {existingMemberships.length > 0 ? (
@@ -403,7 +416,11 @@ export function NoOrganizationAccess() {
                 }}
               />
             </FormField>
-            <div className="mt-auto pt-1">
+            <p className="text-sm leading-relaxed text-muted-foreground">
+              Anda akan langsung menjadi Owner dan bisa menambah outlet serta anggota tim setelah
+              ini.
+            </p>
+            <div className="mt-auto pt-2">
               <Button
                 type="submit"
                 variant="default"
@@ -431,7 +448,23 @@ export function NoOrganizationAccess() {
           <div className="mt-5 flex flex-1 flex-col gap-4">
             <FormErrorAlert message={inviteFormError} />
             <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">Undangan tertunda</p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-sm font-medium text-foreground">Undangan tertunda</p>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 text-muted-foreground sm:min-h-8"
+                  disabled={invitationsQuery.isFetching || isBusy}
+                  onClick={() => void invitationsQuery.refetch()}
+                >
+                  <RefreshCwIcon
+                    className={cn('size-4', invitationsQuery.isFetching && 'animate-spin')}
+                    aria-hidden="true"
+                  />
+                  Periksa lagi
+                </Button>
+              </div>
               {invitationsContent}
             </div>
 
