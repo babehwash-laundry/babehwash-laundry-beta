@@ -5,6 +5,7 @@ import { AppLogoMark } from '@/components/layout/app-logo'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { signUp } from '@/lib/auth-client'
 import { authFieldErrors, authFlowCopy, signupSchema, type AuthFieldErrors } from '@/lib/login'
 import { safeInternalPath } from '@/lib/session'
@@ -103,10 +104,9 @@ function SignupPage() {
           </FormField>
 
           <FormField label="Kata sandi" htmlFor="password" required error={fieldError.password}>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               value={password}
               autoComplete="new-password"
               required
@@ -121,10 +121,9 @@ function SignupPage() {
             required
             error={fieldError.confirmPassword}
           >
-            <Input
+            <PasswordInput
               id="confirmPassword"
               name="confirmPassword"
-              type="password"
               value={confirmPassword}
               autoComplete="new-password"
               required

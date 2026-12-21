@@ -6,6 +6,7 @@ import { AppLogoMark } from '@/components/layout/app-logo'
 import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PasswordInput } from '@/components/ui/password-input'
 import { restoreSession, signIn, signOut } from '@/lib/auth-client'
 import { loginCopy, loginFieldErrors, loginSchema } from '@/lib/login'
 import { meQueryOptions } from '@/lib/me'
@@ -175,10 +176,9 @@ function LoginPage() {
           </FormField>
 
           <FormField label="Kata sandi" htmlFor="password" required error={fieldError.password}>
-            <Input
+            <PasswordInput
               id="password"
               name="password"
-              type="password"
               value={password}
               autoComplete="current-password"
               required
