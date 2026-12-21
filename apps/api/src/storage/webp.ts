@@ -206,21 +206,31 @@ export async function prepareAttachmentPayload(
     throw new AttachmentValidationError('File gambar tidak valid atau rusak')
   }
 
-  // Keep validated original WebP bytes if re-encoding does not reduce file size.
-  const outputBytes =
-    detectedMimeType === 'image/webp' && rawBytes.byteLength <= convertedBytes.byteLength
-      ? rawBytes
-      : convertedBytes
+  // Photon WASM only encodes lossless WebP, which can inflate photographic JPEGs/PNGs past
+  // the 2 MB upload limit (and occasionally inflate WebP inputs). Keep the validated original
+  // bytes when conversion would exceed 2 MB, or when re-encoding WebP does not reduce size.
+  const keepOriginalBytes =
+    convertedBytes.byteLength > ATTACHMENT_MAX_BYTES ||
+    (detectedMimeType === 'image/webp' && rawBytes.byteLength <= convertedBytes.byteLength)
 
-  if (outputBytes.byteLength > ATTACHMENT_MAX_BYTES) {
-    throw new AttachmentValidationError('Ukuran lampiran melebihi 2 MB')
+  if (keepOriginalBytes) {
+    return {
+      fileName:
+        input.fileName.trim().length > 0
+          ? input.fileName.trim()
+          : normalizeAttachmentFileName(input.fileName, detectedMimeType),
+      mimeType: detectedMimeType,
+      sizeBytes: rawBytes.byteLength,
+      bytes: rawBytes,
+      converted: detectedMimeType === 'image/webp',
+    }
   }
 
   return {
     fileName: normalizeAttachmentFileName(input.fileName, 'image/webp'),
     mimeType: 'image/webp',
-    sizeBytes: outputBytes.byteLength,
-    bytes: outputBytes,
+    sizeBytes: convertedBytes.byteLength,
+    bytes: convertedBytes,
     converted: true,
   }
 }

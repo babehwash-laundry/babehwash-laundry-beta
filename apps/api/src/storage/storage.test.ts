@@ -184,6 +184,33 @@ describe('storage/webp', () => {
     expect(result.bytes).toEqual(webp)
   })
 
+  it('keeps original JPEG bytes when WebP output exceeds the 2 MB limit', async () => {
+    const { jpeg, webp } = makeSampleImages()
+    const oversizedWebp = new Uint8Array(2 * 1024 * 1024 + 1024)
+    oversizedWebp.set(webp.subarray(0, 16), 0)
+
+    const images = {
+      input: () => ({
+        output: async () => ({
+          response: () =>
+            new Response(oversizedWebp, { headers: { 'Content-Type': 'image/webp' } }),
+        }),
+      }),
+    } as unknown as ImagesBinding
+
+    const result = await prepareAttachmentPayload({
+      fileName: 'hero-photo.jpg',
+      bytes: jpeg,
+      declaredMimeType: 'image/jpeg',
+      images,
+    })
+    expect(result.mimeType).toBe('image/jpeg')
+    expect(result.fileName).toBe('hero-photo.jpg')
+    expect(result.sizeBytes).toBe(jpeg.byteLength)
+    expect(result.converted).toBe(false)
+    expect(result.bytes).toEqual(jpeg)
+  })
+
   it('passes application/pdf through unchanged', async () => {
     const pdf = makeSamplePdf()
 

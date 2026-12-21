@@ -267,13 +267,16 @@ outletRoutes.post('/:outletId/logo', async (c) => {
     throw error
   }
 
-  if (prepared.mimeType !== 'image/webp' || prepared.sizeBytes > ATTACHMENT_MAX_BYTES) {
+  if (
+    !(ATTACHMENT_IMAGE_MIME_TYPES as readonly string[]).includes(prepared.mimeType) ||
+    prepared.sizeBytes > ATTACHMENT_MAX_BYTES
+  ) {
     return c.json(errorBody('validation_error', 'Format logo harus JPEG, PNG, atau WebP'), 400)
   }
 
   const objectKey = createOutletLogoObjectKey({ organizationId, outletId })
   await storage.put(objectKey, prepared.bytes, {
-    contentType: 'image/webp',
+    contentType: prepared.mimeType,
     customMetadata: { organizationId, outletId },
   })
 

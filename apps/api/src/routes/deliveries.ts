@@ -31,6 +31,7 @@ import {
 import {
   AttachmentValidationError,
   detectAttachmentMimeType,
+  isImageAttachmentMimeType,
   prepareAttachmentPayload,
 } from '../storage/webp'
 import { actorFromContext } from './core'
@@ -335,9 +336,12 @@ export function createDeliveriesRoutes(options?: DeliveriesRoutesOptions) {
       throw error
     }
 
-    if (prepared.mimeType !== 'image/webp' || prepared.sizeBytes > ATTACHMENT_MAX_BYTES) {
+    if (
+      !isImageAttachmentMimeType(prepared.mimeType) ||
+      prepared.sizeBytes > ATTACHMENT_MAX_BYTES
+    ) {
       return c.json(
-        errorBody('validation_error', 'Bukti serah-terima harus dikompresi menjadi WebP <= 2 MB'),
+        errorBody('validation_error', 'Bukti serah-terima harus berupa gambar <= 2 MB'),
         400,
       )
     }
@@ -345,10 +349,10 @@ export function createDeliveriesRoutes(options?: DeliveriesRoutesOptions) {
     const objectKey = createAttachmentObjectKey({
       organizationId,
       transactionId: taskId,
-      mimeType: 'image/webp',
+      mimeType: prepared.mimeType,
     })
     await storage.put(objectKey, prepared.bytes, {
-      contentType: 'image/webp',
+      contentType: prepared.mimeType,
       customMetadata: {
         organizationId,
         deliveryTaskId: taskId,
