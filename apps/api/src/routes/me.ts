@@ -22,6 +22,7 @@ import {
 import {
   AttachmentValidationError,
   detectAttachmentMimeType,
+  isImageAttachmentMimeType,
   prepareAttachmentPayload,
 } from '../storage/webp'
 import { actorFromContext } from './core'
@@ -294,13 +295,13 @@ meRoutes.post(`${mePath}/avatar`, async (c) => {
     throw error
   }
 
-  if (prepared.mimeType !== 'image/webp' || prepared.sizeBytes > AVATAR_MAX_BYTES) {
+  if (!isImageAttachmentMimeType(prepared.mimeType) || prepared.sizeBytes > AVATAR_MAX_BYTES) {
     return c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400)
   }
 
   const objectKey = createAvatarObjectKey({ userId: ctx.principal.user.id })
   await ctx.storage.put(objectKey, prepared.bytes, {
-    contentType: 'image/webp',
+    contentType: prepared.mimeType,
     customMetadata: {
       userId: ctx.principal.user.id,
     },
