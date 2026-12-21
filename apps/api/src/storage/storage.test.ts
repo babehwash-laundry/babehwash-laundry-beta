@@ -261,7 +261,7 @@ describe('storage/r2', () => {
     expect(await storage.get(key)).toBeNull()
   })
 
-  it('wraps R2Bucket and resolves injected storage before RECEIPTS_BUCKET', async () => {
+  it('wraps R2Bucket and resolves injected storage before UPLOADS_BUCKET and RECEIPTS_BUCKET', async () => {
     const sample = new Uint8Array([1, 2, 3, 4])
     const put = vi.fn().mockResolvedValue({})
     const get = vi.fn().mockResolvedValue({
@@ -296,7 +296,23 @@ describe('storage/r2', () => {
     expect(del).toHaveBeenCalledWith(['org/txn/a.pdf'])
 
     const memory = createMemoryAttachmentStorage()
-    expect(resolveAttachmentStorage({ RECEIPTS_BUCKET: bucket }, memory)).toBe(memory)
+    const uploadsPut = vi.fn().mockResolvedValue({})
+    const uploadsBucket = { put: uploadsPut, get, delete: del } as unknown as R2Bucket
+
+    expect(
+      resolveAttachmentStorage({ UPLOADS_BUCKET: uploadsBucket, RECEIPTS_BUCKET: bucket }, memory),
+    ).toBe(memory)
+
+    const resolvedPreferred = resolveAttachmentStorage({
+      UPLOADS_BUCKET: uploadsBucket,
+      RECEIPTS_BUCKET: bucket,
+    })
+    expect(resolvedPreferred).not.toBeNull()
+    await resolvedPreferred?.put('org/txn/b.pdf', sample, { contentType: 'application/pdf' })
+    expect(uploadsPut).toHaveBeenCalledTimes(1)
+    expect(put).toHaveBeenCalledTimes(1)
+
+    expect(resolveAttachmentStorage({ UPLOADS_BUCKET: uploadsBucket })).not.toBeNull()
     expect(resolveAttachmentStorage({ RECEIPTS_BUCKET: bucket })).not.toBeNull()
     expect(resolveAttachmentStorage({})).toBeNull()
   })
