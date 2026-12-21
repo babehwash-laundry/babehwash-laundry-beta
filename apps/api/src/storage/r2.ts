@@ -120,15 +120,17 @@ export function createR2AttachmentStorage(bucket: R2Bucket): AttachmentStorage {
 }
 
 /**
- * Resolves the attachment storage backend, preferring an injected test store over `RECEIPTS_BUCKET`.
+ * Resolves the attachment storage backend, preferring an injected test store,
+ * then `UPLOADS_BUCKET`, with `RECEIPTS_BUCKET` kept as a legacy fallback.
  */
 export function resolveAttachmentStorage(
-  bindings: { RECEIPTS_BUCKET?: R2Bucket } | undefined,
+  bindings: { UPLOADS_BUCKET?: R2Bucket; RECEIPTS_BUCKET?: R2Bucket } | undefined,
   injected?: AttachmentStorage,
 ): AttachmentStorage | null {
   if (injected) return injected
-  if (bindings?.RECEIPTS_BUCKET) {
-    return createR2AttachmentStorage(bindings.RECEIPTS_BUCKET)
+  const bucket = bindings?.UPLOADS_BUCKET ?? bindings?.RECEIPTS_BUCKET
+  if (bucket) {
+    return createR2AttachmentStorage(bucket)
   }
   return null
 }
