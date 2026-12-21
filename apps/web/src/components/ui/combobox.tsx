@@ -66,7 +66,7 @@ export function ComboboxTrigger({
       role="combobox"
       data-slot="combobox-trigger"
       className={cn(
-        'aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25 flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-xl border border-input bg-card px-3.5 py-2 text-left text-sm leading-5 font-medium text-foreground transition-colors hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60',
+        'aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25 flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-tactile border border-input bg-card px-3.5 py-2 text-left text-sm leading-5 font-medium text-foreground transition-colors hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60',
         className,
       )}
       {...props}
@@ -86,7 +86,7 @@ export function ComboboxContent({ className, ref, ...props }: ComboboxContentPro
       ref={ref}
       data-slot="combobox-content"
       className={cn(
-        'rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_16px_40px_rgba(14,15,12,0.16)] duration-150 outline-none data-[side=bottom]:origin-top data-[side=top]:origin-bottom data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:[animation-fill-mode:forwards] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:data-[side=bottom]:slide-in-from-top-2 data-[state=open]:data-[side=left]:slide-in-from-right-2 data-[state=open]:data-[side=right]:slide-in-from-left-2 data-[state=open]:data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none',
+        'rounded-tactile border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_16px_40px_rgba(14,15,12,0.16)] duration-150 outline-none data-[side=bottom]:origin-top data-[side=top]:origin-bottom data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=closed]:[animation-fill-mode:forwards] data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=open]:data-[side=bottom]:slide-in-from-top-2 data-[state=open]:data-[side=left]:slide-in-from-right-2 data-[state=open]:data-[side=right]:slide-in-from-left-2 data-[state=open]:data-[side=top]:slide-in-from-bottom-2 motion-reduce:animate-none',
         className,
       )}
       {...props}
@@ -162,7 +162,7 @@ export function ComboboxItem({
       aria-disabled={disabled || undefined}
       data-highlighted={highlighted ? 'true' : undefined}
       className={cn(
-        'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors select-none',
+        'flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-tactile px-3 py-2 text-left text-sm transition-colors select-none',
         highlighted && !disabled && 'bg-accent text-foreground',
         selected && 'font-semibold text-foreground',
         disabled && 'cursor-not-allowed opacity-50',

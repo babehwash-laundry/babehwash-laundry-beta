@@ -27,7 +27,7 @@ export function RowActionButtons({
   extraActions,
   className,
 }: RowActionButtonsProps) {
-  const buttonSizeClassName = size === 'mobile' ? 'size-11' : 'size-9 rounded-lg'
+  const buttonSizeClassName = size === 'mobile' ? 'size-11' : 'size-9 rounded-tactile'
 
   const viewButton = onView ? (
     <Tooltip content="Lihat">

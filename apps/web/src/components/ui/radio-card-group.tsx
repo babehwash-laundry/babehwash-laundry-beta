@@ -67,7 +67,7 @@ export function RadioCardGroup<T extends string = string>({
             key={option.value}
             htmlFor={itemId}
             className={cn(
-              'flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-input bg-card px-3.5 py-3 transition-colors hover:border-foreground/35',
+              'flex cursor-pointer items-center justify-between gap-3 rounded-tactile border border-input bg-card px-3.5 py-3 transition-colors hover:border-foreground/35',
               option.activeClassName,
               disabled && 'cursor-not-allowed opacity-60',
             )}

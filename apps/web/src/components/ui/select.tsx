@@ -101,9 +101,9 @@ export function SelectTrigger({
       className={cn(
         'aria-[invalid=true]:border-expense aria-[invalid=true]:focus-visible:ring-expense/25 flex cursor-pointer items-center justify-between gap-2 border bg-card text-left text-sm font-medium whitespace-nowrap text-foreground transition-colors outline-none select-none focus-visible:outline-none disabled:cursor-not-allowed disabled:bg-muted/60 disabled:opacity-60',
         size === 'default' &&
-          'h-11 w-full rounded-xl border-input px-3.5 py-2 leading-5 hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25',
+          'h-11 w-full rounded-tactile border-input px-3.5 py-2 leading-5 hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/25',
         size === 'sm' &&
-          'h-9 w-fit rounded-md border-border px-3 py-1.5 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+          'h-9 w-fit rounded-tactile border-border px-3 py-1.5 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
         className,
       )}
       {...props}
@@ -146,7 +146,7 @@ export function SelectContent({
         <SelectPrimitive.Popup
           data-slot="select-content"
           className={cn(
-            'relative max-h-(--available-height) max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_16px_40px_rgba(14,15,12,0.16)] duration-150 outline-none motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+            'relative max-h-(--available-height) max-w-(--available-width) min-w-(--anchor-width) origin-(--transform-origin) overflow-x-hidden overflow-y-auto rounded-tactile border border-border bg-popover p-1.5 text-popover-foreground shadow-[0_16px_40px_rgba(14,15,12,0.16)] duration-150 outline-none motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
             alignItemWithTrigger === false &&
               'data-[side=bottom]:translate-y-1 data-[side=top]:-translate-y-1',
             className,
@@ -183,7 +183,7 @@ export function SelectItem({ className, children, ...props }: SelectItemProps) {
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        'relative flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition-colors outline-none select-none data-highlighted:bg-accent data-highlighted:text-foreground data-selected:font-semibold data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50',
+        'relative flex min-h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-tactile px-3 py-2 text-left text-sm transition-colors outline-none select-none data-highlighted:bg-accent data-highlighted:text-foreground data-selected:font-semibold data-disabled:pointer-events-none data-disabled:cursor-not-allowed data-disabled:opacity-50',
         className,
       )}
       {...props}

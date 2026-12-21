@@ -27,7 +27,7 @@ export function ToastList({
           role={item.variant === 'destructive' ? 'alert' : 'status'}
           data-variant={item.variant}
           className={cn(
-            'pointer-events-auto flex w-full max-w-sm animate-in items-start gap-3 rounded-2xl border px-4 py-3 text-sm font-medium shadow-lg fade-in slide-in-from-bottom-2',
+            'pointer-events-auto flex w-full max-w-sm animate-in items-start gap-3 rounded-tactile border px-4 py-3 text-sm font-medium shadow-lg fade-in slide-in-from-bottom-2',
             VARIANT_CLASS[item.variant],
           )}
         >

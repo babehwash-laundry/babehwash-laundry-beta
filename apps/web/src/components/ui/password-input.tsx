@@ -39,7 +39,7 @@ export function PasswordInput({
         disabled={disabled}
         aria-label={visible ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
         aria-pressed={visible}
-        className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-xl text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+        className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-r-tactile text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         onClick={handleToggle}
       >
         {toggleIcon}
