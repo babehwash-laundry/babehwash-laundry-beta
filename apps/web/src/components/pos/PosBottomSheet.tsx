@@ -122,13 +122,13 @@ export function PosBottomSheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 bg-foreground/50 transition-opacity duration-200 data-ending-style:opacity-0 data-starting-style:opacity-0" />
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 cursor-pointer bg-foreground/50 duration-100 motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
         <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
           <DialogPrimitive.Popup
             aria-labelledby={titleId}
             aria-describedby={displayDescription ? descriptionId : undefined}
             className={cn(
-              'relative flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-4xl border border-border bg-card text-card-foreground shadow-lg transition-[opacity,transform] duration-240 ease-out outline-none data-ending-style:translate-y-4 data-ending-style:opacity-0 data-starting-style:translate-y-4 data-starting-style:opacity-0 sm:rounded-4xl sm:data-ending-style:translate-y-0 sm:data-ending-style:scale-95 sm:data-starting-style:translate-y-0 sm:data-starting-style:scale-95',
+              'relative flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-4xl border border-border bg-card text-card-foreground shadow-lg duration-100 outline-none motion-reduce:animate-none sm:rounded-4xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
               className,
             )}
           >
