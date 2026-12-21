@@ -143,7 +143,7 @@ function DialogSsrFallback({
         aria-describedby={hasDescription ? descriptionId : undefined}
         tabIndex={-1}
         className={cn(
-          'relative z-10 flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-4xl border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] outline-none',
+          'relative z-10 flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-tactile border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] outline-none',
           className,
         )}
       >
@@ -235,7 +235,7 @@ export function Dialog({
             aria-describedby={description ? descriptionId : undefined}
             initialFocus={initialFocusRef}
             className={cn(
-              'relative flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-4xl border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] transition-[opacity,transform] duration-200 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
+              'relative flex max-h-[90svh] w-full max-w-125 flex-col overflow-hidden rounded-tactile border border-border bg-card text-card-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] transition-[opacity,transform] duration-200 ease-out outline-none data-ending-style:scale-95 data-ending-style:opacity-0 data-starting-style:scale-95 data-starting-style:opacity-0',
               className,
             )}
           >
@@ -333,11 +333,11 @@ export function ConfirmDeleteDialog({
       }}
     >
       <div className="space-y-3.5">
-        <div className="rounded-2xl border border-border bg-muted/40 px-4 py-3.5">
+        <div className="rounded-tactile border border-border bg-muted/40 px-4 py-3.5">
           <span className="sr-only">Ringkasan penghapusan</span>
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-destructive-soft text-destructive">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-tactile bg-destructive-soft text-destructive">
                 <TriangleAlertIcon className="size-4" aria-hidden="true" />
               </div>
               <p className="min-w-0 text-sm leading-snug font-semibold break-words text-foreground">

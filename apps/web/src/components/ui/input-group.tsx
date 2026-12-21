@@ -49,7 +49,7 @@ export function InputGroup({
         data-slot="input-group"
         role="group"
         className={cn(
-          'group/input-group relative flex h-11 w-full min-w-0 items-center rounded-xl border border-input bg-card text-sm text-foreground transition-colors outline-none hover:border-foreground/40',
+          'group/input-group relative flex h-11 w-full min-w-0 items-center rounded-tactile border border-input bg-card text-sm text-foreground transition-colors outline-none hover:border-foreground/40',
           'has-[>textarea]:h-auto has-[>textarea]:items-stretch',
           'has-[>[data-align=inline-start]]:[&_[data-slot=input-group-control]]:ps-1.5',
           'has-[>[data-align=inline-end]]:[&_[data-slot=input-group-control]]:pe-1.5',
@@ -120,10 +120,10 @@ export function InputGroupAddon({
 const inputGroupButtonVariants = cva('flex items-center gap-1.5 text-sm shadow-none', {
   variants: {
     size: {
-      xs: 'h-7 gap-1 rounded-lg px-2 text-sm font-semibold [&>svg:not([class*="size-"])]:size-3.5',
-      sm: 'h-8 gap-1.5 rounded-lg px-2.5 text-sm font-semibold [&>svg:not([class*="size-"])]:size-3.5',
-      'icon-xs': 'size-7 rounded-lg p-0',
-      'icon-sm': 'size-8 rounded-lg p-0',
+      xs: 'h-7 gap-1 rounded-tactile px-2 text-sm font-semibold [&>svg:not([class*="size-"])]:size-3.5',
+      sm: 'h-8 gap-1.5 rounded-tactile px-2.5 text-sm font-semibold [&>svg:not([class*="size-"])]:size-3.5',
+      'icon-xs': 'size-7 rounded-tactile p-0',
+      'icon-sm': 'size-8 rounded-tactile p-0',
     },
   },
   defaultVariants: {
