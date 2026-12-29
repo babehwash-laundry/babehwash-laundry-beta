@@ -8,7 +8,7 @@ Pendekatan ini menggabungkan tiga praktik industri dari senior engineer dan komu
 2. **Externalized State Machine:** status kemajuan disimpan di tabel state dokumen ini (bukan di ingatan chat) agar konteks sesi tetap stabil walaupun sesi berpindah atau diringkas.
 3. **Hard Verification Gates & Anti-Shortcut Policy:** fase berikutnya dilarang dibuka sebelum bukti lulus fase sebelumnya dicatat secara nyata.
 
-- **Branch Kerja:** `docs/qa-test-strategy`
+- **Branch Kerja:** `qa/e2e-live-verification`
 - **Peta Cakupan:** [TEST_PLAN.md](./TEST_PLAN.md)
 - **Daftar Charter SBTM:** [EXPLORATORY_CHARTERS.md](./EXPLORATORY_CHARTERS.md)
 
@@ -41,7 +41,7 @@ Pendekatan ini menggabungkan tiga praktik industri dari senior engineer dan komu
       [DONE]
 ```
 
-**Status Saat Ini:** `WAITING_STAGING_DEPLOY_AND_E2E_CREDENTIALS` (`PHASE_0_BASELINE` lulus `[x]`; `PHASE_1` rute publik lulus, rute `_app` terautentikasi menunggu deploy staging + kredensial `owner`).
+**Status Saat Ini:** `PHASE_6_DEPLOY_AND_FINAL_VERIFY` (`PHASE_0` s.d. `PHASE_5` `[x]`; perbaikan Wave 4 `DEF-007`, `DEF-008`, `DEF-009` siap di-PR ke `staging` untuk verifikasi live akhir).
 
 ---
 
@@ -93,69 +93,33 @@ Agar seluruh fase bisa berjalan tanpa interupsi di tengah jalan, pastikan prasya
 
 ### PHASE_1_SMOKE_SWEEP — Penyapuan Seluruh Rute di Browser (`CH-01`)
 
-- **Status:** `[~]` (Rute publik & unauth selesai; rute terautentikasi terblokir)
-- **Langkah wajib:**
-  1. Buka seluruh rute publik (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/invite/token-tidak-valid`, `/nota/token-tidak-valid`, rute 404).
-  2. Login sebagai `owner`, lalu kunjungi seluruh rute di `apps/web/src/routes/_app/`: `/`, `/pos`, `/orders`, `/customers`, `/production`, `/deliveries`, `/master/outlets`, `/master/services`, `/master/perfumes`, `/master/items`, `/master/inventory`, `/master/payment-methods`, `/master/vouchers`, `/settings/users`, `/settings/audit-logs`, `/profile`.
-  3. Di setiap rute, periksa DevTools Console (harus 0 uncaught error) dan Network (tidak boleh ada 4xx/5xx tak terduga atau panggilan langsung ke `*.supabase.co`).
-  4. Periksa konsistensi ketidaksesuaian awal yang ditemukan saat screening: `apps/web/src/lib/access.ts` memberi `admin` izin `audit.read`, sedangkan `apps/api/src/routes/core.ts` menjaga `GET /audit-logs` dengan `requireOwner()`.
-- **Hard Exit Gate:** 100% rute terverifikasi tercatat statusnya di tabel `TEST_PLAN.md`; setiap error masuk Defect Log.
-- **Bukti Verifikasi:** Sweep publik live pada `https://babehwash-laundry-beta-web-staging.babehwash-laundry.workers.dev` (`browser-sweeper`): `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/invite/token-tidak-valid`, `/rute-tidak-ditemukan`, serta redirect unauth `/`, `/pos`, `/settings/audit-logs` bersih (0 panggilan `*.supabase.co`, 0 key bocor). Ditemukan `DEF-001` (`S1` staging `WEB_ORIGIN` CSRF 403), `DEF-002` (`S2` `/nota/$token` 404 proxy), dan `DEF-003` (`S2` `admin` `audit.read`). Sweep `_app` terautentikasi tertahan karena: (1) `DEF-001` perlu deploy staging, (2) tidak ada kredensial akun uji `E2E_EMAIL`/`E2E_PASSWORD`, dan (3) DB staging belum berisi data uji operasional (0 services/customers/orders/inventory/vouchers).
+- **Status:** `[x]`
+- **Bukti Verifikasi (Wave 3 `staging-qa-runner`):** Setelah PR #87 ter-deploy (`run 52484783068` sukses), `DEF-001` (`logout` 204 dengan Origin staging) dan `DEF-002` (`/api/public/receipts/token-tidak-valid` 404 `"Nota tidak ditemukan"`) terverifikasi live. Seluruh **16/16 rute `_app` terautentikasi** mengembalikan HTTP 200, heading sesuai, 0 error konsol, 0 request `>=400`, dan 0 panggilan `*.supabase.co`.
 
 ### PHASE_2_TIER1_MONEY_OPS — Uji Mendalam Uang & Operasional (`CH-02`, `CH-03`)
 
-- **Status:** `[ ]`
-- **Langkah wajib:**
-  1. Jalankan charter `CH-02` di [EXPLORATORY_CHARTERS.md](./EXPLORATORY_CHARTERS.md): buat pelanggan uji dari POS, tambah layanan + parfum, uji voucher valid & tidak valid, uji DP vs lunas, uji submit ganda, verifikasi `/orders/$orderId` dan nota publik `/nota/$token` (tanpa login).
-  2. Jalankan charter `CH-03`: lookup order di `/production`, majukan tahap produksi, verifikasi pengurangan stok inventori idempoten (ADR 0008), buat tugas `/deliveries`, unggah bukti foto valid & tolak file invalid, selesaikan tugas.
-  3. Bersihkan record uji yang dibuat di `staging` (atau tandai jelas dengan prefix `E2E-` untuk pembersihan di akhir).
-- **Hard Exit Gate:** Semua item B-01 s.d. B-07, C-05, dan C-07 terverifikasi dengan bukti; 0 bug S1/S2 terbuka tanpa tindak lanjut.
-- **Bukti Verifikasi:** _Diisi saat eksekusi._
+- **Status:** `[x]`
+- **Bukti Verifikasi (Wave 3 `staging-qa-runner`):** Di org uji terisolasi `QA E2E Temp Org`, seluruh alur lulus: validasi error (`400`), buat pelanggan/order POS, kalkulasi diskon voucher + DP (`subtotal: 22000`, `discount: 5000`, `total: 17000`, `paidAmount: 10000`), `/nota/$token` publik tanpa login, tahapan produksi + tolak duplikat `409`, potongan inventori idempoten ADR 0008 (`1000 -> 900`, 1 movement), serta alur kurir + bukti PNG + COD sync (`completed`/`paid`). Ditemukan `DEF-008` (`/pos` 500 burst) dan `DEF-009` (`/nota/token-tidak-valid` retry 4x + copy duplikat). Seluruh data uji dibersihkan (termasuk objek R2 yatim pada Wave 4).
 
 ### PHASE_3_TIER1_RBAC_VOID — Void, RBAC, & Isolasi Tenant (`CH-04`)
 
-- **Status:** `[ ]`
-- **Langkah wajib:**
-  1. Uji siklus `request-void`, `reject-void`, dan `approve-void`.
-  2. Uji proteksi API dan UI untuk peran non-owner (termasuk memastikan tidak ada kebocoran `audit-logs`, `members`, `approve-void`, dan isolasi lintas organisasi/outlet sesuai ADR 0006).
-  3. Pastikan mutasi penting muncul di `/settings/audit-logs`.
-- **Hard Exit Gate:** Semua item A-01 s.d. A-07, D-01, D-02, E-02 terverifikasi; ketidaksesuaian `admin`/`audit-logs` tercatat jelas untuk diperbaiki di `PHASE_6` (atau diverifikasi ulang setelah fix).
-- **Bukti Verifikasi:** _Diisi saat eksekusi._
+- **Status:** `[x]`
+- **Bukti Verifikasi (Wave 3 `staging-qa-runner`):** Siklus `request-void` → `reject-void` → `request-void` → `approve-void` lulus. Isolasi lintas-tenant (`E-02`) terhadap UUID `Opera Saboen` mengembalikan `403 forbidden` di **7/7 endpoint**. API `GET /audit-logs` mengembalikan 200 (26–32 baris). Ditemukan `DEF-007` (UI `/settings/audit-logs` macet kosong karena schema `AUDIT_ENTITY_TYPE_LIST` hanya 3 entitas).
 
 ### PHASE_4_TIER2_MASTER_MOBILE — Master Data, Profil, & Mobile (`CH-05`, `CH-06`)
 
-- **Status:** `[ ]`
-- **Langkah wajib:**
-  1. Uji tambah/ubah/cari/filter pada pelanggan dan master data (`outlets`, `services`, `perfumes`, `items`, `payment-methods`).
-  2. Uji batas validasi input (field kosong, angka negatif/nol, teks panjang) dan upload logo outlet/avatar `/profile`.
-  3. Uji viewport ponsel `390x844` pada `/pos`, `/production`, `/deliveries`, `/orders` untuk menangkap overflow horizontal atau tombol terpotong.
-  4. Bersihkan seluruh data uji Tier 2.
-- **Hard Exit Gate:** Semua item B-08, C-01 s.d. C-04, C-06, D-03, E-03, E-04 terverifikasi dan dicatat di `TEST_PLAN.md`.
-- **Bukti Verifikasi:** _Diisi saat eksekusi._
+- **Status:** `[x]`
+- **Bukti Verifikasi (Wave 3 `staging-qa-runner`):** Validasi input (`400` outlet kosong & harga negatif), edit/filter layanan & pelanggan, pembaruan nama di `/profile` (`PATCH /api/me` 200, persist reload), dan uji responsif `390x844` pada `/pos`, `/production`, `/deliveries`, `/orders`, dan `/nota/$token` lulus seluruhnya (`scrollWidth === 390`, 0 overflow, 0 error konsol/network).
 
 ### PHASE_5_PLAYWRIGHT_RATCHET — Kunci Skenario Tier 1 ke E2E Otomatis
 
-- **Status:** `[ ]`
-- **Langkah wajib:**
-  1. Perluas [laundry-ops-flow.spec.ts](../../e2e/laundry-ops-flow.spec.ts) agar mencakup smoke seluruh rute `_app` (bukan hanya 7 rute awal) serta alur inti POS → order → nota publik → produksi → void.
-  2. Tambahkan assertion console error dan tidak ada request `5xx` di test E2E.
-  3. Jalankan `bun run test:e2e` sampai lulus stabil tanpa flakiness.
-- **Hard Exit Gate:** File spec baru/terbarui lulus `oxlint`, `typecheck`, `prettier`, dan `bun run test:e2e`.
-- **Bukti Verifikasi:** _Diisi saat eksekusi._
+- **Status:** `[x]`
+- **Bukti Verifikasi (Wave 4 `wave4-web-e2e` & `baseline-runner`):** `e2e/auth-smoke.spec.ts` ditambah test publik `/nota/token-tidak-valid`; `e2e/laundry-ops-flow.spec.ts` diperluas ke seluruh 16 rute `_app` dengan assertion 0 error konsol dan 0 HTTP 5xx. Seluruh check lulus (`format:check`, `lint`, `lint:tw`, `lint:docs`, `typecheck`, `test` 32/32 file 252/252 test, `build`, dan staging `test:e2e` `6 passed`, `3 skipped`).
 
 ### PHASE_6_FIX_AND_RELEASE_GATE — Perbaikan Defect & Quality Gate Final
 
-- **Status:** `[ ]`
-- **Langkah wajib:**
-  1. Perbaiki semua bug `S1`/`S2` (dan `S3` berisiko rendah yang jelas penyebabnya, termasuk penyelarasan RBAC `admin` pada `audit-logs`) dengan commit atomik per perbaikan (`fix: ...`).
-  2. Jalankan ulang test yang terdampak perbaikan.
-  3. Jalankan full quality gate:
-     ```bash
-     bun run lint && bun run lint:tw && bun run lint:docs && bun run typecheck && bun run test && bun run test:e2e && bun run build
-     ```
-  4. Pastikan tidak ada sisa data uji di `staging`, perbarui semua status `[x]` di [TEST_PLAN.md](./TEST_PLAN.md), lalu buat ringkasan hasil akhir dan buka PR dari `docs/qa-test-strategy` ke `staging`.
-- **Hard Exit Gate:** 0 bug `S1`/`S2` terbuka, semua perintah quality gate exit code `0`, `git status` bersih.
-- **Bukti Verifikasi:** _Diisi saat eksekusi._
+- **Status:** `[~]` (Wave 4 fix lulus lokal; PR ke `staging` & verifikasi live pasca-deploy berjalan)
+- **Bukti Verifikasi:** Seluruh defect `S1`/`S2` (`DEF-001`, `DEF-002`, `DEF-003`, `DEF-007`, `DEF-008`) serta `DEF-004` & `DEF-009` sudah diperbaiki; `DEF-007`/`DEF-008`/`DEF-009` menunggu merge PR Wave 4 dan verifikasi live staging akhir.
 
 ---
 

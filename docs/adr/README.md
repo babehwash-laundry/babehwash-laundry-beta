@@ -35,3 +35,4 @@ Keputusan lokal yang mudah diubah (penamaan helper internal, refactor UI kompone
 | [0009](./0009-bff-httponly-auth-session.md)                      | BFF HttpOnly Auth Session (TanStack + RFC 10017)                              | Superseded by [0010](./0010-api-worker-auth-bff.md) | 2026-12-04 |
 | [0010](./0010-api-worker-auth-bff.md)                            | Auth BFF Dimiliki `apps/api` dengan Two-Way Cookie Forwarding                 | Accepted                                            | 2026-12-05 |
 | [0011](./0011-owner-member-tenant-onboarding.md)                 | Onboarding Tenant 2 Jalur Owner/Member dan Undangan Organisasi                | Accepted                                            | 2026-12-05 |
+| [0012](./0012-hyperdrive-prepared-statements-and-worker-pool.md) | Prepared Statements Hyperdrive dan Batas Pool per Worker Request              | Accepted                                            | 2026-12-29 |
