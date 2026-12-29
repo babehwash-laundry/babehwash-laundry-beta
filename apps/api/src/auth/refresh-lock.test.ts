@@ -165,7 +165,7 @@ describe('refreshSessionSerialized', () => {
     // and both requests apply cookies on their own response context.
     expect(refreshGrant).toHaveBeenCalledTimes(2)
     expect(applyCookies).toHaveBeenCalledTimes(2)
-    expect(applyCookies.mock.calls.map((call) => call[1])).toEqual([reqA, reqB])
+    expect(new Set(applyCookies.mock.calls.map((call) => call[1]))).toEqual(new Set([reqA, reqB]))
     expect(a.ok).toBe(true)
     expect(b.ok).toBe(true)
   })

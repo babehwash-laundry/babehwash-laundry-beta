@@ -143,11 +143,13 @@ describe('api wiring (Wave 3 / Task 09)', () => {
     }
   })
 
-  it('validates public receipt token on /api/v1/public/receipts/:token', async () => {
+  it('validates public receipt token on /public/receipts/:token and /api/v1/public/receipts/:token', async () => {
     const app = createApp()
-    const short = await app.request('/api/v1/public/receipts/short')
-    expect(short.status).toBe(400)
-    expect(await short.json()).toMatchObject({ error: { code: 'validation_error' } })
+    for (const path of ['/public/receipts/short', '/api/v1/public/receipts/short']) {
+      const short = await app.request(path)
+      expect(short.status, path).toBe(400)
+      expect(await short.json()).toMatchObject({ error: { code: 'validation_error' } })
+    }
   })
 
   it('GET /me returns role + outletId from membership bindings', async () => {

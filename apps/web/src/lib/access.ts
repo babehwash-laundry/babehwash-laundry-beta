@@ -74,7 +74,6 @@ const roleActions: Record<RoleDTO, readonly AppAction[]> = {
     'production.run',
     'delivery.run',
     'master.manage',
-    'audit.read',
     'profile.manage',
   ],
   cashier: [
