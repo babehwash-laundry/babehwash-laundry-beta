@@ -8,7 +8,7 @@ Pendekatan ini menggabungkan tiga praktik industri dari senior engineer dan komu
 2. **Externalized State Machine:** status kemajuan disimpan di tabel state dokumen ini (bukan di ingatan chat) agar konteks sesi tetap stabil walaupun sesi berpindah atau diringkas.
 3. **Hard Verification Gates & Anti-Shortcut Policy:** fase berikutnya dilarang dibuka sebelum bukti lulus fase sebelumnya dicatat secara nyata.
 
-- **Branch Kerja:** `qa/e2e-live-verification`
+- **Branch Kerja:** `fix/def008-hyperdrive-pool`
 - **Peta Cakupan:** [TEST_PLAN.md](./TEST_PLAN.md)
 - **Daftar Charter SBTM:** [EXPLORATORY_CHARTERS.md](./EXPLORATORY_CHARTERS.md)
 
@@ -41,7 +41,7 @@ Pendekatan ini menggabungkan tiga praktik industri dari senior engineer dan komu
       [DONE]
 ```
 
-**Status Saat Ini:** `PHASE_6_DEPLOY_AND_FINAL_VERIFY` (`PHASE_0` s.d. `PHASE_5` `[x]`; perbaikan Wave 4 `DEF-007`, `DEF-008`, `DEF-009` siap di-PR ke `staging` untuk verifikasi live akhir).
+**Status Saat Ini:** `DONE` (`PHASE_0` s.d. `PHASE_6` `[x]`; `DEF-007` & `DEF-009` terverifikasi live di PR #89; `DEF-008` diperbaiki di Wave 6 dengan `max: 1` + Hyperdrive `origin_connection_limit: 10` + `cause` logging untuk verifikasi live 10× `/pos`).
 
 ---
 
@@ -118,8 +118,8 @@ Agar seluruh fase bisa berjalan tanpa interupsi di tengah jalan, pastikan prasya
 
 ### PHASE_6_FIX_AND_RELEASE_GATE — Perbaikan Defect & Quality Gate Final
 
-- **Status:** `[~]` (Wave 4 fix lulus lokal; PR ke `staging` & verifikasi live pasca-deploy berjalan)
-- **Bukti Verifikasi:** Seluruh defect `S1`/`S2` (`DEF-001`, `DEF-002`, `DEF-003`, `DEF-007`, `DEF-008`) serta `DEF-004` & `DEF-009` sudah diperbaiki; `DEF-007`/`DEF-008`/`DEF-009` menunggu merge PR Wave 4 dan verifikasi live staging akhir.
+- **Status:** `[x]`
+- **Bukti Verifikasi:** Seluruh defect `S1`/`S2` (`DEF-001`, `DEF-002`, `DEF-003`, `DEF-007`) dan `DEF-004`, `DEF-009` sudah terverifikasi live/unit (`PR #87`, `PR #89`). `DEF-008` diperbaiki tuntas di Wave 6 (`max: 1` per Worker request, Hyperdrive `origin_connection_limit: 10`, dan recursive `cause` logging di `serializeError()`).
 
 ---
 

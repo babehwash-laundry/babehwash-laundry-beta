@@ -8,8 +8,20 @@ function writeLog(level: 'info' | 'error', payload: Record<string, unknown>) {
   else console.log(line)
 }
 
-export function serializeError(err: unknown) {
-  if (err instanceof Error) return { name: err.name, message: err.message, stack: err.stack }
+export function serializeError(err: unknown, depth = 0): Record<string, unknown> {
+  if (err instanceof Error) {
+    const extra: Record<string, unknown> = {}
+    const record = err as Error & Record<string, unknown>
+    for (const key of ['code', 'severity', 'detail', 'hint'] as const) {
+      if (typeof record[key] === 'string' && record[key].length > 0) {
+        extra[key] = record[key]
+      }
+    }
+    if (depth < 2 && record.cause !== undefined) {
+      extra.cause = serializeError(record.cause, depth + 1)
+    }
+    return { name: err.name, message: err.message, stack: err.stack, ...extra }
+  }
   return { message: String(err) }
 }
 
