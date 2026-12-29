@@ -20,7 +20,7 @@ import { SearchInput } from '@/components/ui/search-input'
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { SimpleSelect, type SelectOption } from '@/components/ui/select'
 import { EmptyState, ErrorState, ResponsiveListSkeleton } from '@/components/ui/states'
-import { TableHead, TableHeader, TableRow, TableCell } from '@/components/ui/table'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TruncatedText } from '@/components/ui/tooltip'
 import { useOrderList, useOrderSummary } from '@/hooks/api/useOrders'
 import { useOutletList } from '@/hooks/api/useOutlets'
@@ -112,15 +112,13 @@ function OrdersAllTab({
         },
       }}
       desktopTableHeader={
-        <TableHeader>
-          <TableRow>
-            <TableHead>Nomor</TableHead>
-            <TableHead>Pelanggan</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead>Total</TableHead>
-            <TableHead className="text-right">Dibayar</TableHead>
-          </TableRow>
-        </TableHeader>
+        <TableRow>
+          <TableHead>Nomor</TableHead>
+          <TableHead>Pelanggan</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead>Total</TableHead>
+          <TableHead className="text-right">Dibayar</TableHead>
+        </TableRow>
       }
       renderDesktopRow={(order) => <OrderDesktopRow order={order} />}
       renderMobileCard={(order) => <OrderMobileCard order={order} />}

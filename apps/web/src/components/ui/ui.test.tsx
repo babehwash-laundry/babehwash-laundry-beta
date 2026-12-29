@@ -480,7 +480,8 @@ describe('UI Design System components', () => {
     expect(html).toContain('data-slot="popover-trigger"')
     expect(html).toContain('data-sidebar="menu-button"')
     expect(html).toContain('aria-haspopup="dialog"')
-    expect(html).toContain('role="tooltip"')
+    expect(html).toContain('aria-label="Sari Wulandari"')
+    expect(html).toContain('justify-center')
     expect(html).toContain('cursor-pointer')
   })
 

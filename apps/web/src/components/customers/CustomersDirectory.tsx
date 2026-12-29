@@ -13,7 +13,7 @@ import { RowActionButtons } from '@/components/ui/row-actions'
 import { SearchInput } from '@/components/ui/search-input'
 import { SimpleSelect, type SelectOption } from '@/components/ui/select'
 import { EmptyState, ErrorState, ResponsiveListSkeleton } from '@/components/ui/states'
-import { TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TruncatedText } from '@/components/ui/tooltip'
 import { useCustomerList, useDeleteCustomer } from '@/hooks/api/useCustomers'
 import { useOutletList } from '@/hooks/api/useOutlets'
@@ -120,14 +120,12 @@ export function CustomersDirectory() {
           },
         }}
         desktopTableHeader={
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nama</TableHead>
-              <TableHead>WhatsApp</TableHead>
-              <TableHead>Dibuat</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
+          <TableRow>
+            <TableHead>Nama</TableHead>
+            <TableHead>WhatsApp</TableHead>
+            <TableHead>Dibuat</TableHead>
+            <TableHead className="text-right">Aksi</TableHead>
+          </TableRow>
         }
         renderDesktopRow={(customer) => (
           <TableRow>
