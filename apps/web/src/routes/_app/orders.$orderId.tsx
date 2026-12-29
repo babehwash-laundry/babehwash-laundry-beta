@@ -7,7 +7,7 @@ import { useAppProfile } from '@/lib/use-app-profile'
 
 export const Route = createFileRoute('/_app/orders/$orderId')({
   head: ({ params }) => ({
-    meta: [{ title: `Transaksi ${params.orderId.slice(0, 8)} · Babehwash Laundry Beta` }],
+    meta: [{ title: `Transaksi ${params.orderId.slice(0, 8)} · Babehwash Laundry` }],
   }),
   component: OrderDetailRoute,
 })

@@ -4,7 +4,7 @@ import { OrdersListPage } from '@/components/orders/OrdersListPage'
 import { useAppProfile } from '@/lib/use-app-profile'
 
 export const Route = createFileRoute('/_app/orders/')({
-  head: () => ({ meta: [{ title: 'Transaksi · Babehwash Laundry Beta' }] }),
+  head: () => ({ meta: [{ title: 'Transaksi · Babehwash Laundry' }] }),
   component: OrdersIndexRoute,
 })
 

@@ -48,7 +48,7 @@ import type { CreateMemberRequestBodyDTO } from '@/services/members/post'
 import type { UpdateMemberRequestBodyDTO } from '@/services/members/patch'
 
 export const Route = createFileRoute('/_app/settings/users')({
-  head: () => ({ meta: [{ title: 'Pengguna · Babehwash Laundry Beta' }] }),
+  head: () => ({ meta: [{ title: 'Pengguna · Babehwash Laundry' }] }),
   component: UsersSettingsPage,
 })
 

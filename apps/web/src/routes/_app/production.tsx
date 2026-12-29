@@ -27,7 +27,7 @@ import { ApiClientRequestError } from '@/services/http'
 import { lookupProductionOrder } from '@/services/production/get'
 
 export const Route = createFileRoute('/_app/production')({
-  head: () => ({ meta: [{ title: 'Produksi · Babehwash Laundry Beta' }] }),
+  head: () => ({ meta: [{ title: 'Produksi · Babehwash Laundry' }] }),
   component: ProductionPage,
 })
 
