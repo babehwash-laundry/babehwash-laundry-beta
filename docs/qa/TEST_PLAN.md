@@ -4,7 +4,7 @@ Dokumen ini menjadi satu-satunya peta cakupan pengujian (_single source of truth
 
 - **Branch Kerja:** `docs/qa-test-strategy`
 - **Target Lingkungan:** `staging` (uji CRUD nyata lalu bersihkan data uji)
-- **Dokumen Pendamping:** [EXPLORATORY_CHARTERS.md](./EXPLORATORY_CHARTERS.md)
+- **Dokumen Pendamping:** [EXECUTION_PLAN.md](./EXECUTION_PLAN.md) (kontrak eksekusi terkunci end-to-end) dan [EXPLORATORY_CHARTERS.md](./EXPLORATORY_CHARTERS.md)
 
 ## 1. Prinsip & Prioritas Risiko
 
