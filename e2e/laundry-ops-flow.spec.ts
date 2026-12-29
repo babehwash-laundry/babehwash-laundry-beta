@@ -1,30 +1,21 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
 /**
- * Live-staging laundry ops flow (Owner → POS → Workshop → Kurir → Void).
+ * Live-staging laundry ops flow (reuses owner `storageState` from `e2e/auth.setup.ts`).
  * Requires E2E_EMAIL + E2E_PASSWORD against a seeded staging membership.
- * Skips when credentials are absent so CI/local smoke stays green.
+ * Skips when credentials are absent so offline local smoke stays green.
  */
 
 const env =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
 
-const e2eEmail = env.E2E_EMAIL?.trim()
-const e2ePassword = env.E2E_PASSWORD?.trim()
+const e2eEmail = (env.E2E_EMAIL ?? env.E2E_AUTH_EMAIL)?.trim()
+const e2ePassword = (env.E2E_PASSWORD ?? env.E2E_AUTH_PASSWORD)?.trim()
 const hasCredentials = Boolean(e2eEmail && e2ePassword)
 
 const marker = `E2E-${Date.now().toString(36).toUpperCase()}`
 const customerName = `Pelanggan ${marker}`
 const customerWhatsapp = `62817${String(Date.now()).slice(-8)}`
-
-async function loginAsOwner(page: Page) {
-  await page.goto('/login')
-  await expect(page.getByRole('heading', { name: 'Masuk' })).toBeVisible()
-  await page.getByLabel(/^Email/).fill(e2eEmail!)
-  await page.getByLabel(/^Kata sandi/).fill(e2ePassword!)
-  await page.getByRole('button', { name: 'Masuk' }).click()
-  await expect(page).not.toHaveURL(/\/login(?:\?.*)?$/, { timeout: 30_000 })
-}
 
 test.describe('Laundry ops E2E (staging credentials)', () => {
   test.skip(!hasCredentials, 'Set E2E_EMAIL and E2E_PASSWORD to run live staging ops flow')
@@ -32,8 +23,6 @@ test.describe('Laundry ops E2E (staging credentials)', () => {
   test('owner can open all 16 _app routes with zero console errors and zero 5xx', async ({
     page,
   }) => {
-    await loginAsOwner(page)
-
     const consoleErrors: string[] = []
     const serverErrors: string[] = []
     let currentRoute = '/'
@@ -84,7 +73,6 @@ test.describe('Laundry ops E2E (staging credentials)', () => {
   })
 
   test('POS customer create entry point is reachable', async ({ page }) => {
-    await loginAsOwner(page)
     await page.goto('/pos')
 
     // Soft assertion: POS customer step should expose a create/search affordance.

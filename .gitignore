@@ -24,6 +24,7 @@ worker-configuration.d.ts
 coverage
 test-results
 playwright-report
+playwright/.auth/
 
 supabase/.branches
 supabase/.temp

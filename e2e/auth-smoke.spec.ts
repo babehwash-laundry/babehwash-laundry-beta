@@ -21,8 +21,8 @@ import { expect, test, type Page } from '@playwright/test'
 const env =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
 
-const e2eAuthEmail = env.E2E_AUTH_EMAIL?.trim()
-const e2eAuthPassword = env.E2E_AUTH_PASSWORD?.trim()
+const e2eAuthEmail = (env.E2E_AUTH_EMAIL ?? env.E2E_EMAIL)?.trim()
+const e2eAuthPassword = (env.E2E_AUTH_PASSWORD ?? env.E2E_PASSWORD)?.trim()
 const hasE2eCredentials = Boolean(e2eAuthEmail && e2eAuthPassword)
 
 async function assertNoClientSupabaseExposure(page: Page) {
@@ -152,7 +152,7 @@ test.describe('Auth & routing smoke', () => {
     expect(body.refresh_token ?? body.refreshToken).toBeUndefined()
   })
 
-  test('password login via BFF sets HttpOnly session cookies when credentials exist', async ({
+  test('password login rejects wrong password, sets HttpOnly cookies on success, and clears session on logout', async ({
     page,
   }) => {
     test.skip(
@@ -162,6 +162,19 @@ test.describe('Auth & routing smoke', () => {
 
     await page.goto('/login')
     await page.getByLabel(/^Email/).fill(e2eAuthEmail!)
+    await page.getByLabel(/^Kata sandi/).fill('KataSandiSalah!999')
+    await page.getByRole('button', { name: 'Masuk' }).click()
+
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
+    await expect(
+      page
+        .getByRole('alert')
+        .or(page.getByText(/salah|tidak valid|gagal/i))
+        .first(),
+    ).toBeVisible({
+      timeout: 15_000,
+    })
+
     await page.getByLabel(/^Kata sandi/).fill(e2eAuthPassword!)
 
     await Promise.all([
@@ -192,5 +205,19 @@ test.describe('Auth & routing smoke', () => {
     expect(session.authenticated).toBe(true)
     expect(session.access_token).toBeUndefined()
     expect(session.refresh_token).toBeUndefined()
+
+    const origin = new URL(page.url()).origin
+    const logoutResponse = await page.request.post('/api/auth/logout', {
+      headers: { Origin: origin },
+    })
+    expect(logoutResponse.ok()).toBeTruthy()
+
+    const afterLogoutSession = await page.request.get('/api/auth/session')
+    expect(afterLogoutSession.ok()).toBeTruthy()
+    const afterLogoutBody = (await afterLogoutSession.json()) as { authenticated?: boolean }
+    expect(afterLogoutBody.authenticated).toBe(false)
+
+    await page.goto('/pos')
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/)
   })
 })
