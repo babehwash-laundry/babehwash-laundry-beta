@@ -31,7 +31,34 @@ function snapshot(service: ServiceDTO): Record<string, unknown> {
   return { ...service }
 }
 
-/** Lists paginated laundry services with optional name/code search. */
+/** Builds WHERE predicates for service list queries; outlet filtering keeps global (`outlet_id IS NULL`) services visible. */
+export function buildServiceListWhere({
+  organizationId,
+  search,
+  outletId,
+}: {
+  organizationId: string
+  search?: string | undefined
+  outletId?: string | undefined
+}): SQL | undefined {
+  const filterList: SQL[] = [
+    eq(services.organizationId, organizationId),
+    isNull(services.deletedAt),
+  ]
+  if (outletId) {
+    filterList.push(or(eq(services.outletId, outletId), isNull(services.outletId))!)
+  }
+
+  const trimmedSearch = search?.trim()
+  if (trimmedSearch && trimmedSearch.length > 0) {
+    const pattern = `%${escapeLikePattern(trimmedSearch)}%`
+    filterList.push(or(ilike(services.name, pattern), ilike(services.code, pattern))!)
+  }
+
+  return and(...filterList)
+}
+
+/** Lists paginated laundry services with optional name/code search and outlet scope. */
 export async function findServiceList({
   db,
   organizationId,
@@ -46,19 +73,11 @@ export async function findServiceList({
   const page = query.page
   const pageSize = query.pageSize
   const offset = (page - 1) * pageSize
-  const filterList: SQL[] = [
-    eq(services.organizationId, organizationId),
-    isNull(services.deletedAt),
-  ]
-  if (outletId) filterList.push(eq(services.outletId, outletId))
-
-  const search = query.search?.trim()
-  if (search && search.length > 0) {
-    const pattern = `%${escapeLikePattern(search)}%`
-    filterList.push(or(ilike(services.name, pattern), ilike(services.code, pattern))!)
-  }
-
-  const where = and(...filterList)
+  const where = buildServiceListWhere({
+    organizationId,
+    search: query.search,
+    outletId,
+  })
   const [rowList, countRowList] = await Promise.all([
     db.query.services.findMany({
       where,

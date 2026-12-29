@@ -1,7 +1,11 @@
 import type { PerfumeDTO, ServiceDTO, VoucherDTO } from '@babehwash-laundry-beta/shared/contracts'
 import { MinusIcon, PlusIcon, Trash2Icon } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { formatPricingUnit, suggestEstimatedReadyAt } from '@/components/pos/calc'
+import {
+  formatPricingUnit,
+  formatVoucherOptionLabel,
+  suggestEstimatedReadyAt,
+} from '@/components/pos/calc'
 import { PosBottomSheet } from '@/components/pos/PosBottomSheet'
 import {
   createLocalId,
@@ -93,7 +97,7 @@ export function ServiceCartStep({
       .filter((item) => item.isActive)
       .map((item) => ({
         value: item.id,
-        label: `${item.code} · ${item.name}`,
+        label: formatVoucherOptionLabel(item),
       })),
   ]
 
@@ -173,6 +177,21 @@ export function ServiceCartStep({
           triggerClassName="h-11"
           onValueChange={(value) => onChange({ voucherId: value || null })}
         />
+        {draft.voucherId && totals.voucherMessage ? (
+          <p
+            role="status"
+            className="mt-1.5 rounded-xl border border-amber-500/30 bg-amber-50/80 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100"
+          >
+            Voucher belum diterapkan: {totals.voucherMessage}
+          </p>
+        ) : draft.voucherId && totals.discount > 0 ? (
+          <p
+            role="status"
+            className="mt-1.5 text-sm font-medium text-emerald-700 dark:text-emerald-300"
+          >
+            Diskon diterapkan: -{formatCurrency(totals.discount)}
+          </p>
+        ) : null}
       </FormField>
 
       <FormField label="Catatan">
@@ -190,10 +209,16 @@ export function ServiceCartStep({
           <span className="text-muted-foreground">Subtotal</span>
           <Money amount={totals.subtotal} className="font-medium" />
         </div>
-        {totals.discount > 0 ? (
+        {totals.discount > 0 || draft.voucherId ? (
           <div className="flex justify-between gap-3">
             <span className="text-muted-foreground">Diskon</span>
-            <Money amount={-totals.discount} className="font-medium" />
+            <Money
+              amount={totals.discount > 0 ? -totals.discount : 0}
+              className={cn(
+                'font-medium',
+                totals.discount > 0 && 'text-emerald-700 dark:text-emerald-300',
+              )}
+            />
           </div>
         ) : null}
         {totals.tax > 0 ? (

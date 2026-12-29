@@ -1,5 +1,15 @@
 import type { PerfumeDTO, VoucherDTO } from '@babehwash-laundry-beta/shared/contracts'
+import { formatCurrency } from '@/lib/format'
 import type { PosCartLine, PosDraft, PosTotals } from './types'
+
+export type VoucherEvaluationStatus =
+  'none' | 'applied' | 'inactive' | 'not_started' | 'expired' | 'min_order_not_met'
+
+export type VoucherEvaluation = {
+  status: VoucherEvaluationStatus
+  discount: number
+  reason: string | null
+}
 
 /** Round IDR amount to nearest integer rupiah. */
 export function roundIdr(value: number): number {
@@ -11,12 +21,46 @@ export function computeLineSubtotal(lines: readonly PosCartLine[]): number {
   return roundIdr(lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0))
 }
 
-export function computeVoucherDiscount(
+/** Human-readable summary of a voucher's value and minimum order for POS dropdown options. */
+export function formatVoucherOptionLabel(voucher: VoucherDTO): string {
+  const valueLabel =
+    voucher.voucherType === 'percent' ? `${voucher.value}%` : formatCurrency(voucher.value)
+  const minLabel =
+    voucher.minOrderAmount != null && voucher.minOrderAmount > 0
+      ? `, min. ${formatCurrency(voucher.minOrderAmount)}`
+      : ''
+  return `${voucher.code} · ${voucher.name} (${valueLabel}${minLabel})`
+}
+
+/** Evaluates voucher eligibility and discount amount matching API pricing rules. */
+export function evaluateVoucherDiscount(
   subtotal: number,
   voucher: VoucherDTO | null | undefined,
-): number {
-  if (!voucher || !voucher.isActive) return 0
-  if (voucher.minOrderAmount != null && subtotal < voucher.minOrderAmount) return 0
+  now = new Date(),
+): VoucherEvaluation {
+  if (!voucher) {
+    return { status: 'none', discount: 0, reason: null }
+  }
+  if (!voucher.isActive) {
+    return { status: 'inactive', discount: 0, reason: 'Voucher tidak aktif.' }
+  }
+
+  const validFrom = voucher.validFrom ? new Date(voucher.validFrom) : null
+  const validTo = voucher.validTo ? new Date(voucher.validTo) : null
+  if (validFrom && !Number.isNaN(validFrom.getTime()) && now < validFrom) {
+    return { status: 'not_started', discount: 0, reason: 'Voucher belum berlaku.' }
+  }
+  if (validTo && !Number.isNaN(validTo.getTime()) && now > validTo) {
+    return { status: 'expired', discount: 0, reason: 'Voucher sudah kadaluarsa.' }
+  }
+  if (voucher.minOrderAmount != null && subtotal < voucher.minOrderAmount) {
+    const remaining = roundIdr(voucher.minOrderAmount - subtotal)
+    return {
+      status: 'min_order_not_met',
+      discount: 0,
+      reason: `Minimal belanja ${formatCurrency(voucher.minOrderAmount)} (kurang ${formatCurrency(remaining)}).`,
+    }
+  }
 
   let discount = 0
   if (voucher.voucherType === 'percent') {
@@ -28,7 +72,19 @@ export function computeVoucherDiscount(
   if (voucher.maxDiscountAmount != null) {
     discount = Math.min(discount, voucher.maxDiscountAmount)
   }
-  return Math.min(discount, subtotal)
+  return {
+    status: 'applied',
+    discount: Math.min(discount, subtotal),
+    reason: null,
+  }
+}
+
+export function computeVoucherDiscount(
+  subtotal: number,
+  voucher: VoucherDTO | null | undefined,
+  now = new Date(),
+): number {
+  return evaluateVoucherDiscount(subtotal, voucher, now).discount
 }
 
 export function computePosTotals({
@@ -37,16 +93,19 @@ export function computePosTotals({
   voucher,
   taxRateBps,
   serviceFee,
+  now = new Date(),
 }: {
   draft: PosDraft
   perfume: PerfumeDTO | null | undefined
   voucher: VoucherDTO | null | undefined
   taxRateBps: number
   serviceFee: number
+  now?: Date
 }): PosTotals {
   const perfumeExtra = perfume?.isActive ? roundIdr(perfume.extraPrice) : 0
   const subtotal = computeLineSubtotal(draft.lines) + perfumeExtra
-  const discount = computeVoucherDiscount(subtotal, voucher)
+  const evaluation = evaluateVoucherDiscount(subtotal, voucher, now)
+  const discount = evaluation.discount
   const taxable = Math.max(0, subtotal - discount)
   const tax = roundIdr((taxable * Math.max(0, taxRateBps)) / 10_000)
   const fee = roundIdr(serviceFee)
@@ -62,6 +121,7 @@ export function computePosTotals({
   return {
     subtotal,
     discount,
+    voucherMessage: evaluation.reason,
     tax,
     serviceFee: fee,
     total,

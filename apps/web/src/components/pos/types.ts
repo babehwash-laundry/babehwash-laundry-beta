@@ -46,6 +46,7 @@ export type PosDraft = {
 export type PosTotals = {
   subtotal: number
   discount: number
+  voucherMessage: string | null
   tax: number
   serviceFee: number
   total: number
