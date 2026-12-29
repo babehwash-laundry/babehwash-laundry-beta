@@ -6,10 +6,12 @@ import {
 } from '@babehwash-laundry-beta/shared/contracts'
 import type { RoleDTO } from '@babehwash-laundry-beta/shared/auth'
 import { Hono } from 'hono'
+import { PgDialect } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import type { ApiEnv } from '../env'
 import { requireOrganizationRole } from '../middleware/auth'
 import { computeAdjustedStockQty } from '../repositories/inventory/mapInventory'
+import { buildServiceListWhere } from '../repositories/master/services'
 import { PhotonImage } from '@cf-wasm/photon'
 import { prepareAttachmentPayload } from '../storage/webp'
 import { createMemoryAttachmentStorage } from '../storage/r2'
@@ -178,5 +180,33 @@ describe('outlet logo WebP pipeline', () => {
     const stored = await storage.get(objectKey)
     expect(stored?.contentType).toBe('image/webp')
     expect(stored?.size).toBe(prepared.sizeBytes)
+  })
+})
+
+describe('service list outlet filter', () => {
+  const dialect = new PgDialect()
+
+  it('includes global services (outlet_id IS NULL) when filtering by outletId', () => {
+    const where = buildServiceListWhere({ organizationId, outletId })
+    const query = dialect.sqlToQuery(where!)
+    expect(query.sql).toContain('"services"."organization_id" = $1')
+    expect(query.sql).toContain('"services"."deleted_at" is null')
+    expect(query.sql).toContain('("services"."outlet_id" = $2 or "services"."outlet_id" is null)')
+    expect(query.params).toEqual([organizationId, outletId])
+  })
+
+  it('omits outlet predicate when listing all organization services', () => {
+    const where = buildServiceListWhere({ organizationId })
+    const query = dialect.sqlToQuery(where!)
+    expect(query.sql).not.toContain('"services"."outlet_id"')
+    expect(query.params).toEqual([organizationId])
+  })
+
+  it('combines search filter with outlet and global service predicate', () => {
+    const where = buildServiceListWhere({ organizationId, outletId, search: 'express' })
+    const query = dialect.sqlToQuery(where!)
+    expect(query.sql).toContain('("services"."outlet_id" = $2 or "services"."outlet_id" is null)')
+    expect(query.sql).toContain('ilike')
+    expect(query.params).toEqual([organizationId, outletId, '%express%', '%express%'])
   })
 })
