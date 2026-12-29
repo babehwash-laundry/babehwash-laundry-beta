@@ -160,12 +160,46 @@ export const AuditActionDTOSchema = Object.assign(
   { options: AUDIT_ACTION_LIST },
 )
 
-export const AUDIT_ENTITY_TYPE_LIST = ['member', 'user_profile', 'organization'] as const
+export const AUDIT_ENTITY_TYPE_LIST = [
+  'member',
+  'user_profile',
+  'organization',
+  'outlet',
+  'service',
+  'perfume',
+  'item_catalog',
+  'payment_method',
+  'voucher',
+  'inventory_item',
+  'service_inventory_usage',
+  'customer',
+  'order',
+  'production_stage',
+  'delivery_task',
+  'notification_log',
+] as const
 
 export type AuditEntityTypeDTO = (typeof AUDIT_ENTITY_TYPE_LIST)[number]
 
 export const AuditEntityTypeDTOSchema = Object.assign(
-  z.union([z.literal('member'), z.literal('user_profile'), z.literal('organization')]),
+  z.union([
+    z.literal('member'),
+    z.literal('user_profile'),
+    z.literal('organization'),
+    z.literal('outlet'),
+    z.literal('service'),
+    z.literal('perfume'),
+    z.literal('item_catalog'),
+    z.literal('payment_method'),
+    z.literal('voucher'),
+    z.literal('inventory_item'),
+    z.literal('service_inventory_usage'),
+    z.literal('customer'),
+    z.literal('order'),
+    z.literal('production_stage'),
+    z.literal('delivery_task'),
+    z.literal('notification_log'),
+  ]),
   { options: AUDIT_ENTITY_TYPE_LIST },
 )
 

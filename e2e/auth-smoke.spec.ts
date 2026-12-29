@@ -109,6 +109,23 @@ test.describe('Auth & routing smoke', () => {
     await expect(page.getByRole('link', { name: 'Kembali ke ringkasan' })).toBeVisible()
   })
 
+  test('renders clean not-found state for invalid public receipt token', async ({ page }) => {
+    const serverErrors: string[] = []
+    page.on('response', (response) => {
+      if (response.status() >= 500) {
+        serverErrors.push(`${response.status()} ${response.url()}`)
+      }
+    })
+
+    await page.goto('/nota/token-tidak-valid')
+
+    await expect(page.getByRole('heading', { name: 'Nota tidak ditemukan' })).toBeVisible({
+      timeout: 20_000,
+    })
+    await expect(page.getByText('Endpoint tidak ditemukan')).toHaveCount(0)
+    expect(serverErrors, `unexpected 5xx responses: ${serverErrors.join(', ')}`).toEqual([])
+  })
+
   test('does not expose Supabase keys or call Supabase from the browser on public pages', async ({
     page,
   }) => {

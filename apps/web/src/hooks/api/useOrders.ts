@@ -122,6 +122,9 @@ export function usePublicReceipt({
     queryKey: orderQueryKeys.publicReceipt(token),
     enabled: enabled ?? Boolean(token && token.length >= 8),
     queryFn: () => getPublicReceipt({ token }),
+    retry: (failureCount, error) =>
+      !(error instanceof ApiClientRequestError && error.status >= 400 && error.status < 500) &&
+      failureCount < 2,
   })
 }
 

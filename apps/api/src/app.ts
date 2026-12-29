@@ -84,7 +84,11 @@ export function createApp(options?: {
         dbState.current = getDevelopmentDatabase(databaseUrl)
         dbState.owned = false
       } else {
-        dbState.current = createDatabase(databaseUrl)
+        const usesHyperdrive = Boolean(c.env?.HYPERDRIVE?.connectionString)
+        dbState.current = createDatabase(databaseUrl, {
+          max: isWorkersRuntime ? 2 : 4,
+          prepare: usesHyperdrive,
+        })
         dbState.owned = true
       }
       return dbState.current

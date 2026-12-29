@@ -34,6 +34,19 @@ export const auditEntityTypeLabels: Record<AuditEntityTypeDTO, string> = {
   member: 'Pengguna',
   user_profile: 'Profil pengguna',
   organization: 'Organisasi',
+  outlet: 'Outlet',
+  service: 'Layanan',
+  perfume: 'Parfum',
+  item_catalog: 'Katalog item',
+  payment_method: 'Metode bayar',
+  voucher: 'Voucher',
+  inventory_item: 'Bahan inventori',
+  service_inventory_usage: 'Resep bahan',
+  customer: 'Pelanggan',
+  order: 'Order',
+  production_stage: 'Tahap produksi',
+  delivery_task: 'Tugas kurir',
+  notification_log: 'Log notifikasi',
 }
 
 /** Returns the Indonesian display label for an audit action. */

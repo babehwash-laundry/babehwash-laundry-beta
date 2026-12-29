@@ -29,11 +29,11 @@ function resolvePostgresSsl(databaseUrl: string): 'require' | undefined {
 
 export function createDatabase(
   databaseUrl: string,
-  options?: { max?: number; idleTimeout?: number },
+  options?: { max?: number; idleTimeout?: number; prepare?: boolean },
 ): DatabaseInstance {
   const ssl = resolvePostgresSsl(databaseUrl)
   const client = postgres(databaseUrl, {
-    prepare: false,
+    prepare: options?.prepare ?? false,
     max: options?.max ?? 4,
     fetch_types: false,
     connect_timeout: 10,

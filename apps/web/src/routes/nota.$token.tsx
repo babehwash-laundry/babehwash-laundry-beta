@@ -90,12 +90,15 @@ function PublicNotaPage() {
   if (receiptQuery.isPending) {
     body = <ResponsiveListSkeleton rows={6} columns={2} ariaLabel="Memuat nota digital" />
   } else if (receiptQuery.isError) {
+    const rawMessage = receiptQuery.error.message.trim()
+    const errorDescription =
+      !rawMessage || rawMessage === 'Nota tidak ditemukan'
+        ? 'Tautan nota tidak valid atau sudah kedaluwarsa.'
+        : rawMessage
     body = (
       <ErrorState
         title="Nota tidak ditemukan"
-        description={
-          receiptQuery.error.message || 'Tautan nota tidak valid atau sudah kedaluwarsa.'
-        }
+        description={errorDescription}
         onRetry={() => void receiptQuery.refetch()}
       />
     )
