@@ -1,5 +1,4 @@
 import {
-  canRunDelivery,
   canSubmitPosOrder,
   type MeResponseDTO,
   type RoleDTO,
@@ -154,7 +153,7 @@ export function createDeliveriesRoutes(options?: DeliveriesRoutesOptions) {
   routes.post('/deliveries', requireDeliveryWrite(), async (c) => {
     const organizationId = c.req.param('organizationId')!
     const role = activeMembershipRole(c.get('principal'), organizationId)
-    if (!canSubmitPosOrder(role) && !canRunDelivery(role)) {
+    if (!canSubmitPosOrder(role)) {
       return c.json(errorBody('forbidden', 'Anda tidak memiliki izin membuat tugas kurir'), 403)
     }
 
