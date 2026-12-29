@@ -15,6 +15,9 @@ const env =
   (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {}
 const isCI = Boolean(env.CI)
 const baseURL = env.PLAYWRIGHT_BASE_URL ?? 'http://localhost:3760'
+const isExternalBaseUrl = Boolean(
+  env.PLAYWRIGHT_BASE_URL && !/\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(env.PLAYWRIGHT_BASE_URL),
+)
 
 export const OWNER_STORAGE_STATE = 'playwright/.auth/owner.json'
 
@@ -49,10 +52,14 @@ export default defineConfig({
       },
     },
   ],
-  webServer: {
-    command: 'bun run dev:web',
-    url: `${baseURL}/login`,
-    reuseExistingServer: !isCI,
-    timeout: 120_000,
-  },
+  ...(isExternalBaseUrl
+    ? {}
+    : {
+        webServer: {
+          command: 'bun run dev:web',
+          url: `${baseURL}/login`,
+          reuseExistingServer: !isCI,
+          timeout: 120_000,
+        },
+      }),
 })
