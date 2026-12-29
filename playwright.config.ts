@@ -56,7 +56,7 @@ export default defineConfig({
     ? {}
     : {
         webServer: {
-          command: 'bun run dev:web',
+          command: 'bun run dev',
           url: `${baseURL}/login`,
           reuseExistingServer: !isCI,
           timeout: 120_000,
