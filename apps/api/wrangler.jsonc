@@ -43,7 +43,7 @@
         "ENVIRONMENT": "staging",
         // STAGING web origin(s) allowed by API CORS. Replace with the staging web Worker URL
         // (e.g. https://app-staging.example.com); `bun run setup:prod` can patch this.
-        "WEB_ORIGIN": "http://localhost:3760,http://127.0.0.1:3760",
+        "WEB_ORIGIN": "https://babehwash-laundry-beta-web-staging.babehwash-laundry.workers.dev",
       },
       "hyperdrive": [
         {

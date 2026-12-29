@@ -191,6 +191,10 @@ export function createApp(options?: {
     await next()
   }
 
+  // Legacy unprefixed public receipt path used by the web proxy (`/api/public/receipts/...`).
+  app.use('/public/receipts', injectPublicRepository)
+  app.use('/public/receipts/*', injectPublicRepository)
+  app.route('/public/receipts', publicReceiptRoutes)
   app.use('/api/v1/public/receipts', injectPublicRepository)
   app.use('/api/v1/public/receipts/*', injectPublicRepository)
   app.route('/api/v1/public/receipts', publicReceiptRoutes)
