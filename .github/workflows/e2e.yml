@@ -49,6 +49,11 @@ jobs:
         run: bunx playwright install --with-deps chromium
 
       - name: Run Playwright E2E tests
+        env:
+          E2E_EMAIL: ${{ secrets.E2E_EMAIL }}
+          E2E_PASSWORD: ${{ secrets.E2E_PASSWORD }}
+          E2E_AUTH_EMAIL: ${{ secrets.E2E_AUTH_EMAIL }}
+          E2E_AUTH_PASSWORD: ${{ secrets.E2E_AUTH_PASSWORD }}
         run: PLAYWRIGHT_BASE_URL="$BASE_URL" bun run test:e2e
 
       - name: Upload Playwright artifacts
