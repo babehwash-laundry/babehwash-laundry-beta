@@ -29,44 +29,58 @@ async function loginAsOwner(page: Page) {
 test.describe('Laundry ops E2E (staging credentials)', () => {
   test.skip(!hasCredentials, 'Set E2E_EMAIL and E2E_PASSWORD to run live staging ops flow')
 
-  test('owner can open core routes used by the MVP ops path', async ({ page }) => {
+  test('owner can open all 16 _app routes with zero console errors and zero 5xx', async ({
+    page,
+  }) => {
     await loginAsOwner(page)
 
-    await page.goto('/')
-    await expect(
-      page.getByRole('heading', { name: /Dasbor|Ringkasan|Babehwash/i }).first(),
-    ).toBeVisible({
-      timeout: 20_000,
+    const consoleErrors: string[] = []
+    const serverErrors: string[] = []
+    let currentRoute = '/'
+
+    page.on('console', (message) => {
+      if (message.type() === 'error') {
+        consoleErrors.push(`[${currentRoute}] ${message.text()}`)
+      }
+    })
+    page.on('response', (response) => {
+      if (response.status() >= 500) {
+        serverErrors.push(`[${currentRoute}] ${response.status()} ${response.url()}`)
+      }
     })
 
-    await page.goto('/master/outlets')
-    await expect(page.getByText(/Outlet|Babehwash|Ciputat/i).first()).toBeVisible({
-      timeout: 20_000,
-    })
+    const routes: ReadonlyArray<{ path: string; heading: RegExp }> = [
+      { path: '/', heading: /^Ringkasan$/ },
+      { path: '/pos', heading: /^POS Kasir$/ },
+      { path: '/orders', heading: /^Transaksi$/ },
+      { path: '/customers', heading: /^Pelanggan$/ },
+      { path: '/production', heading: /^Produksi$/ },
+      { path: '/deliveries', heading: /^Kurir$/ },
+      { path: '/master/outlets', heading: /^Outlet$/ },
+      { path: '/master/services', heading: /^Layanan$/ },
+      { path: '/master/perfumes', heading: /^Parfum$/ },
+      { path: '/master/items', heading: /^Item$/ },
+      { path: '/master/inventory', heading: /^Inventori$/ },
+      { path: '/master/payment-methods', heading: /^Metode bayar$/ },
+      { path: '/master/vouchers', heading: /^Voucher$/ },
+      { path: '/settings/users', heading: /^Pengguna$/ },
+      { path: '/settings/audit-logs', heading: /^Riwayat audit$/ },
+      { path: '/profile', heading: /^Profil$/ },
+    ]
 
-    await page.goto('/master/services')
-    await expect(page.getByText(/Layanan|Kiloan|KILO/i).first()).toBeVisible({ timeout: 20_000 })
+    for (const route of routes) {
+      currentRoute = route.path
+      await page.goto(route.path)
+      await expect(page.getByRole('heading', { name: route.heading }).first()).toBeVisible({
+        timeout: 20_000,
+      })
+    }
 
-    await page.goto('/master/inventory')
-    await expect(page.getByText(/Inventori|Detergen|Stok/i).first()).toBeVisible({
-      timeout: 20_000,
-    })
-
-    await page.goto('/pos')
-    await expect(page.getByText(/POS|Pelanggan|Layanan/i).first()).toBeVisible({ timeout: 20_000 })
-
-    await page.goto('/production')
-    await expect(page.getByText(/Produksi|Antrian|Scan|Order/i).first()).toBeVisible({
-      timeout: 20_000,
-    })
-
-    await page.goto('/deliveries')
-    await expect(page.getByText(/Kurir|Antar|Jemput|Tugas/i).first()).toBeVisible({
-      timeout: 20_000,
-    })
-
-    await page.goto('/orders')
-    await expect(page.getByText(/Transaksi|Order|Void/i).first()).toBeVisible({ timeout: 20_000 })
+    expect(
+      consoleErrors,
+      `console errors across _app routes: ${consoleErrors.join(' | ')}`,
+    ).toEqual([])
+    expect(serverErrors, `HTTP 5xx across _app routes: ${serverErrors.join(' | ')}`).toEqual([])
   })
 
   test('POS customer create entry point is reachable', async ({ page }) => {
