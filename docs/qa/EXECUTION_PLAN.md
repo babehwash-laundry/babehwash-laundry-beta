@@ -41,7 +41,7 @@ Pendekatan ini menggabungkan tiga praktik industri dari senior engineer dan komu
       [DONE]
 ```
 
-**Status Saat Ini:** `READY_FOR_PHASE_0` (menunggu satu instruksi mulai + akses lingkungan uji di Bagian 3).
+**Status Saat Ini:** `WAITING_STAGING_DEPLOY_AND_E2E_CREDENTIALS` (`PHASE_0_BASELINE` lulus `[x]`; `PHASE_1` rute publik lulus, rute `_app` terautentikasi menunggu deploy staging + kredensial `owner`).
 
 ---
 
@@ -77,7 +77,7 @@ Agar seluruh fase bisa berjalan tanpa interupsi di tengah jalan, pastikan prasya
 
 ### PHASE_0_BASELINE — Verifikasi Kesehatan Kode & Test Saat Ini
 
-- **Status:** `[ ]`
+- **Status:** `[x]`
 - **Langkah wajib:**
   1. Jalankan pemeriksaan statis dan automated test yang sudah ada:
      ```bash
@@ -89,18 +89,18 @@ Agar seluruh fase bisa berjalan tanpa interupsi di tengah jalan, pastikan prasya
      ```
   3. Verifikasi `GET /health` dan `GET /health/ready` pada target uji.
 - **Hard Exit Gate:** Semua command exit code `0`. Jika ada error bawaan, catat di Defect Log dan perbaiki dulu sebelum masuk `PHASE_1`.
-- **Bukti Verifikasi:** _Diisi saat eksekusi._
+- **Bukti Verifikasi:** Run awal (`baseline-runner`): `lint` (0 error, 32 warn), `lint:tw` (0 warn), `lint:docs` (61 files, 0 issues), `typecheck`, dan `build` lulus. `bun run test` gagal 1/252 (`DEF-004`, `refresh-lock.test.ts:168`). `bun run test:e2e` gagal (`DEF-005`: Chromium lokal belum terpasang & `playwright.config.ts` tanpa `dev:api`). Health staging terverifikasi 200 OK via `api-staging` dan `web-staging/api/*`. Re-verifikasi Wave 2 (`baseline-runner`): seluruh gate **exit 0** setelah fix `wave2-fixer` — `bunx playwright install chromium`, `format:check`, `lint` (0 error, 32 warn), `lint:tw` (0 warn), `lint:docs` (61 files, 0 issues), `typecheck`, `test` (32/32 file, 252/252 test), `build` (web + api dry-run), dan `PLAYWRIGHT_BASE_URL=https://babehwash-laundry-beta-web-staging.babehwash-laundry.workers.dev bun run test:e2e` (`5 passed`, `3 skipped` butuh kredensial staging).
 
 ### PHASE_1_SMOKE_SWEEP — Penyapuan Seluruh Rute di Browser (`CH-01`)
 
-- **Status:** `[ ]`
+- **Status:** `[~]` (Rute publik & unauth selesai; rute terautentikasi terblokir)
 - **Langkah wajib:**
   1. Buka seluruh rute publik (`/login`, `/signup`, `/forgot-password`, `/reset-password`, `/invite/token-tidak-valid`, `/nota/token-tidak-valid`, rute 404).
   2. Login sebagai `owner`, lalu kunjungi seluruh rute di `apps/web/src/routes/_app/`: `/`, `/pos`, `/orders`, `/customers`, `/production`, `/deliveries`, `/master/outlets`, `/master/services`, `/master/perfumes`, `/master/items`, `/master/inventory`, `/master/payment-methods`, `/master/vouchers`, `/settings/users`, `/settings/audit-logs`, `/profile`.
   3. Di setiap rute, periksa DevTools Console (harus 0 uncaught error) dan Network (tidak boleh ada 4xx/5xx tak terduga atau panggilan langsung ke `*.supabase.co`).
   4. Periksa konsistensi ketidaksesuaian awal yang ditemukan saat screening: `apps/web/src/lib/access.ts` memberi `admin` izin `audit.read`, sedangkan `apps/api/src/routes/core.ts` menjaga `GET /audit-logs` dengan `requireOwner()`.
 - **Hard Exit Gate:** 100% rute terverifikasi tercatat statusnya di tabel `TEST_PLAN.md`; setiap error masuk Defect Log.
-- **Bukti Verifikasi:** _Diisi saat eksekusi._
+- **Bukti Verifikasi:** Sweep publik live pada `https://babehwash-laundry-beta-web-staging.babehwash-laundry.workers.dev` (`browser-sweeper`): `/login`, `/signup`, `/forgot-password`, `/reset-password`, `/invite/token-tidak-valid`, `/rute-tidak-ditemukan`, serta redirect unauth `/`, `/pos`, `/settings/audit-logs` bersih (0 panggilan `*.supabase.co`, 0 key bocor). Ditemukan `DEF-001` (`S1` staging `WEB_ORIGIN` CSRF 403), `DEF-002` (`S2` `/nota/$token` 404 proxy), dan `DEF-003` (`S2` `admin` `audit.read`). Sweep `_app` terautentikasi tertahan karena: (1) `DEF-001` perlu deploy staging, (2) tidak ada kredensial akun uji `E2E_EMAIL`/`E2E_PASSWORD`, dan (3) DB staging belum berisi data uji operasional (0 services/customers/orders/inventory/vouchers).
 
 ### PHASE_2_TIER1_MONEY_OPS — Uji Mendalam Uang & Operasional (`CH-02`, `CH-03`)
 
