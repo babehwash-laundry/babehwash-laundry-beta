@@ -194,6 +194,27 @@ export function PaymentAndItemsStep({
         <span className="font-medium">{fulfillmentLabel(draft.fulfillmentType)}</span>
       </div>
       <div className="flex justify-between gap-3">
+        <span className="text-muted-foreground">Subtotal</span>
+        <Money amount={totals.subtotal} className="font-medium" />
+      </div>
+      {totals.discount > 0 || draft.voucherId ? (
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Diskon</span>
+          <Money
+            amount={totals.discount > 0 ? -totals.discount : 0}
+            className={cn(
+              'font-medium',
+              totals.discount > 0 && 'text-emerald-700 dark:text-emerald-300',
+            )}
+          />
+        </div>
+      ) : null}
+      {draft.voucherId && totals.voucherMessage ? (
+        <p className="text-sm text-amber-800 dark:text-amber-200">
+          Voucher belum diterapkan: {totals.voucherMessage}
+        </p>
+      ) : null}
+      <div className="flex justify-between gap-3">
         <span className="text-muted-foreground">Total</span>
         <Money amount={totals.total} className="font-semibold" />
       </div>
