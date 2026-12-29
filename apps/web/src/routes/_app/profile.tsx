@@ -14,7 +14,7 @@ import { roleLabel } from '@/lib/access'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_app/profile')({
-  head: () => ({ meta: [{ title: 'Profil · Babehwash Laundry Beta' }] }),
+  head: () => ({ meta: [{ title: 'Profil · Babehwash Laundry' }] }),
   component: ProfilePage,
 })
 

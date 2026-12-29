@@ -35,7 +35,7 @@ import { auditActionLabel, auditEntityTypeLabel } from '@/lib/audit-logs'
 import { useAppProfile } from '@/lib/use-app-profile'
 
 export const Route = createFileRoute('/_app/settings/audit-logs')({
-  head: () => ({ meta: [{ title: 'Riwayat audit · Babehwash Laundry Beta' }] }),
+  head: () => ({ meta: [{ title: 'Riwayat audit · Babehwash Laundry' }] }),
   component: AuditLogsSettingsPage,
 })
 
