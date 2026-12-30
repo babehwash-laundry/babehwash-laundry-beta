@@ -16,7 +16,8 @@ import { WorkflowStepsEditor } from '@/components/master/workflow-steps-editor'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { ConfirmDeleteDialog } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { CurrencyInput } from '@/components/ui/currency-input'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -403,12 +404,12 @@ function ServiceFormDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
+      size="lg"
       title={mode === 'create' ? 'Tambah layanan' : `Edit ${service?.name ?? 'layanan'}`}
-      className="max-w-xl"
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="service-form"
           submitLabel="Simpan"
           loading={isPending}
@@ -503,7 +504,7 @@ function ServiceFormDialog({
           Layanan aktif
         </label>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }
 
@@ -531,13 +532,18 @@ function ServiceRecipeDialog({
   })
 
   return (
-    <Dialog
+    <FormDrawer
       open={service !== null}
+      size="lg"
       title={service ? `Resep · ${service.name}` : 'Resep bahan'}
       description="Bahan inventori yang dipotong otomatis per unit layanan."
-      className="max-w-xl"
       footer={
-        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 w-full sm:w-auto"
+          onClick={() => onOpenChange(false)}
+        >
           Tutup
         </Button>
       }
@@ -555,6 +561,6 @@ function ServiceRecipeDialog({
           />
         )
       ) : null}
-    </Dialog>
+    </FormDrawer>
   )
 }

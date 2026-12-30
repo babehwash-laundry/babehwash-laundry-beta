@@ -13,7 +13,8 @@ import { PageHeader } from '@/components/layout/page-header'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { ConfirmDeleteDialog, Dialog } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/pagination'
@@ -414,11 +415,11 @@ function InventoryItemFormDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       title={mode === 'create' ? 'Tambah bahan' : `Edit ${item?.name ?? 'bahan'}`}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="inventory-item-form"
           submitLabel="Simpan"
           loading={isPending}
@@ -507,7 +508,7 @@ function InventoryItemFormDialog({
           Bahan aktif
         </label>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }
 
@@ -552,12 +553,12 @@ function InventoryAdjustDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={item !== null}
       title={item ? `Sesuaikan · ${item.name}` : 'Sesuaikan stok'}
       description={item ? `Stok saat ini: ${item.stockQty} ${item.unit}` : undefined}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="inventory-adjust-form"
           submitLabel="Simpan"
           loading={adjust.isPending}
@@ -610,7 +611,7 @@ function InventoryAdjustDialog({
           />
         </FormField>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }
 
