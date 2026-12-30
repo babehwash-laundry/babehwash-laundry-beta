@@ -324,6 +324,54 @@ function MasterOutletsPage() {
   )
 }
 
+type ParsedOutletForm =
+  | { ok: false; error: string }
+  | {
+      ok: true
+      payload: {
+        name: string
+        code: string
+        address: string | undefined
+        phone: string | undefined
+        whatsappNumber: string | undefined
+        termsAndConditions: string | undefined
+        taxRateBps: number
+        serviceFee: number
+        isActive: boolean
+      }
+    }
+
+function parseOutletForm(form: OutletFormState): ParsedOutletForm {
+  const name = form.name.trim()
+  const code = form.code.trim()
+  if (!name || !code) {
+    return { ok: false, error: 'Nama dan kode wajib diisi' }
+  }
+  const taxPercent = Number(form.taxPercent.replace(',', '.'))
+  if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
+    return { ok: false, error: 'Pajak harus antara 0–100%' }
+  }
+  const serviceFee = Number(parseCurrencyInput(form.serviceFee) || '0')
+  if (!Number.isFinite(serviceFee) || serviceFee < 0) {
+    return { ok: false, error: 'Biaya layanan tidak valid' }
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name,
+      code,
+      address: form.address.trim() || undefined,
+      phone: form.phone.trim() || undefined,
+      whatsappNumber: form.whatsappNumber.trim() || undefined,
+      termsAndConditions: form.termsAndConditions.trim() || undefined,
+      taxRateBps: Math.round(taxPercent * 100),
+      serviceFee,
+      isActive: form.isActive,
+    },
+  }
+}
+
 function OutletFormDialog({
   open,
   mode,
@@ -348,33 +396,10 @@ function OutletFormDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = form.name.trim()
-    const code = form.code.trim()
-    if (!name || !code) {
-      setError('Nama dan kode wajib diisi')
+    const parsed = parseOutletForm(form)
+    if (!parsed.ok) {
+      setError(parsed.error)
       return
-    }
-    const taxPercent = Number(form.taxPercent.replace(',', '.'))
-    if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
-      setError('Pajak harus antara 0–100%')
-      return
-    }
-    const serviceFee = Number(parseCurrencyInput(form.serviceFee) || '0')
-    if (!Number.isFinite(serviceFee) || serviceFee < 0) {
-      setError('Biaya layanan tidak valid')
-      return
-    }
-
-    const payload = {
-      name,
-      code,
-      address: form.address.trim() || undefined,
-      phone: form.phone.trim() || undefined,
-      whatsappNumber: form.whatsappNumber.trim() || undefined,
-      termsAndConditions: form.termsAndConditions.trim() || undefined,
-      taxRateBps: Math.round(taxPercent * 100),
-      serviceFee,
-      isActive: form.isActive,
     }
 
     try {
@@ -383,13 +408,13 @@ function OutletFormDialog({
       if (mode === 'create') {
         const created = await createOutlet.mutateAsync({
           params: { organizationId },
-          body: payload,
+          body: parsed.payload,
         })
         outletId = created.id
       } else if (outlet) {
         await updateOutlet.mutateAsync({
           params: { outletId: outlet.id, organizationId },
-          body: payload,
+          body: parsed.payload,
         })
       }
       if (outletId && form.logoFile) {
