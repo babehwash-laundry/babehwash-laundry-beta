@@ -180,6 +180,7 @@ function CreateDeliveryForm({
           options={TASK_TYPE_OPTIONS}
           value={taskType}
           aria-label="Jenis tugas kurir"
+          className="sm:grid-cols-1"
           onValueChange={setTaskType}
         />
       </FormField>

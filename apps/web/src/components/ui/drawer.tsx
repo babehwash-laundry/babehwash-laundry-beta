@@ -278,29 +278,86 @@ export function DrawerSwipeHandle({
   ...props
 }: DrawerSwipeHandleProps) {
   const drawerContext = useContext(DrawerContext)
-  const pointerStartRef = useRef<{ x: number; y: number } | null>(null)
+  const pointerStartRef = useRef<{ x: number; y: number; pointerId: number } | null>(null)
+  const cleanupPointerRef = useRef<(() => void) | null>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
 
+  useEffect(() => {
+    return () => {
+      cleanupPointerRef.current?.()
+    }
+  }, [])
+
+  const triggerDismiss = () => {
+    if (onDismiss) {
+      onDismiss()
+    } else {
+      closeButtonRef.current?.click()
+    }
+  }
+
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    pointerStartRef.current = { x: event.clientX, y: event.clientY }
     onPointerDown?.(event)
+    if (event.defaultPrevented) return
+    if (event.pointerType === 'mouse' && event.button !== 0) return
+    if (event.target instanceof Element && event.target.closest('button')) return
+
+    cleanupPointerRef.current?.()
+
+    const start = { x: event.clientX, y: event.clientY, pointerId: event.pointerId }
+    pointerStartRef.current = start
+
+    const ownerWin = event.currentTarget.ownerDocument.defaultView
+    if (!ownerWin) return
+
+    const cleanup = () => {
+      ownerWin.removeEventListener('pointerup', onPointerUp, true)
+      ownerWin.removeEventListener('pointercancel', onPointerCancel, true)
+      cleanupPointerRef.current = null
+    }
+
+    const onPointerCancel = (cancelEvent: PointerEvent) => {
+      if (cancelEvent.pointerId !== start.pointerId) return
+      pointerStartRef.current = null
+      cleanup()
+    }
+
+    // Listen in capture phase on window because Base UI's swipe hook calls setPointerCapture
+    // on Drawer.Viewport, which redirects pointerup and synthesized click away from this handle.
+    const onPointerUp = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== start.pointerId) return
+      cleanup()
+      if (!pointerStartRef.current) return
+      pointerStartRef.current = null
+      if (upEvent.defaultPrevented) return
+      const moved = Math.hypot(upEvent.clientX - start.x, upEvent.clientY - start.y)
+      if (moved <= 8) {
+        triggerDismiss()
+      }
+    }
+
+    ownerWin.addEventListener('pointerup', onPointerUp, true)
+    ownerWin.addEventListener('pointercancel', onPointerCancel, true)
+    cleanupPointerRef.current = cleanup
   }
 
   const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
     onClick?.(event)
     if (event.defaultPrevented) return
 
-    const start = pointerStartRef.current
-    pointerStartRef.current = null
-    if (start) {
-      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y)
-      if (moved > 8) return
+    // Keyboard activation or environments where pointerup was not dispatched before click.
+    if (event.detail === 0) {
+      triggerDismiss()
+      return
     }
 
-    if (onDismiss) {
-      onDismiss()
-    } else {
-      closeButtonRef.current?.click()
+    const start = pointerStartRef.current
+    if (!start) return
+    pointerStartRef.current = null
+    cleanupPointerRef.current?.()
+    const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y)
+    if (moved <= 8) {
+      triggerDismiss()
     }
   }
 
