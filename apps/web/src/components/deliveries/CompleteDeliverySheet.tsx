@@ -1,5 +1,4 @@
 import type { DeliveryTaskDTO } from '@babehwash-laundry-beta/shared/contracts'
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { CameraIcon, ImageIcon, XIcon } from 'lucide-react'
 import {
   useEffect,
@@ -7,10 +6,8 @@ import {
   useMemo,
   useRef,
   useState,
-  useSyncExternalStore,
   type ChangeEvent,
   type FormEvent,
-  type ReactNode,
 } from 'react'
 import {
   Attachment,
@@ -22,23 +19,13 @@ import {
 } from '@/components/ui/attachment'
 import { Button } from '@/components/ui/button'
 import { CurrencyInput } from '@/components/ui/currency-input'
+import { FormDrawer } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { SimpleSelect, type SelectOption } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { useCompleteDeliveryTask, useUploadDeliveryProof } from '@/hooks/api/useDeliveries'
 import { usePaymentMethodList } from '@/hooks/api/useMasterData'
 import { formatCurrency, formatCurrencyInput, parseCurrencyInput } from '@/lib/format'
-import { cn } from '@/lib/utils'
-
-const emptySubscribe = () => () => {}
-
-function useIsClient(): boolean {
-  return useSyncExternalStore(
-    emptySubscribe,
-    () => true,
-    () => false,
-  )
-}
 
 export type CompleteDeliverySheetProps = {
   open: boolean
@@ -278,17 +265,14 @@ function CompleteDeliveryForm({
   )
 }
 
-/** Bottom sheet to upload proof photo and settle COD when completing a courier task. */
+/** Bottom drawer to upload proof photo and settle COD when completing a courier task. */
 export function CompleteDeliverySheet({
   open,
   task,
   organizationId,
   onOpenChange,
 }: CompleteDeliverySheetProps) {
-  const titleId = useId()
-  const descriptionId = useId()
   const formId = useId()
-  const mounted = useIsClient()
   const [error, setError] = useState<string | null>(null)
   const [isBusy, setIsBusy] = useState(false)
 
@@ -297,121 +281,58 @@ export function CompleteDeliverySheet({
     ? `${task.taskType === 'pickup' ? 'Jemput' : 'Antar'} · ${task.customerName}`
     : undefined
 
-  const footer = (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 w-full sm:w-auto"
-        disabled={isBusy}
-        onClick={() => onOpenChange(false)}
-      >
-        Batal
-      </Button>
-      <Button
-        type="submit"
-        form={formId}
-        className="min-h-11 w-full sm:w-auto"
-        loading={isBusy}
-        disabled={!task}
-      >
-        Konfirmasi selesai
-      </Button>
-    </>
-  )
-
-  const body: ReactNode =
-    open && task ? (
-      <CompleteDeliveryForm
-        key={task.id}
-        task={task}
-        organizationId={organizationId}
-        formId={formId}
-        isBusy={isBusy}
-        error={error}
-        onError={setError}
-        onBusyChange={setIsBusy}
-        onCompleted={() => onOpenChange(false)}
-      />
-    ) : null
-
-  const panel = (
-    <>
-      <div
-        className="mx-auto mt-2 mb-1 h-1.5 w-9 rounded-full bg-border sm:hidden"
-        aria-hidden="true"
-      />
-      <div className="flex shrink-0 items-start justify-between gap-3 border-b border-border/60 px-5 pt-3 pb-3 sm:px-6 sm:pt-5">
-        <div className="min-w-0 space-y-1">
-          <h2 id={titleId} className="font-display text-lg leading-6 font-bold tracking-tight">
-            {title}
-          </h2>
-          {description ? (
-            <p id={descriptionId} className="text-sm text-muted-foreground">
-              {description}
-            </p>
-          ) : null}
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          className="h-11 min-w-11 shrink-0"
-          aria-label="Tutup"
-          disabled={isBusy}
-          onClick={() => onOpenChange(false)}
-        >
-          Tutup
-        </Button>
-      </div>
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">{body}</div>
-      <div className="flex shrink-0 flex-col gap-2 border-t border-border/60 px-5 py-3 sm:flex-row sm:justify-end sm:px-6">
-        {footer}
-      </div>
-    </>
-  )
-
-  if (!mounted) {
-    if (!open) return null
-    return (
-      <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-        <div className="fixed inset-0 bg-foreground/50" aria-hidden="true" />
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby={titleId}
-          className="relative z-10 flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-4xl border border-border bg-card text-card-foreground shadow-lg sm:rounded-4xl"
-        >
-          {panel}
-        </div>
-      </div>
-    )
+  function handleOpenChange(nextOpen: boolean) {
+    if (!nextOpen) {
+      setError(null)
+      setIsBusy(false)
+    }
+    onOpenChange(nextOpen)
   }
 
   return (
-    <DialogPrimitive.Root
+    <FormDrawer
       open={open}
-      onOpenChange={(nextOpen) => {
-        if (!nextOpen) {
-          setError(null)
-          setIsBusy(false)
-        }
-        onOpenChange(nextOpen)
-      }}
-    >
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 cursor-pointer bg-foreground/50 duration-100 motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
-        <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4">
-          <DialogPrimitive.Popup
-            aria-labelledby={titleId}
-            aria-describedby={description ? descriptionId : undefined}
-            className={cn(
-              'relative flex max-h-[88svh] w-full max-w-lg flex-col overflow-hidden rounded-t-4xl border border-border bg-card text-card-foreground shadow-lg duration-100 outline-none motion-reduce:animate-none sm:rounded-4xl data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
-            )}
+      onOpenChange={handleOpenChange}
+      title={title}
+      description={description}
+      side="responsive"
+      size="md"
+      footer={
+        <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full sm:w-auto"
+            disabled={isBusy}
+            onClick={() => handleOpenChange(false)}
           >
-            {panel}
-          </DialogPrimitive.Popup>
-        </DialogPrimitive.Viewport>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+            Batal
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            className="min-h-11 w-full sm:w-auto"
+            loading={isBusy}
+            disabled={!task}
+          >
+            Konfirmasi selesai
+          </Button>
+        </div>
+      }
+    >
+      {open && task ? (
+        <CompleteDeliveryForm
+          key={task.id}
+          task={task}
+          organizationId={organizationId}
+          formId={formId}
+          isBusy={isBusy}
+          error={error}
+          onError={setError}
+          onBusyChange={setIsBusy}
+          onCompleted={() => handleOpenChange(false)}
+        />
+      ) : null}
+    </FormDrawer>
   )
 }
