@@ -14,6 +14,7 @@ import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { CurrencyInput } from '@/components/ui/currency-input'
+import { PhoneInput } from '@/components/ui/phone-input'
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/pagination'
 import { ResponsiveDataList } from '@/components/ui/responsive-data-list'
 import { RowActionButtons } from '@/components/ui/row-actions'
@@ -436,21 +437,21 @@ function OutletFormDialog({
         </FormField>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label="Telepon" htmlFor="outlet-phone">
-            <Input
+            <PhoneInput
               id="outlet-phone"
               value={form.phone}
               disabled={isPending}
-              onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))}
+              placeholder="217901234"
+              onValueChange={(value) => setForm((prev) => ({ ...prev, phone: value }))}
             />
           </FormField>
           <FormField label="WhatsApp" htmlFor="outlet-wa">
-            <Input
+            <PhoneInput
               id="outlet-wa"
               value={form.whatsappNumber}
               disabled={isPending}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, whatsappNumber: event.target.value }))
-              }
+              placeholder="81234567890"
+              onValueChange={(value) => setForm((prev) => ({ ...prev, whatsappNumber: value }))}
             />
           </FormField>
         </div>

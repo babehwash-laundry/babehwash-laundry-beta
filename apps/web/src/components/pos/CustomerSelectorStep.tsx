@@ -5,6 +5,7 @@ import { PosBottomSheet } from '@/components/pos/PosBottomSheet'
 import { Button } from '@/components/ui/button'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PhoneInput } from '@/components/ui/phone-input'
 import { SearchInput } from '@/components/ui/search-input'
 import { SimpleSelect } from '@/components/ui/select'
 import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states'
@@ -270,13 +271,12 @@ export function CustomerSelectorStep({
               onChange={(event) => updateForm('fullName', event.target.value)}
             />
           </FormField>
-          <FormField label="No WA" required helperText="Contoh: 62812…">
-            <Input
+          <FormField label="No WA" required helperText="Contoh: 81234567890">
+            <PhoneInput
               value={form.whatsappNumber}
-              inputMode="tel"
-              autoComplete="tel"
-              className="h-11 text-base tabular-nums sm:text-sm"
-              onChange={(event) => updateForm('whatsappNumber', event.target.value)}
+              placeholder="81234567890"
+              className="text-base sm:text-sm"
+              onValueChange={(value) => updateForm('whatsappNumber', value)}
             />
           </FormField>
           <FormField label="Jenis kelamin">
