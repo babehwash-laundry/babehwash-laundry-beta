@@ -366,7 +366,10 @@ function PosStepIndicator({ activeStep }: { activeStep: PosStep }) {
   const currentIndex = POS_STEP_ORDER.indexOf(activeStep)
 
   return (
-    <nav aria-label="Langkah POS" className="overflow-x-auto">
+    <nav
+      aria-label="Langkah POS"
+      className="scrollbar-none overflow-x-auto [&::-webkit-scrollbar]:hidden"
+    >
       <ol className="flex min-w-0 gap-2">
         {POS_STEP_ORDER.map((item, index) => {
           const active = item === activeStep
