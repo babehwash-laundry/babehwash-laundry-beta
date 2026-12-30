@@ -299,6 +299,29 @@ export async function updateAuthPassword(password: string): Promise<void> {
   }
 }
 
+function throwSignUpError(response: Response, payload: unknown): never {
+  const kind = authErrorKind(response, payload)
+  if (kind === 'config' || kind === 'rateLimit' || kind === 'network') {
+    throw new LoginError(kind)
+  }
+  const rawError =
+    (response.status === 400 || response.status === 422) &&
+    payload &&
+    typeof payload === 'object' &&
+    typeof (payload as { error?: unknown }).error === 'string'
+      ? (payload as { error: string }).error.trim()
+      : ''
+  throw new Error(rawError || authFlowCopy.signupFailed)
+}
+
+function toSignUpError(error: unknown): Error {
+  if (error instanceof LoginError) return error
+  const kind = classifyThrown(error)
+  if (kind === 'network' || kind === 'rateLimit') return new LoginError(kind)
+  if (error instanceof Error && error.message.trim().length > 0) return error
+  return new Error(authFlowCopy.signupFailed)
+}
+
 /**
  * Registers a new account. Returns `requiresConfirmation: true` when email
  * confirmation is required before a session is issued.
@@ -319,20 +342,7 @@ export async function signUp(
       }),
     })
     const payload = await parseAuthJson(response)
-    if (!response.ok) {
-      const kind = authErrorKind(response, payload)
-      if (kind === 'config' || kind === 'rateLimit' || kind === 'network') {
-        throw new LoginError(kind)
-      }
-      const rawError =
-        (response.status === 400 || response.status === 422) &&
-        payload &&
-        typeof payload === 'object' &&
-        typeof (payload as { error?: unknown }).error === 'string'
-          ? (payload as { error: string }).error.trim()
-          : ''
-      throw new Error(rawError || authFlowCopy.signupFailed)
-    }
+    if (!response.ok) throwSignUpError(response, payload)
 
     const parsed = PublicAuthSessionSchema.safeParse(payload)
     if (!parsed.success) throw new Error(authFlowCopy.signupFailed)
@@ -343,11 +353,7 @@ export async function signUp(
     }
     return { requiresConfirmation: parsed.data.requiresConfirmation ?? true }
   } catch (error) {
-    if (error instanceof LoginError) throw error
-    const kind = classifyThrown(error)
-    if (kind === 'network' || kind === 'rateLimit') throw new LoginError(kind)
-    if (error instanceof Error && error.message.trim().length > 0) throw error
-    throw new Error(authFlowCopy.signupFailed)
+    throw toSignUpError(error)
   }
 }
 
