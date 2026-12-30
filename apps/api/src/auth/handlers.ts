@@ -493,6 +493,47 @@ export async function handleGoogleOAuthStart(input: AuthHandlerInput): Promise<R
   return redirectNoStore(authorizeUrl, 302, ctx.jar)
 }
 
+function classifyCallbackQueryError(
+  errorCode: string | null,
+  errorDescription: string,
+): 'otp_expired' | 'rate_limited' | 'oauth_failed' {
+  if (errorCode === 'otp_expired' || /otp_expired|expired/i.test(errorDescription)) {
+    return 'otp_expired'
+  }
+  if (errorCode === 'over_request_rate_limit' || /rate.?limit/i.test(errorDescription)) {
+    return 'rate_limited'
+  }
+  return 'oauth_failed'
+}
+
+function isValidCallbackState(
+  pkce: NonNullable<ReturnType<typeof readPkceCookie>>,
+  queryState: string | null,
+): boolean {
+  const requiresState = pkce.flow !== 'email'
+  if (requiresState && (!queryState || !pkce.state || queryState !== pkce.state)) {
+    return false
+  }
+  if (queryState && queryState !== pkce.state) {
+    return false
+  }
+  return true
+}
+
+function classifyPkceExchangeError(error: {
+  status: number
+  code?: string | undefined
+  message: string
+}): 'rate_limited' | 'otp_expired' | 'oauth_failed' {
+  if (error.status === 429 || error.code === 'over_request_rate_limit') {
+    return 'rate_limited'
+  }
+  if (error.code === 'otp_expired' || /otp_expired|expired/i.test(error.message)) {
+    return 'otp_expired'
+  }
+  return 'oauth_failed'
+}
+
 /**
  * PKCE / email-confirm / recovery / OAuth callback.
  * Exchanges `code` + HttpOnly verifier cookie, verifies `state`, sets session cookies, redirects into the app.
@@ -515,38 +556,18 @@ export async function handleAuthCallback(input: AuthHandlerInput): Promise<Respo
   }
 
   if (errorDescription) {
-    if (errorCode === 'otp_expired' || /otp_expired|expired/i.test(errorDescription)) {
-      return fail('otp_expired')
-    }
-    if (errorCode === 'over_request_rate_limit' || /rate.?limit/i.test(errorDescription)) {
-      return fail('rate_limited')
-    }
-    return fail('oauth_failed')
+    return fail(classifyCallbackQueryError(errorCode, errorDescription))
   }
 
   if (!code || !pkce?.verifier) return fail('pkce_missing')
-
-  const requiresState = pkce.flow !== 'email'
-  if (
-    (requiresState && (!queryState || !pkce.state || queryState !== pkce.state)) ||
-    (queryState && queryState !== pkce.state)
-  ) {
-    return fail('oauth_failed')
-  }
-
+  if (!isValidCallbackState(pkce, queryState)) return fail('oauth_failed')
   if (!state.env) return fail('config')
 
   const client = createAuthRestClient(state.env)
   const result = await client.exchangePkce(code, pkce.verifier)
 
   if (!result.ok) {
-    if (result.error.status === 429 || result.error.code === 'over_request_rate_limit') {
-      return fail('rate_limited')
-    }
-    if (result.error.code === 'otp_expired' || /otp_expired|expired/i.test(result.error.message)) {
-      return fail('otp_expired')
-    }
-    return fail('oauth_failed')
+    return fail(classifyPkceExchangeError(result.error))
   }
 
   clearPkceCookie(ctx)

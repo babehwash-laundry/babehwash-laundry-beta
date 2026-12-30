@@ -23,6 +23,26 @@ export default defineConfig({
     viteReact(),
     tailwindcss(),
   ],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            {
+              name: 'react-vendor',
+              test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+              priority: 20,
+            },
+            {
+              name: 'tanstack-vendor',
+              test: /node_modules[\\/]@tanstack[\\/]/,
+              priority: 15,
+            },
+          ],
+        },
+      },
+    },
+  },
   ssr: {
     noExternal: [/^@babehwash-laundry-beta\/shared/],
   },

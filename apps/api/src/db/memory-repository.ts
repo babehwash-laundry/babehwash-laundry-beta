@@ -153,20 +153,13 @@ type MemoryInvitationRecord = {
   createdAt: Date
 }
 
-export function createMemoryRepository(seed?: {
-  members?: MemoryMemberSeed[]
-  users?: MemoryUserSeed[]
-  organizations?: MemoryOrganizationSeed[]
-  invitations?: MemoryInvitationSeed[]
-}): MemoryAppRepository {
-  const users = new Map<string, UserAvatarRecord>()
-  const activeOrganizationIds = new Map<string, string | null>()
-  const organizations = new Map<string, MemoryOrganizationRecord>()
-  const members = new Map<string, OrganizationMemberDTO & { avatarObjectKey: string | null }>()
-  const invitations = new Map<string, MemoryInvitationRecord>()
-  const auditLogs: AuditLogDTO[] = []
+type MemoryMemberRecord = OrganizationMemberDTO & { avatarObjectKey: string | null }
 
-  for (const org of seed?.organizations ?? []) {
+function seedOrganizations(
+  organizations: Map<string, MemoryOrganizationRecord>,
+  items: MemoryOrganizationSeed[],
+) {
+  for (const org of items) {
     organizations.set(org.id, {
       id: org.id,
       name: org.name,
@@ -175,8 +168,14 @@ export function createMemoryRepository(seed?: {
       createdAt: org.createdAt ?? new Date(),
     })
   }
+}
 
-  for (const user of seed?.users ?? []) {
+function seedUsers(
+  users: Map<string, UserAvatarRecord>,
+  activeOrganizationIds: Map<string, string | null>,
+  items: MemoryUserSeed[],
+) {
+  for (const user of items) {
     const avatarPreset = normalizeAvatarPreset(user.avatarPreset)
     const avatarObjectKey = user.avatarObjectKey ?? null
     users.set(user.userId, {
@@ -188,13 +187,23 @@ export function createMemoryRepository(seed?: {
     })
     activeOrganizationIds.set(user.userId, user.activeOrganizationId ?? null)
   }
+}
 
-  for (const item of seed?.members ?? []) {
+function seedMembers(
+  store: {
+    organizations: Map<string, MemoryOrganizationRecord>
+    users: Map<string, UserAvatarRecord>
+    activeOrganizationIds: Map<string, string | null>
+    members: Map<string, MemoryMemberRecord>
+  },
+  items: MemoryMemberSeed[],
+) {
+  for (const item of items) {
     const id = item.id ?? randomUUID()
     const avatarPreset = normalizeAvatarPreset(item.avatarPreset)
     const avatarObjectKey = item.avatarObjectKey ?? null
-    if (!organizations.has(item.organizationId)) {
-      organizations.set(item.organizationId, {
+    if (!store.organizations.has(item.organizationId)) {
+      store.organizations.set(item.organizationId, {
         id: item.organizationId,
         name: `Organisasi ${item.organizationId.slice(0, 8)}`,
         currency: 'IDR',
@@ -202,8 +211,8 @@ export function createMemoryRepository(seed?: {
         createdAt: new Date(),
       })
     }
-    if (!users.has(item.userId)) {
-      users.set(item.userId, {
+    if (!store.users.has(item.userId)) {
+      store.users.set(item.userId, {
         userId: item.userId,
         email: item.email.trim().toLowerCase(),
         fullName: item.fullName,
@@ -211,10 +220,10 @@ export function createMemoryRepository(seed?: {
         avatarObjectKey,
       })
     }
-    if (!activeOrganizationIds.has(item.userId)) {
-      activeOrganizationIds.set(item.userId, item.organizationId)
+    if (!store.activeOrganizationIds.has(item.userId)) {
+      store.activeOrganizationIds.set(item.userId, item.organizationId)
     }
-    members.set(id, {
+    store.members.set(id, {
       id,
       organizationId: item.organizationId,
       userId: item.userId,
@@ -231,8 +240,13 @@ export function createMemoryRepository(seed?: {
       avatarObjectKey,
     })
   }
+}
 
-  for (const inv of seed?.invitations ?? []) {
+function seedInvitations(
+  invitations: Map<string, MemoryInvitationRecord>,
+  items: MemoryInvitationSeed[],
+) {
+  for (const inv of items) {
     const id = inv.id ?? randomUUID()
     invitations.set(id, {
       id,
@@ -247,6 +261,26 @@ export function createMemoryRepository(seed?: {
       createdAt: inv.createdAt ?? new Date(),
     })
   }
+}
+
+export function createMemoryRepository(seed?: {
+  members?: MemoryMemberSeed[]
+  users?: MemoryUserSeed[]
+  organizations?: MemoryOrganizationSeed[]
+  invitations?: MemoryInvitationSeed[]
+}): MemoryAppRepository {
+  const users = new Map<string, UserAvatarRecord>()
+  const activeOrganizationIds = new Map<string, string | null>()
+  const organizations = new Map<string, MemoryOrganizationRecord>()
+  const members = new Map<string, MemoryMemberRecord>()
+  const invitations = new Map<string, MemoryInvitationRecord>()
+  const auditLogs: AuditLogDTO[] = []
+
+  if (seed?.organizations) seedOrganizations(organizations, seed.organizations)
+  if (seed?.users) seedUsers(users, activeOrganizationIds, seed.users)
+  if (seed?.members)
+    seedMembers({ organizations, users, activeOrganizationIds, members }, seed.members)
+  if (seed?.invitations) seedInvitations(invitations, seed.invitations)
 
   function recordAudit(input: {
     organizationId: string | null

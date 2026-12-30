@@ -36,6 +36,58 @@ function useIsClient(): boolean {
 
 const VIEWPORT_PADDING = 8
 
+function alignAxis(
+  align: TooltipAlign,
+  start: number,
+  end: number,
+  triggerSize: number,
+  contentSize: number,
+): number {
+  if (align === 'start') return start
+  if (align === 'end') return end - contentSize
+  return start + triggerSize / 2 - contentSize / 2
+}
+
+function resolveTooltipSide(
+  triggerRect: DOMRect,
+  contentWidth: number,
+  contentHeight: number,
+  preferredSide: TooltipSide,
+  sideOffset: number,
+  vw: number,
+  vh: number,
+): TooltipSide {
+  if (
+    preferredSide === 'top' &&
+    triggerRect.top - sideOffset - contentHeight < VIEWPORT_PADDING &&
+    triggerRect.bottom + sideOffset + contentHeight <= vh - VIEWPORT_PADDING
+  ) {
+    return 'bottom'
+  }
+  if (
+    preferredSide === 'bottom' &&
+    triggerRect.bottom + sideOffset + contentHeight > vh - VIEWPORT_PADDING &&
+    triggerRect.top - sideOffset - contentHeight >= VIEWPORT_PADDING
+  ) {
+    return 'top'
+  }
+  if (
+    preferredSide === 'right' &&
+    triggerRect.right + sideOffset + contentWidth > vw - VIEWPORT_PADDING &&
+    triggerRect.left - sideOffset - contentWidth >= VIEWPORT_PADDING
+  ) {
+    return 'left'
+  }
+  if (
+    preferredSide === 'left' &&
+    triggerRect.left - sideOffset - contentWidth < VIEWPORT_PADDING &&
+    triggerRect.right + sideOffset + contentWidth <= vw - VIEWPORT_PADDING
+  ) {
+    return 'right'
+  }
+  return preferredSide
+}
+
 function computeTooltipPosition(
   triggerRect: DOMRect,
   contentWidth: number,
@@ -48,64 +100,24 @@ function computeTooltipPosition(
   const vw = window.innerWidth
   const vh = window.innerHeight
 
-  let resolvedSide = lockedSide ?? preferredSide
-  if (!lockedSide) {
-    if (
-      preferredSide === 'top' &&
-      triggerRect.top - sideOffset - contentHeight < VIEWPORT_PADDING &&
-      triggerRect.bottom + sideOffset + contentHeight <= vh - VIEWPORT_PADDING
-    ) {
-      resolvedSide = 'bottom'
-    } else if (
-      preferredSide === 'bottom' &&
-      triggerRect.bottom + sideOffset + contentHeight > vh - VIEWPORT_PADDING &&
-      triggerRect.top - sideOffset - contentHeight >= VIEWPORT_PADDING
-    ) {
-      resolvedSide = 'top'
-    } else if (
-      preferredSide === 'right' &&
-      triggerRect.right + sideOffset + contentWidth > vw - VIEWPORT_PADDING &&
-      triggerRect.left - sideOffset - contentWidth >= VIEWPORT_PADDING
-    ) {
-      resolvedSide = 'left'
-    } else if (
-      preferredSide === 'left' &&
-      triggerRect.left - sideOffset - contentWidth < VIEWPORT_PADDING &&
-      triggerRect.right + sideOffset + contentWidth <= vw - VIEWPORT_PADDING
-    ) {
-      resolvedSide = 'right'
-    }
-  }
+  const resolvedSide =
+    lockedSide ??
+    resolveTooltipSide(triggerRect, contentWidth, contentHeight, preferredSide, sideOffset, vw, vh)
 
-  let top = 0
-  let left = 0
-
+  let top: number
+  let left: number
   if (resolvedSide === 'top' || resolvedSide === 'bottom') {
     top =
       resolvedSide === 'top'
         ? triggerRect.top - contentHeight - sideOffset
         : triggerRect.bottom + sideOffset
-
-    if (align === 'start') {
-      left = triggerRect.left
-    } else if (align === 'end') {
-      left = triggerRect.right - contentWidth
-    } else {
-      left = triggerRect.left + triggerRect.width / 2 - contentWidth / 2
-    }
+    left = alignAxis(align, triggerRect.left, triggerRect.right, triggerRect.width, contentWidth)
   } else {
     left =
       resolvedSide === 'right'
         ? triggerRect.right + sideOffset
         : triggerRect.left - contentWidth - sideOffset
-
-    if (align === 'start') {
-      top = triggerRect.top
-    } else if (align === 'end') {
-      top = triggerRect.bottom - contentHeight
-    } else {
-      top = triggerRect.top + triggerRect.height / 2 - contentHeight / 2
-    }
+    top = alignAxis(align, triggerRect.top, triggerRect.bottom, triggerRect.height, contentHeight)
   }
 
   const maxLeft = Math.max(VIEWPORT_PADDING, vw - contentWidth - VIEWPORT_PADDING)
@@ -128,6 +140,83 @@ type TriggerChildProps = {
   'aria-describedby'?: string
 }
 
+type TriggerHandlers = {
+  onMouseEnter: (event: MouseEvent<HTMLElement>) => void
+  onMouseLeave: () => void
+  onPointerDown: () => void
+  onClick: () => void
+  onFocus: (event: FocusEvent<HTMLElement>) => void
+  onBlur: () => void
+}
+
+function TooltipTrigger({
+  children,
+  open,
+  tooltipId,
+  ref,
+  handlers,
+}: {
+  children: ReactNode
+  open: boolean
+  tooltipId: string
+  ref: Ref<HTMLElement>
+  handlers: TriggerHandlers
+}): ReactNode {
+  const triggerClassName = 'inline-flex max-w-full min-w-0 cursor-pointer items-center'
+  if (isValidElement<TriggerChildProps>(children) && children.type !== Fragment) {
+    const childProps = children.props
+    const mergedDescribedBy = open
+      ? [childProps['aria-describedby'], tooltipId].filter(Boolean).join(' ')
+      : childProps['aria-describedby']
+
+    return (
+      <span ref={ref} className={triggerClassName} {...handlers}>
+        {cloneElement(children as ReactElement<TriggerChildProps>, {
+          'aria-describedby': mergedDescribedBy,
+        })}
+      </span>
+    )
+  }
+  return (
+    <span
+      ref={ref}
+      tabIndex={0}
+      aria-describedby={open ? tooltipId : undefined}
+      className={triggerClassName}
+      {...handlers}
+    >
+      {children}
+    </span>
+  )
+}
+
+function isRenderableContent(content: ReactNode): boolean {
+  return content !== null && content !== undefined && content !== false && content !== ''
+}
+
+function useCloseOnEscape(
+  open: boolean,
+  clearHoverTimer: () => void,
+  setOpen: (o: boolean) => void,
+) {
+  useEffect(() => {
+    if (!open || typeof document === 'undefined') return
+
+    const closeTooltipOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        clearHoverTimer()
+        setOpen(false)
+      }
+    }
+
+    document.addEventListener('keydown', closeTooltipOnEscape, true)
+    return () => {
+      document.removeEventListener('keydown', closeTooltipOnEscape, true)
+    }
+  }, [clearHoverTimer, open, setOpen])
+}
+
 export type TooltipProps = {
   content: ReactNode
   children: ReactNode
@@ -142,58 +231,25 @@ export type TooltipProps = {
   className?: string
 }
 
-export function Tooltip({
-  content,
-  children,
-  side = 'top',
-  align = 'center',
-  sideOffset = 8,
-  delayDuration = 100,
-  disabled = false,
-  open: controlledOpen,
-  defaultOpen = false,
-  onOpenChange,
-  className,
-}: TooltipProps) {
-  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
-  const mounted = useIsClient()
-  const tooltipId = useId()
+type TooltipCoords = { top: number; left: number; resolvedSide: TooltipSide }
 
+function useTooltipPosition({
+  open,
+  mounted,
+  side,
+  align,
+  sideOffset,
+}: {
+  open: boolean
+  mounted: boolean
+  side: TooltipSide
+  align: TooltipAlign
+  sideOffset: number
+}) {
   const triggerRef = useRef<HTMLElement | null>(null)
   const positionRef = useRef<HTMLDivElement | null>(null)
-  const hoverTimerRef = useRef<number | null>(null)
-  const pointerDownRef = useRef(false)
   const lockedSideRef = useRef<TooltipSide | null>(null)
-
-  const [coords, setCoords] = useState<{
-    top: number
-    left: number
-    resolvedSide: TooltipSide
-  } | null>(null)
-
-  const hasContent =
-    !disabled && content !== null && content !== undefined && content !== false && content !== ''
-  const isControlled = controlledOpen !== undefined
-  const open = hasContent && (isControlled ? controlledOpen : uncontrolledOpen)
-
-  const setOpen = useCallback(
-    (nextOpen: boolean) => {
-      if (!isControlled) {
-        setUncontrolledOpen(nextOpen)
-      }
-      onOpenChange?.(nextOpen)
-    },
-    [isControlled, onOpenChange],
-  )
-
-  const clearHoverTimer = useCallback(() => {
-    if (hoverTimerRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(hoverTimerRef.current)
-      hoverTimerRef.current = null
-    }
-  }, [])
-
-  useEffect(() => clearHoverTimer, [clearHoverTimer])
+  const [coords, setCoords] = useState<TooltipCoords | null>(null)
 
   const updatePosition = useCallback(() => {
     if (typeof window === 'undefined') return
@@ -254,22 +310,116 @@ export function Tooltip({
     }
   }, [open, mounted, updatePosition])
 
-  useEffect(() => {
-    if (!open || typeof document === 'undefined') return
+  return { coords, positionRef, triggerRef }
+}
 
-    const closeTooltipOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.stopPropagation()
-        clearHoverTimer()
-        setOpen(false)
+function TooltipLayer({
+  ref,
+  id,
+  mounted,
+  coords,
+  side,
+  align,
+  className,
+  children,
+}: {
+  ref: Ref<HTMLDivElement>
+  id: string
+  mounted: boolean
+  coords: TooltipCoords | null
+  side: TooltipSide
+  align: TooltipAlign
+  className?: string
+  children: ReactNode
+}) {
+  const style = mounted
+    ? {
+        position: 'fixed' as const,
+        top: coords?.top ?? -9999,
+        left: coords?.left ?? -9999,
+        visibility: (coords ? 'visible' : 'hidden') as 'visible' | 'hidden',
       }
-    }
+    : undefined
 
-    document.addEventListener('keydown', closeTooltipOnEscape, true)
-    return () => {
-      document.removeEventListener('keydown', closeTooltipOnEscape, true)
+  const layer = (
+    <div
+      ref={ref}
+      data-slot="tooltip-positioner"
+      className={cn('pointer-events-none z-70', !mounted && 'sr-only')}
+      style={style}
+    >
+      <div
+        id={id}
+        role="tooltip"
+        data-slot="tooltip-content"
+        data-side={coords?.resolvedSide ?? side}
+        data-align={align}
+        data-state="open"
+        className={cn(
+          'max-w-xs animate-in rounded-xl border border-border bg-popover px-3 py-1.5 text-sm leading-5 font-medium break-words text-popover-foreground shadow-md duration-150 fade-in-0 motion-reduce:animate-none',
+          className,
+        )}
+      >
+        {children}
+      </div>
+    </div>
+  )
+
+  return mounted && typeof document !== 'undefined' ? createPortal(layer, document.body) : layer
+}
+
+export function Tooltip({
+  content,
+  children,
+  side = 'top',
+  align = 'center',
+  sideOffset = 8,
+  delayDuration = 100,
+  disabled = false,
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  className,
+}: TooltipProps) {
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen)
+  const mounted = useIsClient()
+  const tooltipId = useId()
+
+  const hoverTimerRef = useRef<number | null>(null)
+  const pointerDownRef = useRef(false)
+
+  const hasContent = !disabled && isRenderableContent(content)
+  const isControlled = controlledOpen !== undefined
+  const open = hasContent && (isControlled ? controlledOpen : uncontrolledOpen)
+
+  const setOpen = useCallback(
+    (nextOpen: boolean) => {
+      if (!isControlled) {
+        setUncontrolledOpen(nextOpen)
+      }
+      onOpenChange?.(nextOpen)
+    },
+    [isControlled, onOpenChange],
+  )
+
+  const clearHoverTimer = useCallback(() => {
+    if (hoverTimerRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(hoverTimerRef.current)
+      hoverTimerRef.current = null
     }
-  }, [clearHoverTimer, open, setOpen])
+  }, [])
+
+  useEffect(() => clearHoverTimer, [clearHoverTimer])
+
+  const { coords, positionRef, triggerRef } = useTooltipPosition({
+    open,
+    mounted,
+    side,
+    align,
+    sideOffset,
+  })
+
+  useCloseOnEscape(open, clearHoverTimer, setOpen)
 
   if (!hasContent) {
     return <>{children}</>
@@ -329,86 +479,37 @@ export function Tooltip({
     setOpen(false)
   }
 
-  let triggerNode: ReactNode
-  if (isValidElement<TriggerChildProps>(children) && children.type !== Fragment) {
-    const childProps = children.props
-    const mergedDescribedBy = open
-      ? [childProps['aria-describedby'], tooltipId].filter(Boolean).join(' ')
-      : childProps['aria-describedby']
-
-    triggerNode = (
-      <span
-        ref={triggerRef}
-        className="inline-flex max-w-full min-w-0 cursor-pointer items-center"
-        onMouseEnter={openTooltipOnMouseEnter}
-        onMouseLeave={closeTooltipOnMouseLeave}
-        onPointerDown={closeTooltipOnPointerDown}
-        onClick={closeTooltipOnClick}
-        onFocus={openTooltipOnFocus}
-        onBlur={closeTooltipOnBlur}
-      >
-        {cloneElement(children as ReactElement<TriggerChildProps>, {
-          'aria-describedby': mergedDescribedBy,
-        })}
-      </span>
-    )
-  } else {
-    triggerNode = (
-      <span
-        ref={triggerRef}
-        tabIndex={0}
-        aria-describedby={open ? tooltipId : undefined}
-        className="inline-flex max-w-full min-w-0 cursor-pointer items-center"
-        onMouseEnter={openTooltipOnMouseEnter}
-        onMouseLeave={closeTooltipOnMouseLeave}
-        onPointerDown={closeTooltipOnPointerDown}
-        onClick={closeTooltipOnClick}
-        onFocus={openTooltipOnFocus}
-        onBlur={closeTooltipOnBlur}
-      >
-        {children}
-      </span>
-    )
-  }
-
-  const resolvedSide = coords?.resolvedSide ?? side
-  const tooltipLayerStyle = mounted
-    ? {
-        position: 'fixed' as const,
-        top: coords?.top ?? -9999,
-        left: coords?.left ?? -9999,
-        visibility: (coords ? 'visible' : 'hidden') as 'visible' | 'hidden',
-      }
-    : undefined
-
-  const tooltipLayer = open ? (
-    <div
-      ref={positionRef}
-      data-slot="tooltip-positioner"
-      className={cn('pointer-events-none z-70', !mounted && 'sr-only')}
-      style={tooltipLayerStyle}
+  const triggerNode = (
+    <TooltipTrigger
+      open={open}
+      tooltipId={tooltipId}
+      ref={triggerRef}
+      handlers={{
+        onMouseEnter: openTooltipOnMouseEnter,
+        onMouseLeave: closeTooltipOnMouseLeave,
+        onPointerDown: closeTooltipOnPointerDown,
+        onClick: closeTooltipOnClick,
+        onFocus: openTooltipOnFocus,
+        onBlur: closeTooltipOnBlur,
+      }}
     >
-      <div
-        id={tooltipId}
-        role="tooltip"
-        data-slot="tooltip-content"
-        data-side={resolvedSide}
-        data-align={align}
-        data-state="open"
-        className={cn(
-          'max-w-xs animate-in rounded-xl border border-border bg-popover px-3 py-1.5 text-sm leading-5 font-medium break-words text-popover-foreground shadow-md duration-150 fade-in-0 motion-reduce:animate-none',
-          className,
-        )}
-      >
-        {content}
-      </div>
-    </div>
-  ) : null
+      {children}
+    </TooltipTrigger>
+  )
 
-  const renderedTooltip =
-    mounted && typeof document !== 'undefined' && tooltipLayer
-      ? createPortal(tooltipLayer, document.body)
-      : tooltipLayer
+  const renderedTooltip = open ? (
+    <TooltipLayer
+      ref={positionRef}
+      id={tooltipId}
+      mounted={mounted}
+      coords={coords}
+      side={side}
+      align={align}
+      className={className}
+    >
+      {content}
+    </TooltipLayer>
+  ) : null
 
   return (
     <>

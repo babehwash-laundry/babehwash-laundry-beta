@@ -118,6 +118,103 @@ function toReceiptData(submitted: PosSubmittedOrder): ReceiptPrintData {
   }
 }
 
+function SubmittedOrderSummary({ submitted }: { submitted: PosSubmittedOrder }) {
+  return (
+    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-50/70 px-4 py-4 dark:bg-emerald-950/30">
+      <p className="text-sm text-muted-foreground">Nota tersimpan</p>
+      <p className="mt-1 font-display text-xl font-bold tracking-tight tabular-nums">
+        {submitted.order.orderNumber}
+      </p>
+      <div className="mt-3 flex flex-wrap items-center gap-4">
+        <QrCodeSvg payload={submitted.order.qrCodePayload} size={96} />
+        <div className="space-y-1 text-sm">
+          <p className="font-medium">{submitted.order.customerName}</p>
+          <p className="text-muted-foreground tabular-nums">{submitted.order.customerWhatsapp}</p>
+          <Money amount={submitted.order.total} className="text-base font-semibold" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function OrderPreviewCard({ draft, totals }: { draft: PosDraft; totals: PosTotals }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card px-4 py-4">
+      <p className="text-sm text-muted-foreground">Preview nota</p>
+      <p className="mt-1 font-display text-lg font-bold tracking-tight">
+        {draft.customer?.fullName ?? '—'}
+      </p>
+      <p className="text-sm text-muted-foreground tabular-nums">
+        {draft.customer?.whatsappNumber ?? '—'}
+      </p>
+
+      <ul className="mt-4 space-y-2 border-t border-border/70 pt-3 text-sm">
+        {draft.lines.map((line) => (
+          <li key={line.localId} className="flex items-start justify-between gap-3">
+            <span>
+              {line.serviceName}
+              <span className="mt-0.5 block text-muted-foreground tabular-nums">
+                {line.quantity} {line.pricingUnit}
+              </span>
+            </span>
+            <Money amount={Math.round(line.quantity * line.unitPrice)} className="font-medium" />
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-3 space-y-1.5 border-t border-border/70 pt-3 text-sm">
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Waktu bayar</span>
+          <span className="font-medium">{paymentTimingLabel(draft.paymentTiming)}</span>
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Item pakaian</span>
+          <span className="font-medium tabular-nums">{draft.items.length}</span>
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="text-muted-foreground">Subtotal</span>
+          <Money amount={totals.subtotal} />
+        </div>
+        {totals.discount > 0 || draft.voucherId ? (
+          <div className="flex justify-between gap-3">
+            <span className="text-muted-foreground">Diskon</span>
+            <Money
+              amount={totals.discount > 0 ? -totals.discount : 0}
+              className={cn(totals.discount > 0 && 'text-emerald-700 dark:text-emerald-300')}
+            />
+          </div>
+        ) : null}
+        {draft.voucherId && totals.voucherMessage ? (
+          <p className="rounded-xl border border-amber-500/30 bg-amber-50/80 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+            Voucher belum dapat diterapkan: {totals.voucherMessage} Kembali ke langkah Layanan untuk
+            menambah belanja atau melepas voucher.
+          </p>
+        ) : null}
+        {totals.tax > 0 ? (
+          <div className="flex justify-between gap-3">
+            <span className="text-muted-foreground">Pajak</span>
+            <Money amount={totals.tax} />
+          </div>
+        ) : null}
+        {totals.serviceFee > 0 ? (
+          <div className="flex justify-between gap-3">
+            <span className="text-muted-foreground">Biaya layanan</span>
+            <Money amount={totals.serviceFee} />
+          </div>
+        ) : null}
+        <div className="flex justify-between gap-3 pt-1">
+          <span className="font-medium">Total</span>
+          <Money amount={totals.total} className="text-base font-semibold" />
+        </div>
+        <div className="flex justify-between gap-3">
+          <span className="font-medium">Bayar sekarang</span>
+          <Money amount={totals.payableNow} className="font-semibold" />
+        </div>
+      </div>
+    </div>
+  )
+}
+
 /** Step 4: preview/submit order, then print/WA/PDF/label actions. */
 export function OrderReceiptActionsStep({
   draft,
@@ -213,22 +310,7 @@ export function OrderReceiptActionsStep({
   if (submitted && receiptData && labelData) {
     return (
       <div className={cn('flex flex-col gap-5', className)}>
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-50/70 px-4 py-4 dark:bg-emerald-950/30">
-          <p className="text-sm text-muted-foreground">Nota tersimpan</p>
-          <p className="mt-1 font-display text-xl font-bold tracking-tight tabular-nums">
-            {submitted.order.orderNumber}
-          </p>
-          <div className="mt-3 flex flex-wrap items-center gap-4">
-            <QrCodeSvg payload={submitted.order.qrCodePayload} size={96} />
-            <div className="space-y-1 text-sm">
-              <p className="font-medium">{submitted.order.customerName}</p>
-              <p className="text-muted-foreground tabular-nums">
-                {submitted.order.customerWhatsapp}
-              </p>
-              <Money amount={submitted.order.total} className="text-base font-semibold" />
-            </div>
-          </div>
-        </div>
+        <SubmittedOrderSummary submitted={submitted} />
 
         <section className="space-y-3">
           <h2 className="font-display text-base font-bold tracking-tight">1. Cetak nota</h2>
@@ -276,79 +358,7 @@ export function OrderReceiptActionsStep({
     <div className={cn('flex flex-col gap-4', className)}>
       <FormErrorAlert message={error} />
 
-      <div className="rounded-2xl border border-border bg-card px-4 py-4">
-        <p className="text-sm text-muted-foreground">Preview nota</p>
-        <p className="mt-1 font-display text-lg font-bold tracking-tight">
-          {draft.customer?.fullName ?? '—'}
-        </p>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {draft.customer?.whatsappNumber ?? '—'}
-        </p>
-
-        <ul className="mt-4 space-y-2 border-t border-border/70 pt-3 text-sm">
-          {draft.lines.map((line) => (
-            <li key={line.localId} className="flex items-start justify-between gap-3">
-              <span>
-                {line.serviceName}
-                <span className="mt-0.5 block text-muted-foreground tabular-nums">
-                  {line.quantity} {line.pricingUnit}
-                </span>
-              </span>
-              <Money amount={Math.round(line.quantity * line.unitPrice)} className="font-medium" />
-            </li>
-          ))}
-        </ul>
-
-        <div className="mt-3 space-y-1.5 border-t border-border/70 pt-3 text-sm">
-          <div className="flex justify-between gap-3">
-            <span className="text-muted-foreground">Waktu bayar</span>
-            <span className="font-medium">{paymentTimingLabel(draft.paymentTiming)}</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="text-muted-foreground">Item pakaian</span>
-            <span className="font-medium tabular-nums">{draft.items.length}</span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="text-muted-foreground">Subtotal</span>
-            <Money amount={totals.subtotal} />
-          </div>
-          {totals.discount > 0 || draft.voucherId ? (
-            <div className="flex justify-between gap-3">
-              <span className="text-muted-foreground">Diskon</span>
-              <Money
-                amount={totals.discount > 0 ? -totals.discount : 0}
-                className={cn(totals.discount > 0 && 'text-emerald-700 dark:text-emerald-300')}
-              />
-            </div>
-          ) : null}
-          {draft.voucherId && totals.voucherMessage ? (
-            <p className="rounded-xl border border-amber-500/30 bg-amber-50/80 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
-              Voucher belum dapat diterapkan: {totals.voucherMessage} Kembali ke langkah Layanan
-              untuk menambah belanja atau melepas voucher.
-            </p>
-          ) : null}
-          {totals.tax > 0 ? (
-            <div className="flex justify-between gap-3">
-              <span className="text-muted-foreground">Pajak</span>
-              <Money amount={totals.tax} />
-            </div>
-          ) : null}
-          {totals.serviceFee > 0 ? (
-            <div className="flex justify-between gap-3">
-              <span className="text-muted-foreground">Biaya layanan</span>
-              <Money amount={totals.serviceFee} />
-            </div>
-          ) : null}
-          <div className="flex justify-between gap-3 pt-1">
-            <span className="font-medium">Total</span>
-            <Money amount={totals.total} className="text-base font-semibold" />
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="font-medium">Bayar sekarang</span>
-            <Money amount={totals.payableNow} className="font-semibold" />
-          </div>
-        </div>
-      </div>
+      <OrderPreviewCard draft={draft} totals={totals} />
 
       <div className="sticky bottom-0 z-10 -mx-1 grid grid-cols-2 gap-2 border-t border-border/60 bg-background/95 px-1 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur">
         <Button

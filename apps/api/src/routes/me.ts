@@ -160,6 +160,89 @@ async function deleteAvatarObjectSafely({
   }
 }
 
+async function parseAndPrepareAvatarUpload(c: Context<ApiEnv>): Promise<
+  | {
+      ok: true
+      prepared: Awaited<ReturnType<typeof prepareAttachmentPayload>>
+    }
+  | { ok: false; response: Response }
+> {
+  let formBody: Record<string, unknown>
+  try {
+    formBody = await c.req.parseBody()
+  } catch {
+    return {
+      ok: false,
+      response: c.json(
+        errorBody('validation_error', 'Payload multipart/form-data tidak valid'),
+        400,
+      ),
+    }
+  }
+
+  const uploaded = formBody.file
+  if (!(uploaded instanceof File)) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', 'File avatar wajib diisi'), 400),
+    }
+  }
+  if (uploaded.size === 0) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', 'File avatar kosong'), 400),
+    }
+  }
+  if (uploaded.size > AVATAR_MAX_BYTES) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', 'Ukuran avatar melebihi 2 MB'), 400),
+    }
+  }
+
+  const declaredMime = uploaded.type.trim().toLowerCase()
+  if (declaredMime.length > 0 && !isAllowedAvatarMimeType(declaredMime)) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400),
+    }
+  }
+
+  const rawBytes = new Uint8Array(await uploaded.arrayBuffer())
+  const detectedMime = detectAttachmentMimeType(rawBytes)
+  if (!detectedMime || !isAllowedAvatarMimeType(detectedMime)) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400),
+    }
+  }
+
+  const rawFileName = uploaded.name.trim().split(/[/\\]/).pop()?.slice(0, 180) ?? 'avatar'
+  let prepared
+  try {
+    prepared = await prepareAttachmentPayload({
+      fileName: rawFileName,
+      bytes: rawBytes,
+      declaredMimeType: uploaded.type,
+      images: c.env?.IMAGES,
+    })
+  } catch (error) {
+    if (error instanceof AttachmentValidationError) {
+      return { ok: false, response: c.json(errorBody('validation_error', error.message), 400) }
+    }
+    throw error
+  }
+
+  if (!isImageAttachmentMimeType(prepared.mimeType) || prepared.sizeBytes > AVATAR_MAX_BYTES) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400),
+    }
+  }
+
+  return { ok: true, prepared }
+}
+
 export const meRoutes = new Hono<ApiEnv>()
 
 meRoutes.get(mePath, async (c) => {
@@ -250,54 +333,9 @@ meRoutes.post(`${mePath}/avatar`, async (c) => {
   const ctx = await resolveMeContext(c, { requireStorage: true })
   if (!ctx.ok) return ctx.response
 
-  let formBody: Record<string, unknown>
-  try {
-    formBody = await c.req.parseBody()
-  } catch {
-    return c.json(errorBody('validation_error', 'Payload multipart/form-data tidak valid'), 400)
-  }
-
-  const uploaded = formBody.file
-  if (!(uploaded instanceof File)) {
-    return c.json(errorBody('validation_error', 'File avatar wajib diisi'), 400)
-  }
-  if (uploaded.size === 0) {
-    return c.json(errorBody('validation_error', 'File avatar kosong'), 400)
-  }
-  if (uploaded.size > AVATAR_MAX_BYTES) {
-    return c.json(errorBody('validation_error', 'Ukuran avatar melebihi 2 MB'), 400)
-  }
-
-  const declaredMime = uploaded.type.trim().toLowerCase()
-  if (declaredMime.length > 0 && !isAllowedAvatarMimeType(declaredMime)) {
-    return c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400)
-  }
-
-  const rawBytes = new Uint8Array(await uploaded.arrayBuffer())
-  const detectedMime = detectAttachmentMimeType(rawBytes)
-  if (!detectedMime || !isAllowedAvatarMimeType(detectedMime)) {
-    return c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400)
-  }
-
-  const rawFileName = uploaded.name.trim().split(/[/\\]/).pop()?.slice(0, 180) ?? 'avatar'
-  let prepared
-  try {
-    prepared = await prepareAttachmentPayload({
-      fileName: rawFileName,
-      bytes: rawBytes,
-      declaredMimeType: uploaded.type,
-      images: c.env?.IMAGES,
-    })
-  } catch (error) {
-    if (error instanceof AttachmentValidationError) {
-      return c.json(errorBody('validation_error', error.message), 400)
-    }
-    throw error
-  }
-
-  if (!isImageAttachmentMimeType(prepared.mimeType) || prepared.sizeBytes > AVATAR_MAX_BYTES) {
-    return c.json(errorBody('validation_error', AVATAR_MIME_ERROR), 400)
-  }
+  const upload = await parseAndPrepareAvatarUpload(c)
+  if (!upload.ok) return upload.response
+  const { prepared } = upload
 
   const objectKey = createAvatarObjectKey({ userId: ctx.principal.user.id })
   await ctx.storage.put(objectKey, prepared.bytes, {

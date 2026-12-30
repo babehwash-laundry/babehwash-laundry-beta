@@ -50,86 +50,41 @@ function resolveDatabase(c: Context<ApiEnv>) {
   return database.db
 }
 
-/**
- * WhatsApp notification routes.
- * Mount under organization scope so `:organizationId` is available; Task 09 wires to `/api/v1`.
- * Paths mirror `POST/GET …/orders/:id/send-wa|notifications`.
- */
-export const notificationRoutes = new Hono<ApiEnv>()
-
-notificationRoutes.post('/orders/:id/send-wa', sendWaRoles, async (c) => {
+function parseOrderRouteIds(
+  c: Context<ApiEnv>,
+): { ok: true; organizationId: string; orderId: string } | { ok: false; response: Response } {
   const organizationId = c.req.param('organizationId')
   const orderId = c.req.param('id')
   if (!organizationId || !z.uuid().safeParse(organizationId).success) {
-    return c.json(errorBody('validation_error', 'organizationId: uuid tidak valid'), 400)
-  }
-  if (!z.uuid().safeParse(orderId).success) {
-    return c.json(errorBody('validation_error', 'id: uuid tidak valid'), 400)
-  }
-
-  const role = c.get('organizationRole')
-  if (!canSubmitPosOrder(role)) {
-    return c.json(errorBody('forbidden', 'Anda tidak memiliki izin mengirim nota WhatsApp'), 403)
-  }
-
-  const rawBody = await c.req.json().catch(() => ({}))
-  const parsed = SendWhatsAppBodySchema.safeParse(rawBody ?? {})
-  if (!parsed.success) {
-    return c.json(errorBody('validation_error', formatZodError(parsed.error)), 400)
-  }
-
-  const db = resolveDatabase(c)
-  if (!db) {
-    return c.json(errorBody('database_unavailable', 'DATABASE_URL belum diisi'), 503)
-  }
-
-  let receipt
-  try {
-    receipt = await findOrderReceiptContext({ db, organizationId, orderId })
-  } catch (error) {
-    if (error instanceof RepositoryError && error.code === 'not_found') {
-      return c.json(errorBody('not_found', error.message), 404)
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', 'organizationId: uuid tidak valid'), 400),
     }
-    throw error
   }
-
-  const destinationRaw = parsed.data.whatsappNumber?.trim() || receipt.customerWhatsapp
-  if (!destinationRaw) {
-    return c.json(
-      errorBody('validation_error', 'Nomor WhatsApp pelanggan tidak tersedia pada order ini'),
-      400,
-    )
-  }
-
-  let destination: string
-  try {
-    destination = normalizeWhatsAppNumber(destinationRaw)
-  } catch (error) {
-    if (error instanceof FonnteError) {
-      return c.json(errorBody(error.code, error.message), 400)
+  if (!orderId || !z.uuid().safeParse(orderId).success) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', 'id: uuid tidak valid'), 400),
     }
-    throw error
   }
+  return { ok: true, organizationId, orderId }
+}
 
-  const message =
-    parsed.data.message?.trim() ||
-    formatReceiptMessage({
-      outletName: receipt.outletName,
-      orderNumber: receipt.orderNumber,
-      customerName: receipt.customerName,
-      lines: receipt.lines,
-      total: receipt.total,
-      paidAmount: receipt.paidAmount,
-      publicToken: receipt.publicToken,
-      webOrigin: c.env?.WEB_ORIGIN,
-    })
-
+async function sendAndLogReceiptWhatsApp(input: {
+  c: Context<ApiEnv>
+  db: NonNullable<ReturnType<typeof resolveDatabase>>
+  organizationId: string
+  orderId: string
+  destination: string
+  message: string
+  payload: {
+    channel: 'whatsapp'
+    orderNumber: string
+    messagePreview: string
+  }
+}): Promise<Response> {
+  const { c, db, organizationId, orderId, destination, message, payload } = input
   const client = createFonnteClientFromEnv(c.env ?? {})
-  const payload = {
-    channel: 'whatsapp',
-    orderNumber: receipt.orderNumber,
-    messagePreview: message.slice(0, 280),
-  }
 
   try {
     const result = await sendWhatsAppMessage({ client, target: destination, message })
@@ -188,17 +143,98 @@ notificationRoutes.post('/orders/:id/send-wa', sendWaRoles, async (c) => {
     }
     throw error
   }
+}
+
+/**
+ * WhatsApp notification routes.
+ * Mount under organization scope so `:organizationId` is available; Task 09 wires to `/api/v1`.
+ * Paths mirror `POST/GET …/orders/:id/send-wa|notifications`.
+ */
+export const notificationRoutes = new Hono<ApiEnv>()
+
+notificationRoutes.post('/orders/:id/send-wa', sendWaRoles, async (c) => {
+  const ids = parseOrderRouteIds(c)
+  if (!ids.ok) return ids.response
+  const { organizationId, orderId } = ids
+
+  const role = c.get('organizationRole')
+  if (!canSubmitPosOrder(role)) {
+    return c.json(errorBody('forbidden', 'Anda tidak memiliki izin mengirim nota WhatsApp'), 403)
+  }
+
+  const rawBody = await c.req.json().catch(() => ({}))
+  const parsed = SendWhatsAppBodySchema.safeParse(rawBody ?? {})
+  if (!parsed.success) {
+    return c.json(errorBody('validation_error', formatZodError(parsed.error)), 400)
+  }
+
+  const db = resolveDatabase(c)
+  if (!db) {
+    return c.json(errorBody('database_unavailable', 'DATABASE_URL belum diisi'), 503)
+  }
+
+  let receipt
+  try {
+    receipt = await findOrderReceiptContext({ db, organizationId, orderId })
+  } catch (error) {
+    if (error instanceof RepositoryError && error.code === 'not_found') {
+      return c.json(errorBody('not_found', error.message), 404)
+    }
+    throw error
+  }
+
+  const destinationRaw = parsed.data.whatsappNumber?.trim() || receipt.customerWhatsapp
+  if (!destinationRaw) {
+    return c.json(
+      errorBody('validation_error', 'Nomor WhatsApp pelanggan tidak tersedia pada order ini'),
+      400,
+    )
+  }
+
+  let destination: string
+  try {
+    destination = normalizeWhatsAppNumber(destinationRaw)
+  } catch (error) {
+    if (error instanceof FonnteError) {
+      return c.json(errorBody(error.code, error.message), 400)
+    }
+    throw error
+  }
+
+  const message =
+    parsed.data.message?.trim() ||
+    formatReceiptMessage({
+      outletName: receipt.outletName,
+      orderNumber: receipt.orderNumber,
+      customerName: receipt.customerName,
+      lines: receipt.lines,
+      total: receipt.total,
+      paidAmount: receipt.paidAmount,
+      publicToken: receipt.publicToken,
+      webOrigin: c.env?.WEB_ORIGIN,
+    })
+
+  const payload = {
+    channel: 'whatsapp' as const,
+    orderNumber: receipt.orderNumber,
+    messagePreview: message.slice(0, 280),
+  }
+
+  return sendAndLogReceiptWhatsApp({
+    c,
+    db,
+    organizationId,
+    orderId,
+    destination,
+    message,
+    payload,
+  })
 })
 
 notificationRoutes.get('/orders/:id/notifications', readNotificationRoles, async (c) => {
-  const organizationId = c.req.param('organizationId')
-  const orderId = c.req.param('id')
-  if (!organizationId || !z.uuid().safeParse(organizationId).success) {
-    return c.json(errorBody('validation_error', 'organizationId: uuid tidak valid'), 400)
-  }
-  if (!z.uuid().safeParse(orderId).success) {
-    return c.json(errorBody('validation_error', 'id: uuid tidak valid'), 400)
-  }
+  const ids = parseOrderRouteIds(c)
+  if (!ids.ok) return ids.response
+  const { organizationId, orderId } = ids
 
   const db = resolveDatabase(c)
   if (!db) {

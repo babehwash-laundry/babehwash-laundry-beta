@@ -87,6 +87,267 @@ function validateOrgNameInput(value: string): string | undefined {
   return parsed.error.issues[0]?.message ?? 'Masukkan nama organisasi'
 }
 
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
+
+function PendingInvitationsList({
+  isPending,
+  isError,
+  error,
+  userEmail,
+  invitations,
+  acceptingInvitationId,
+  isBusy,
+  onRetry,
+  onAccept,
+}: {
+  isPending: boolean
+  isError: boolean
+  error: unknown
+  userEmail: string | null
+  invitations: InvitationSummary[]
+  acceptingInvitationId: string | null
+  isBusy: boolean
+  onRetry: () => void
+  onAccept: (invitation: InvitationSummary) => void
+}) {
+  if (isPending) {
+    return (
+      <div
+        role="status"
+        aria-label="Memuat daftar undangan"
+        aria-busy="true"
+        className="space-y-2.5"
+      >
+        <Skeleton className="h-18 w-full rounded-xl" />
+        <Skeleton className="h-18 w-full rounded-xl" />
+      </div>
+    )
+  }
+
+  if (isError) {
+    return (
+      <div
+        role="alert"
+        className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p className="font-medium">{errorMessage(error, 'Gagal memuat undangan.')}</p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="min-h-11 shrink-0 border-destructive/30 bg-card text-destructive hover:bg-card"
+          onClick={onRetry}
+        >
+          <RefreshCwIcon className="size-4" aria-hidden="true" />
+          Coba lagi
+        </Button>
+      </div>
+    )
+  }
+
+  if (invitations.length === 0) {
+    return (
+      <div className="rounded-xl border border-dashed border-border/80 bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
+        Belum ada undangan tertunda untuk {userEmail ?? 'email ini'}.
+      </div>
+    )
+  }
+
+  return (
+    <ul className="space-y-2.5">
+      {invitations.map((invitation) => {
+        const isAccepting = acceptingInvitationId === invitation.id
+        return (
+          <li
+            key={invitation.id}
+            className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="truncate text-sm font-semibold text-foreground">
+                  {invitation.organizationName}
+                </p>
+                <Badge variant="muted">{roleLabel(invitation.role)}</Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">
+                {invitation.invitedByName
+                  ? `Dari ${invitation.invitedByName} · Berlaku s.d. ${formatShortDate(invitation.expiresAt)}`
+                  : `Berlaku s.d. ${formatShortDate(invitation.expiresAt)}`}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="secondary"
+              loading={isAccepting}
+              disabled={isBusy && !isAccepting}
+              className="w-full shrink-0 sm:w-auto"
+              onClick={() => onAccept(invitation)}
+            >
+              {isAccepting ? 'Bergabung...' : 'Terima'}
+            </Button>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function ExistingMembershipsCard({
+  memberships,
+  switchingOrgId,
+  isBusy,
+  onSwitch,
+}: {
+  memberships: MeResponseDTO['memberships']
+  switchingOrgId: string | null
+  isBusy: boolean
+  onSwitch: (organizationId: string) => void
+}) {
+  if (memberships.length === 0) return null
+
+  return (
+    <Card className="p-5 sm:p-6">
+      <div className="space-y-3">
+        <h2 className="font-display text-base font-bold tracking-[-0.015em] text-foreground">
+          Pilih organisasi Anda
+        </h2>
+        <div className="flex flex-wrap gap-2.5">
+          {memberships.map((membership) => {
+            const isSwitching = switchingOrgId === membership.organizationId
+            return (
+              <Button
+                key={membership.organizationId}
+                type="button"
+                variant="outline"
+                loading={isSwitching}
+                disabled={isBusy && !isSwitching}
+                onClick={() => onSwitch(membership.organizationId)}
+              >
+                <span>{membership.organizationName}</span>
+                <Badge variant="muted">{roleLabel(membership.role)}</Badge>
+              </Button>
+            )
+          })}
+        </div>
+      </div>
+    </Card>
+  )
+}
+
+function OrganizationOnboardingHeader({
+  standalone,
+  userEmail,
+  signingOut,
+  isBusy,
+  onSignOut,
+}: {
+  standalone: boolean
+  userEmail: string | null
+  signingOut: boolean
+  isBusy: boolean
+  onSignOut: () => void
+}) {
+  return (
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="min-w-0 space-y-1">
+        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
+          Mulai dengan organisasi
+        </h1>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Buat organisasi baru sebagai pemilik atau bergabung lewat undangan tim.
+        </p>
+        {!standalone && userEmail ? (
+          <p className="text-sm text-muted-foreground">
+            Masuk sebagai <span className="font-medium text-foreground">{userEmail}</span>
+          </p>
+        ) : null}
+      </div>
+      {standalone ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          loading={signingOut}
+          disabled={isBusy && !signingOut}
+          className="w-full shrink-0 sm:w-auto"
+          onClick={onSignOut}
+        >
+          <LogOutIcon className="size-4" aria-hidden="true" />
+          Keluar
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function CreateOrganizationCard({
+  orgInputId,
+  orgName,
+  orgNameError,
+  createFormError,
+  creatingOrg,
+  isBusy,
+  onSubmit,
+  onOrgNameChange,
+  onOrgNameBlur,
+}: {
+  orgInputId: string
+  orgName: string
+  orgNameError: string | undefined
+  createFormError: string | null
+  creatingOrg: boolean
+  isBusy: boolean
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+  onOrgNameChange: (value: string) => void
+  onOrgNameBlur: () => void
+}) {
+  return (
+    <Card className="flex flex-col p-6 sm:p-7">
+      <div className="mb-4 flex size-11 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
+        <Building2Icon aria-hidden="true" className="size-5" />
+      </div>
+      <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-foreground">
+        Buat organisasi baru
+      </h2>
+      <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+        Untuk pemilik usaha yang ingin mengelola outlet, layanan, dan anggota tim.
+      </p>
+
+      <form noValidate className="mt-5 flex flex-1 flex-col gap-4" onSubmit={onSubmit}>
+        <FormErrorAlert message={createFormError} />
+        <FormField label="Nama organisasi" htmlFor={orgInputId} required error={orgNameError}>
+          <Input
+            id={orgInputId}
+            name="organizationName"
+            value={orgName}
+            placeholder="Mis. Babehwash Laundry Pusat"
+            maxLength={120}
+            required
+            disabled={isBusy}
+            onBlur={onOrgNameBlur}
+            onChange={(event) => onOrgNameChange(event.target.value)}
+          />
+        </FormField>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          Anda akan langsung menjadi Owner dan bisa menambah outlet serta anggota tim setelah ini.
+        </p>
+        <div className="mt-auto pt-2">
+          <Button
+            type="submit"
+            variant="default"
+            loading={creatingOrg}
+            disabled={isBusy && !creatingOrg}
+            className="w-full sm:w-auto"
+          >
+            {creatingOrg ? 'Membuat organisasi...' : 'Buat organisasi'}
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
 /** 2-path onboarding view shown when the signed-in user has no active organization. */
 export function NoOrganizationAccess({
   me: meProp,
@@ -163,7 +424,7 @@ export function NoOrganizationAccess({
       toast.success(`Organisasi ${created.organization.name} siap digunakan.`)
       await navigate({ to: '/', replace: true })
     } catch (err) {
-      setCreateFormError(err instanceof Error ? err.message : 'Gagal membuat organisasi.')
+      setCreateFormError(errorMessage(err, 'Gagal membuat organisasi.'))
     } finally {
       setCreatingOrg(false)
     }
@@ -182,7 +443,7 @@ export function NoOrganizationAccess({
       toast.success(`Berhasil bergabung ke ${accepted.invitation.organizationName}.`)
       await navigate({ to: '/', replace: true })
     } catch (err) {
-      setInviteFormError(err instanceof Error ? err.message : 'Gagal menerima undangan.')
+      setInviteFormError(errorMessage(err, 'Gagal menerima undangan.'))
     } finally {
       setAcceptingInvitationId(null)
     }
@@ -210,7 +471,7 @@ export function NoOrganizationAccess({
       toast.success(`Berhasil bergabung ke ${accepted.invitation.organizationName}.`)
       await navigate({ to: '/', replace: true })
     } catch (err) {
-      setInviteFormError(err instanceof Error ? err.message : 'Gagal memproses kode undangan.')
+      setInviteFormError(errorMessage(err, 'Gagal memproses kode undangan.'))
     } finally {
       setAcceptingByToken(false)
     }
@@ -228,211 +489,50 @@ export function NoOrganizationAccess({
       toast.success('Organisasi aktif berhasil dipilih.')
       await navigate({ to: '/', replace: true })
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal mengaktifkan organisasi.')
+      toast.error(errorMessage(err, 'Gagal mengaktifkan organisasi.'))
     } finally {
       setSwitchingOrgId(null)
     }
   }
 
-  let invitationsContent: ReactNode
-  if (invitationsQuery.isPending) {
-    invitationsContent = (
-      <div
-        role="status"
-        aria-label="Memuat daftar undangan"
-        aria-busy="true"
-        className="space-y-2.5"
-      >
-        <Skeleton className="h-18 w-full rounded-xl" />
-        <Skeleton className="h-18 w-full rounded-xl" />
-      </div>
-    )
-  } else if (invitationsQuery.isError) {
-    invitationsContent = (
-      <div
-        role="alert"
-        className="flex flex-col gap-3 rounded-xl border border-destructive/30 bg-destructive-soft p-4 text-sm text-destructive sm:flex-row sm:items-center sm:justify-between"
-      >
-        <p className="font-medium">
-          {invitationsQuery.error instanceof Error
-            ? invitationsQuery.error.message
-            : 'Gagal memuat undangan.'}
-        </p>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="min-h-11 shrink-0 border-destructive/30 bg-card text-destructive hover:bg-card"
-          onClick={() => void invitationsQuery.refetch()}
-        >
-          <RefreshCwIcon className="size-4" aria-hidden="true" />
-          Coba lagi
-        </Button>
-      </div>
-    )
-  } else if (pendingInvitations.length === 0) {
-    invitationsContent = (
-      <div className="rounded-xl border border-dashed border-border/80 bg-muted/30 px-4 py-3.5 text-sm text-muted-foreground">
-        Belum ada undangan tertunda untuk {userEmail ?? 'email ini'}.
-      </div>
-    )
-  } else {
-    invitationsContent = (
-      <ul className="space-y-2.5">
-        {pendingInvitations.map((invitation) => {
-          const isAccepting = acceptingInvitationId === invitation.id
-          return (
-            <li
-              key={invitation.id}
-              className="flex flex-col gap-3 rounded-xl border border-border bg-background p-3.5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="min-w-0 space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <p className="truncate text-sm font-semibold text-foreground">
-                    {invitation.organizationName}
-                  </p>
-                  <Badge variant="muted">{roleLabel(invitation.role)}</Badge>
-                </div>
-                <p className="text-sm text-muted-foreground">
-                  {invitation.invitedByName
-                    ? `Dari ${invitation.invitedByName} · Berlaku s.d. ${formatShortDate(invitation.expiresAt)}`
-                    : `Berlaku s.d. ${formatShortDate(invitation.expiresAt)}`}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                loading={isAccepting}
-                disabled={isBusy && !isAccepting}
-                className="w-full shrink-0 sm:w-auto"
-                onClick={() => void handleAcceptById(invitation)}
-              >
-                {isAccepting ? 'Bergabung...' : 'Terima'}
-              </Button>
-            </li>
-          )
-        })}
-      </ul>
-    )
-  }
-
   return (
     <div className={standalone ? 'space-y-6' : 'mx-auto max-w-4xl space-y-6 py-4 sm:py-8'}>
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="min-w-0 space-y-1">
-          <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
-            Mulai dengan organisasi
-          </h1>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Buat organisasi baru sebagai pemilik atau bergabung lewat undangan tim.
-          </p>
-          {!standalone && userEmail ? (
-            <p className="text-sm text-muted-foreground">
-              Masuk sebagai <span className="font-medium text-foreground">{userEmail}</span>
-            </p>
-          ) : null}
-        </div>
-        {standalone ? null : (
-          <Button
-            type="button"
-            variant="outline"
-            loading={signingOut}
-            disabled={isBusy && !signingOut}
-            className="w-full shrink-0 sm:w-auto"
-            onClick={() => void signOutFromOrganization()}
-          >
-            <LogOutIcon className="size-4" aria-hidden="true" />
-            Keluar
-          </Button>
-        )}
-      </div>
+      <OrganizationOnboardingHeader
+        standalone={standalone}
+        userEmail={userEmail}
+        signingOut={signingOut}
+        isBusy={isBusy}
+        onSignOut={() => void signOutFromOrganization()}
+      />
 
-      {existingMemberships.length > 0 ? (
-        <Card className="p-5 sm:p-6">
-          <div className="space-y-3">
-            <h2 className="font-display text-base font-bold tracking-[-0.015em] text-foreground">
-              Pilih organisasi Anda
-            </h2>
-            <div className="flex flex-wrap gap-2.5">
-              {existingMemberships.map((membership) => {
-                const isSwitching = switchingOrgId === membership.organizationId
-                return (
-                  <Button
-                    key={membership.organizationId}
-                    type="button"
-                    variant="outline"
-                    loading={isSwitching}
-                    disabled={isBusy && !isSwitching}
-                    onClick={() => void handleSwitchExistingOrg(membership.organizationId)}
-                  >
-                    <span>{membership.organizationName}</span>
-                    <Badge variant="muted">{roleLabel(membership.role)}</Badge>
-                  </Button>
-                )
-              })}
-            </div>
-          </div>
-        </Card>
-      ) : null}
+      <ExistingMembershipsCard
+        memberships={existingMemberships}
+        switchingOrgId={switchingOrgId}
+        isBusy={isBusy}
+        onSwitch={(organizationId) => void handleSwitchExistingOrg(organizationId)}
+      />
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <Card className="flex flex-col p-6 sm:p-7">
-          <div className="mb-4 flex size-11 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
-            <Building2Icon aria-hidden="true" className="size-5" />
-          </div>
-          <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-foreground">
-            Buat organisasi baru
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-            Untuk pemilik usaha yang ingin mengelola outlet, layanan, dan anggota tim.
-          </p>
-
-          <form
-            noValidate
-            className="mt-5 flex flex-1 flex-col gap-4"
-            onSubmit={(event) => void handleCreateOrganization(event)}
-          >
-            <FormErrorAlert message={createFormError} />
-            <FormField label="Nama organisasi" htmlFor={orgInputId} required error={orgNameError}>
-              <Input
-                id={orgInputId}
-                name="organizationName"
-                value={orgName}
-                placeholder="Mis. Babehwash Laundry Pusat"
-                maxLength={120}
-                required
-                disabled={isBusy}
-                onBlur={() => {
-                  if (orgName.trim().length > 0 || orgNameError) {
-                    setOrgNameError(validateOrgNameInput(orgName))
-                  }
-                }}
-                onChange={(event) => {
-                  const next = event.target.value
-                  setOrgName(next)
-                  if (orgNameError) {
-                    setOrgNameError(validateOrgNameInput(next))
-                  }
-                }}
-              />
-            </FormField>
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Anda akan langsung menjadi Owner dan bisa menambah outlet serta anggota tim setelah
-              ini.
-            </p>
-            <div className="mt-auto pt-2">
-              <Button
-                type="submit"
-                variant="default"
-                loading={creatingOrg}
-                disabled={isBusy && !creatingOrg}
-                className="w-full sm:w-auto"
-              >
-                {creatingOrg ? 'Membuat organisasi...' : 'Buat organisasi'}
-              </Button>
-            </div>
-          </form>
-        </Card>
+        <CreateOrganizationCard
+          orgInputId={orgInputId}
+          orgName={orgName}
+          orgNameError={orgNameError}
+          createFormError={createFormError}
+          creatingOrg={creatingOrg}
+          isBusy={isBusy}
+          onSubmit={(event) => void handleCreateOrganization(event)}
+          onOrgNameBlur={() => {
+            if (orgName.trim().length > 0 || orgNameError) {
+              setOrgNameError(validateOrgNameInput(orgName))
+            }
+          }}
+          onOrgNameChange={(next) => {
+            setOrgName(next)
+            if (orgNameError) {
+              setOrgNameError(validateOrgNameInput(next))
+            }
+          }}
+        />
 
         <Card className="flex flex-col p-6 sm:p-7">
           <div className="mb-4 flex size-11 items-center justify-center rounded-full bg-secondary text-secondary-foreground">
@@ -465,7 +565,17 @@ export function NoOrganizationAccess({
                   Periksa lagi
                 </Button>
               </div>
-              {invitationsContent}
+              <PendingInvitationsList
+                isPending={invitationsQuery.isPending}
+                isError={invitationsQuery.isError}
+                error={invitationsQuery.error}
+                userEmail={userEmail}
+                invitations={pendingInvitations}
+                acceptingInvitationId={acceptingInvitationId}
+                isBusy={isBusy}
+                onRetry={() => void invitationsQuery.refetch()}
+                onAccept={(invitation) => void handleAcceptById(invitation)}
+              />
             </div>
 
             <Separator />

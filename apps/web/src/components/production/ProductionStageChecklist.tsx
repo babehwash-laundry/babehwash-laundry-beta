@@ -22,6 +22,74 @@ export type ProductionStageChecklistProps = {
   className?: string
 }
 
+function stageMeta(done: boolean, isNext: boolean, log: ProductionStageLogDTO | undefined): string {
+  if (done) {
+    return [
+      log?.completedByName?.trim() || 'Pegawai',
+      log?.completedAt ? formatProductionTimestamp(log.completedAt) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
+  return isNext ? 'Tahap berikutnya' : 'Menunggu'
+}
+
+function StageChecklistItem({
+  stage,
+  index,
+  done,
+  isNext,
+  log,
+  rackCode,
+}: {
+  stage: ProductionStageDTO
+  index: number
+  done: boolean
+  isNext: boolean
+  log: ProductionStageLogDTO | undefined
+  rackCode: string | null
+}) {
+  const meta = stageMeta(done, isNext, log)
+
+  return (
+    <li
+      className={cn(
+        'flex min-h-14 items-start gap-3 rounded-2xl border border-border/80 bg-card px-3.5 py-3',
+        isNext && 'border-primary/40 bg-accent/40',
+        done && 'bg-muted/40',
+      )}
+    >
+      <span
+        className={cn(
+          'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
+          done
+            ? 'bg-income-soft text-income'
+            : isNext
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-muted text-muted-foreground',
+        )}
+        aria-hidden="true"
+      >
+        {done ? (
+          <CheckIcon className="size-4" />
+        ) : (
+          <CircleIcon className={cn('size-3.5', isNext ? 'fill-current' : '')} />
+        )}
+      </span>
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p className="text-sm font-medium text-foreground">
+          <span className="mr-2 text-muted-foreground tabular-nums">{index + 1}.</span>
+          {PRODUCTION_STAGE_LABEL[stage]}
+        </p>
+        <p className="text-sm text-muted-foreground">{meta}</p>
+        {done && stage === 'rak_penyimpanan' && (log?.rackCode || rackCode) ? (
+          <p className="text-sm text-muted-foreground">Rak {log?.rackCode ?? rackCode}</p>
+        ) : null}
+      </div>
+    </li>
+  )
+}
+
 /** Dynamic workflow checklist with employee + timestamp meta and rack input. */
 export function ProductionStageChecklist({
   orderId,
@@ -69,60 +137,17 @@ export function ProductionStageChecklist({
   return (
     <div className={cn('space-y-4', className)}>
       <ol className="space-y-2">
-        {requiredStages.map((stage, index) => {
-          const done = completedSet.has(stage)
-          const isNext = stage === nextStage
-          const log = logByStage.get(stage)
-          const meta = done
-            ? [
-                log?.completedByName?.trim() || 'Pegawai',
-                log?.completedAt ? formatProductionTimestamp(log.completedAt) : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')
-            : isNext
-              ? 'Tahap berikutnya'
-              : 'Menunggu'
-
-          return (
-            <li
-              key={stage}
-              className={cn(
-                'flex min-h-14 items-start gap-3 rounded-2xl border border-border/80 bg-card px-3.5 py-3',
-                isNext && 'border-primary/40 bg-accent/40',
-                done && 'bg-muted/40',
-              )}
-            >
-              <span
-                className={cn(
-                  'mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full',
-                  done
-                    ? 'bg-income-soft text-income'
-                    : isNext
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-muted text-muted-foreground',
-                )}
-                aria-hidden="true"
-              >
-                {done ? (
-                  <CheckIcon className="size-4" />
-                ) : (
-                  <CircleIcon className={cn('size-3.5', isNext ? 'fill-current' : '')} />
-                )}
-              </span>
-              <div className="min-w-0 flex-1 space-y-0.5">
-                <p className="text-sm font-medium text-foreground">
-                  <span className="mr-2 text-muted-foreground tabular-nums">{index + 1}.</span>
-                  {PRODUCTION_STAGE_LABEL[stage]}
-                </p>
-                <p className="text-sm text-muted-foreground">{meta}</p>
-                {done && stage === 'rak_penyimpanan' && (log?.rackCode || rackCode) ? (
-                  <p className="text-sm text-muted-foreground">Rak {log?.rackCode ?? rackCode}</p>
-                ) : null}
-              </div>
-            </li>
-          )
-        })}
+        {requiredStages.map((stage, index) => (
+          <StageChecklistItem
+            key={stage}
+            stage={stage}
+            index={index}
+            done={completedSet.has(stage)}
+            isNext={stage === nextStage}
+            log={logByStage.get(stage)}
+            rackCode={rackCode}
+          />
+        ))}
       </ol>
 
       {nextStage ? (

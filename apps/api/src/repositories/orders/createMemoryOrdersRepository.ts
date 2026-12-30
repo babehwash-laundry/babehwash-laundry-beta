@@ -208,96 +208,156 @@ export function createMemoryOrdersRepository(seed: {
     }
   }
 
+  function resolveOrderReferences(organizationId: string, input: CreateOrderInputDTO) {
+    const outlet = outletMap.get(input.outletId)
+    if (!outlet || outlet.organizationId !== organizationId) {
+      throw new DomainError('not_found', 'Outlet tidak ditemukan')
+    }
+    const customer = customerMap.get(input.customerId)
+    if (!customer || customer.organizationId !== organizationId) {
+      throw new DomainError('not_found', 'Pelanggan tidak ditemukan')
+    }
+
+    const perfume = input.perfumeId ? perfumeMap.get(input.perfumeId) : null
+    if (input.perfumeId && (!perfume || perfume.organizationId !== organizationId)) {
+      throw new DomainError('not_found', 'Parfum tidak ditemukan')
+    }
+    if (perfume && perfume.isActive === false) {
+      throw new DomainError('validation_error', 'Parfum tidak aktif')
+    }
+
+    const voucher = input.voucherId ? voucherMap.get(input.voucherId) : null
+    if (input.voucherId && (!voucher || voucher.organizationId !== organizationId)) {
+      throw new DomainError('not_found', 'Voucher tidak ditemukan')
+    }
+
+    return { outlet, customer, perfume, voucher }
+  }
+
+  function buildOrderLines(
+    organizationId: string,
+    lineInputs: CreateOrderInputDTO['lines'],
+  ): OrderLineDTO[] {
+    return lineInputs.map((lineInput) => {
+      const service = serviceMap.get(lineInput.serviceId)
+      if (!service || service.organizationId !== organizationId || service.isActive === false) {
+        throw new DomainError('validation_error', 'Layanan tidak valid')
+      }
+      const unitPrice = service.unitPrice
+      const lineId = crypto.randomUUID()
+      const items: OrderItemDTO[] = (lineInput.items ?? []).map((itemInput) => ({
+        id: crypto.randomUUID(),
+        orderLineId: lineId,
+        itemCatalogId: itemInput.itemCatalogId ?? null,
+        name: itemInput.name.trim(),
+        sku: itemInput.sku?.trim() || null,
+        photoObjectKey: null,
+        notes: itemInput.notes?.trim() || null,
+      }))
+
+      return {
+        id: lineId,
+        orderId: '',
+        serviceId: service.id,
+        serviceName: service.name,
+        pricingUnit: service.pricingUnit,
+        quantity: lineInput.quantity,
+        unitPrice,
+        lineTotal: lineTotalOf(lineInput.quantity, unitPrice),
+        workflowSteps: service.workflowSteps,
+        items,
+      }
+    })
+  }
+
+  function computeTotals(params: {
+    lines: OrderLineDTO[]
+    perfume: MemoryPerfumeSeed | null | undefined
+    voucher: MemoryVoucherSeed | null | undefined
+    outlet: MemoryOutletSeed
+  }) {
+    return calculateOrderTotals({
+      lines: params.lines,
+      perfumeExtraPrice: params.perfume?.extraPrice ?? 0,
+      voucher: params.voucher
+        ? {
+            voucherType: params.voucher.voucherType,
+            value: params.voucher.value,
+            minOrderAmount: params.voucher.minOrderAmount ?? null,
+            maxDiscountAmount: params.voucher.maxDiscountAmount ?? null,
+            validFrom: params.voucher.validFrom ?? null,
+            validTo: params.voucher.validTo ?? null,
+            isActive: params.voucher.isActive ?? true,
+          }
+        : null,
+      taxRateBps: params.outlet.taxRateBps,
+      serviceFee: params.outlet.serviceFee,
+    })
+  }
+
+  function resolveActivePaymentMethod(
+    organizationId: string,
+    paymentMethodId: string,
+  ): MemoryPaymentMethodSeed {
+    const method = paymentMap.get(paymentMethodId)
+    if (!method || method.organizationId !== organizationId || method.isActive === false) {
+      throw new DomainError('validation_error', 'Metode pembayaran tidak valid')
+    }
+    return method
+  }
+
+  function assignOrderIdentifiers(orderId: string, orderNumber: string, lines: OrderLineDTO[]) {
+    for (const [lineIndex, line] of lines.entries()) {
+      line.orderId = orderId
+      for (const [itemIndex, item] of line.items.entries()) {
+        if (!item.sku) {
+          item.sku = buildItemSku({ orderNumber, lineIndex, itemIndex })
+        }
+      }
+    }
+  }
+
+  function buildInitialPayments(params: {
+    orderId: string
+    paymentMethod: MemoryPaymentMethodSeed | null
+    payment: CreateOrderInputDTO['initialPayment']
+    paidAt: string
+  }): OrderPaymentDTO[] {
+    if (!params.payment || !params.paymentMethod) return []
+    return [
+      {
+        id: crypto.randomUUID(),
+        orderId: params.orderId,
+        paymentMethodId: params.paymentMethod.id,
+        paymentMethodName: params.paymentMethod.name,
+        amount: params.payment.amount,
+        paidAt: params.paidAt,
+        note: params.payment.note?.trim() || null,
+        createdBy: null,
+      },
+    ]
+  }
+
   return {
     _orders: orderMap,
     _movements: movements,
     _inventory: inventoryMap,
 
     async createOrder(organizationId, input: CreateOrderInputDTO) {
-      const outlet = outletMap.get(input.outletId)
-      if (!outlet || outlet.organizationId !== organizationId) {
-        throw new DomainError('not_found', 'Outlet tidak ditemukan')
-      }
-      const customer = customerMap.get(input.customerId)
-      if (!customer || customer.organizationId !== organizationId) {
-        throw new DomainError('not_found', 'Pelanggan tidak ditemukan')
-      }
+      const { outlet, customer, perfume, voucher } = resolveOrderReferences(organizationId, input)
+      const lines = buildOrderLines(organizationId, input.lines)
+      const totals = computeTotals({ lines, perfume, voucher, outlet })
 
-      const perfume = input.perfumeId ? perfumeMap.get(input.perfumeId) : null
-      if (input.perfumeId && (!perfume || perfume.organizationId !== organizationId)) {
-        throw new DomainError('not_found', 'Parfum tidak ditemukan')
-      }
-      if (perfume && perfume.isActive === false) {
-        throw new DomainError('validation_error', 'Parfum tidak aktif')
-      }
-
-      const voucher = input.voucherId ? voucherMap.get(input.voucherId) : null
-      if (input.voucherId && (!voucher || voucher.organizationId !== organizationId)) {
-        throw new DomainError('not_found', 'Voucher tidak ditemukan')
-      }
-
-      const lines: OrderLineDTO[] = input.lines.map((lineInput) => {
-        const service = serviceMap.get(lineInput.serviceId)
-        if (!service || service.organizationId !== organizationId || service.isActive === false) {
-          throw new DomainError('validation_error', 'Layanan tidak valid')
-        }
-        const unitPrice = service.unitPrice
-        const lineId = crypto.randomUUID()
-        const items: OrderItemDTO[] = (lineInput.items ?? []).map((itemInput) => ({
-          id: crypto.randomUUID(),
-          orderLineId: lineId,
-          itemCatalogId: itemInput.itemCatalogId ?? null,
-          name: itemInput.name.trim(),
-          sku: itemInput.sku?.trim() || null,
-          photoObjectKey: null,
-          notes: itemInput.notes?.trim() || null,
-        }))
-
-        return {
-          id: lineId,
-          orderId: '',
-          serviceId: service.id,
-          serviceName: service.name,
-          pricingUnit: service.pricingUnit,
-          quantity: lineInput.quantity,
-          unitPrice,
-          lineTotal: lineTotalOf(lineInput.quantity, unitPrice),
-          workflowSteps: service.workflowSteps,
-          items,
-        }
-      })
-
-      const totals = calculateOrderTotals({
-        lines,
-        perfumeExtraPrice: perfume?.extraPrice ?? 0,
-        voucher: voucher
-          ? {
-              voucherType: voucher.voucherType,
-              value: voucher.value,
-              minOrderAmount: voucher.minOrderAmount ?? null,
-              maxDiscountAmount: voucher.maxDiscountAmount ?? null,
-              validFrom: voucher.validFrom ?? null,
-              validTo: voucher.validTo ?? null,
-              isActive: voucher.isActive ?? true,
-            }
-          : null,
-        taxRateBps: outlet.taxRateBps,
-        serviceFee: outlet.serviceFee,
-      })
-
-      const initialAmount = input.initialPayment?.amount
+      const initialPayment = input.initialPayment
       assertInitialPayment({
         paymentTiming: input.paymentTiming,
         total: totals.total,
-        initialAmount,
+        initialAmount: initialPayment?.amount,
       })
 
-      if (input.initialPayment) {
-        const method = paymentMap.get(input.initialPayment.paymentMethodId)
-        if (!method || method.organizationId !== organizationId || method.isActive === false) {
-          throw new DomainError('validation_error', 'Metode pembayaran tidak valid')
-        }
-      }
+      const paymentMethod = initialPayment
+        ? resolveActivePaymentMethod(organizationId, initialPayment.paymentMethodId)
+        : null
 
       const orderNumber = generateOrderNumber({
         outletCode: outlet.code,
@@ -306,31 +366,15 @@ export function createMemoryOrdersRepository(seed: {
       const orderId = crypto.randomUUID()
       const publicToken = generatePublicToken()
       const now = new Date().toISOString()
-      const paidAmount = input.initialPayment?.amount ?? 0
+      const paidAmount = initialPayment?.amount ?? 0
 
-      for (const [lineIndex, line] of lines.entries()) {
-        line.orderId = orderId
-        for (const [itemIndex, item] of line.items.entries()) {
-          if (!item.sku) {
-            item.sku = buildItemSku({ orderNumber, lineIndex, itemIndex })
-          }
-        }
-      }
-
-      const payments: OrderPaymentDTO[] = []
-      if (input.initialPayment) {
-        const method = paymentMap.get(input.initialPayment.paymentMethodId)!
-        payments.push({
-          id: crypto.randomUUID(),
-          orderId,
-          paymentMethodId: method.id,
-          paymentMethodName: method.name,
-          amount: input.initialPayment.amount,
-          paidAt: now,
-          note: input.initialPayment.note?.trim() || null,
-          createdBy: null,
-        })
-      }
+      assignOrderIdentifiers(orderId, orderNumber, lines)
+      const payments = buildInitialPayments({
+        orderId,
+        paymentMethod,
+        payment: initialPayment,
+        paidAt: now,
+      })
 
       const detail: MemoryOrderRecord = {
         id: orderId,

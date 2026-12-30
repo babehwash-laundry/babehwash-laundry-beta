@@ -268,93 +268,233 @@ async function reverseInventoryForOrder(input: {
   }
 }
 
+type PricedOrderLine = {
+  serviceId: string
+  serviceName: string
+  pricingUnit: 'kg' | 'piece' | 'flat'
+  quantity: number
+  unitPrice: number
+  lineTotal: number
+  workflowSteps: string[]
+  items: CreateOrderInputDTO['lines'][number]['items']
+}
+
+async function loadOrderReferences(
+  tx: DbExecutor,
+  organizationId: string,
+  input: CreateOrderInputDTO,
+) {
+  const outlet = await tx.query.outlets.findFirst({
+    where: and(
+      eq(outlets.id, input.outletId),
+      eq(outlets.organizationId, organizationId),
+      isNull(outlets.deletedAt),
+    ),
+  })
+  if (!outlet) throw new DomainError('not_found', 'Outlet tidak ditemukan')
+
+  const customer = await tx.query.customers.findFirst({
+    where: and(
+      eq(customers.id, input.customerId),
+      eq(customers.organizationId, organizationId),
+      isNull(customers.deletedAt),
+    ),
+  })
+  if (!customer) throw new DomainError('not_found', 'Pelanggan tidak ditemukan')
+
+  const perfume = input.perfumeId
+    ? await tx.query.perfumes.findFirst({
+        where: and(
+          eq(perfumes.id, input.perfumeId),
+          eq(perfumes.organizationId, organizationId),
+          isNull(perfumes.deletedAt),
+        ),
+      })
+    : null
+  if (input.perfumeId && !perfume) {
+    throw new DomainError('not_found', 'Parfum tidak ditemukan')
+  }
+  if (perfume && !perfume.isActive) {
+    throw new DomainError('validation_error', 'Parfum tidak aktif')
+  }
+
+  const voucher = input.voucherId
+    ? await tx.query.vouchers.findFirst({
+        where: and(
+          eq(vouchers.id, input.voucherId),
+          eq(vouchers.organizationId, organizationId),
+          isNull(vouchers.deletedAt),
+        ),
+      })
+    : null
+  if (input.voucherId && !voucher) {
+    throw new DomainError('not_found', 'Voucher tidak ditemukan')
+  }
+
+  return { outlet, customer, perfume, voucher }
+}
+
+async function buildPricedOrderLines(
+  tx: DbExecutor,
+  organizationId: string,
+  lineInputs: CreateOrderInputDTO['lines'],
+): Promise<PricedOrderLine[]> {
+  const pricedLines: PricedOrderLine[] = []
+
+  for (const lineInput of lineInputs) {
+    const service = await tx.query.services.findFirst({
+      where: and(
+        eq(services.id, lineInput.serviceId),
+        eq(services.organizationId, organizationId),
+        isNull(services.deletedAt),
+      ),
+    })
+    if (!service || !service.isActive) {
+      throw new DomainError('validation_error', 'Layanan tidak valid')
+    }
+    const unitPrice = service.unitPrice
+    pricedLines.push({
+      serviceId: service.id,
+      serviceName: service.name,
+      pricingUnit: service.pricingUnit,
+      quantity: lineInput.quantity,
+      unitPrice,
+      lineTotal: lineTotalOf(lineInput.quantity, unitPrice),
+      workflowSteps: service.workflowSteps,
+      items: lineInput.items,
+    })
+  }
+
+  return pricedLines
+}
+
+async function assertActivePaymentMethod(
+  tx: DbExecutor,
+  organizationId: string,
+  paymentMethodId: string,
+): Promise<void> {
+  const method = await tx.query.paymentMethods.findFirst({
+    where: and(
+      eq(paymentMethods.id, paymentMethodId),
+      eq(paymentMethods.organizationId, organizationId),
+      isNull(paymentMethods.deletedAt),
+    ),
+  })
+  if (!method || !method.isActive) {
+    throw new DomainError('validation_error', 'Metode pembayaran tidak valid')
+  }
+}
+
+async function insertOrderWithRetry(params: {
+  tx: DbExecutor
+  organizationId: string
+  outlet: { id: string; code: string }
+  customerId: string
+  perfumeId: string | null
+  voucherId: string | null
+  totals: ReturnType<typeof calculateOrderTotals>
+  input: CreateOrderInputDTO
+  actorUserId: string | null
+}): Promise<{ orderId: string; orderNumber: string }> {
+  const { tx, organizationId, outlet, customerId, perfumeId, voucherId, totals, input } = params
+  let orderNumber = generateOrderNumber({ outletCode: outlet.code })
+  let publicToken = generatePublicToken()
+  let insertedOrder: { id: string } | undefined
+
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      const insertedList = await tx
+        .insert(orders)
+        .values({
+          organizationId,
+          outletId: outlet.id,
+          customerId,
+          orderNumber,
+          status: 'received',
+          paymentStatus: resolvePaymentStatus(input.initialPayment?.amount ?? 0, totals.total),
+          paymentTiming: input.paymentTiming,
+          fulfillmentType: input.fulfillmentType,
+          qrCodePayload: buildQrCodePayload(orderNumber),
+          publicToken,
+          perfumeId,
+          voucherId,
+          subtotal: totals.subtotal,
+          discount: totals.discount,
+          tax: totals.tax,
+          serviceFee: totals.serviceFee,
+          total: totals.total,
+          paidAmount: input.initialPayment?.amount ?? 0,
+          notes: input.notes?.trim() || null,
+          createdBy: params.actorUserId,
+          updatedBy: params.actorUserId,
+        })
+        .returning({ id: orders.id })
+      insertedOrder = insertedList[0]
+      break
+    } catch (error) {
+      if (!isConstraintError(error, '23505')) throw error
+      orderNumber = generateOrderNumber({ outletCode: outlet.code })
+      publicToken = generatePublicToken()
+    }
+  }
+
+  if (!insertedOrder) {
+    throw new DomainError('conflict', 'Nomor order gagal digenerate')
+  }
+
+  return { orderId: insertedOrder.id, orderNumber }
+}
+
+async function insertOrderLinesAndItems(params: {
+  tx: DbExecutor
+  orderId: string
+  orderNumber: string
+  pricedLines: PricedOrderLine[]
+}): Promise<void> {
+  for (const [lineIndex, line] of params.pricedLines.entries()) {
+    const lineInserted = await params.tx
+      .insert(orderLines)
+      .values({
+        orderId: params.orderId,
+        serviceId: line.serviceId,
+        serviceName: line.serviceName,
+        pricingUnit: line.pricingUnit,
+        quantity: line.quantity,
+        unitPrice: line.unitPrice,
+        lineTotal: line.lineTotal,
+        workflowSteps: line.workflowSteps,
+      })
+      .returning({ id: orderLines.id })
+    const lineId = lineInserted[0]?.id
+    if (!lineId) throw new DomainError('conflict', 'Baris order gagal disimpan')
+
+    const itemInputList = line.items ?? []
+    for (const [itemIndex, itemInput] of itemInputList.entries()) {
+      await params.tx.insert(orderItems).values({
+        orderLineId: lineId,
+        itemCatalogId: itemInput.itemCatalogId ?? null,
+        name: itemInput.name.trim(),
+        sku:
+          itemInput.sku?.trim() ||
+          buildItemSku({ orderNumber: params.orderNumber, lineIndex, itemIndex }),
+        notes: itemInput.notes?.trim() || null,
+      })
+    }
+  }
+}
+
 export function createDrizzleOrdersRepository(db: Database): OrdersRepository {
   return {
     async createOrder(organizationId, input: CreateOrderInputDTO, actor) {
       const actorUserId = actorUserIdOf({ actor })
 
       return db.transaction(async (tx) => {
-        const outlet = await tx.query.outlets.findFirst({
-          where: and(
-            eq(outlets.id, input.outletId),
-            eq(outlets.organizationId, organizationId),
-            isNull(outlets.deletedAt),
-          ),
-        })
-        if (!outlet) throw new DomainError('not_found', 'Outlet tidak ditemukan')
-
-        const customer = await tx.query.customers.findFirst({
-          where: and(
-            eq(customers.id, input.customerId),
-            eq(customers.organizationId, organizationId),
-            isNull(customers.deletedAt),
-          ),
-        })
-        if (!customer) throw new DomainError('not_found', 'Pelanggan tidak ditemukan')
-
-        const perfume = input.perfumeId
-          ? await tx.query.perfumes.findFirst({
-              where: and(
-                eq(perfumes.id, input.perfumeId),
-                eq(perfumes.organizationId, organizationId),
-                isNull(perfumes.deletedAt),
-              ),
-            })
-          : null
-        if (input.perfumeId && !perfume) {
-          throw new DomainError('not_found', 'Parfum tidak ditemukan')
-        }
-        if (perfume && !perfume.isActive) {
-          throw new DomainError('validation_error', 'Parfum tidak aktif')
-        }
-
-        const voucher = input.voucherId
-          ? await tx.query.vouchers.findFirst({
-              where: and(
-                eq(vouchers.id, input.voucherId),
-                eq(vouchers.organizationId, organizationId),
-                isNull(vouchers.deletedAt),
-              ),
-            })
-          : null
-        if (input.voucherId && !voucher) {
-          throw new DomainError('not_found', 'Voucher tidak ditemukan')
-        }
-
-        const pricedLines: Array<{
-          serviceId: string
-          serviceName: string
-          pricingUnit: 'kg' | 'piece' | 'flat'
-          quantity: number
-          unitPrice: number
-          lineTotal: number
-          workflowSteps: string[]
-          items: CreateOrderInputDTO['lines'][number]['items']
-        }> = []
-
-        for (const lineInput of input.lines) {
-          const service = await tx.query.services.findFirst({
-            where: and(
-              eq(services.id, lineInput.serviceId),
-              eq(services.organizationId, organizationId),
-              isNull(services.deletedAt),
-            ),
-          })
-          if (!service || !service.isActive) {
-            throw new DomainError('validation_error', 'Layanan tidak valid')
-          }
-          const unitPrice = service.unitPrice
-          pricedLines.push({
-            serviceId: service.id,
-            serviceName: service.name,
-            pricingUnit: service.pricingUnit,
-            quantity: lineInput.quantity,
-            unitPrice,
-            lineTotal: lineTotalOf(lineInput.quantity, unitPrice),
-            workflowSteps: service.workflowSteps,
-            items: lineInput.items,
-          })
-        }
+        const { outlet, customer, perfume, voucher } = await loadOrderReferences(
+          tx,
+          organizationId,
+          input,
+        )
+        const pricedLines = await buildPricedOrderLines(tx, organizationId, input.lines)
 
         const totals = calculateOrderTotals({
           lines: pricedLines,
@@ -381,100 +521,22 @@ export function createDrizzleOrdersRepository(db: Database): OrdersRepository {
         })
 
         if (input.initialPayment) {
-          const method = await tx.query.paymentMethods.findFirst({
-            where: and(
-              eq(paymentMethods.id, input.initialPayment.paymentMethodId),
-              eq(paymentMethods.organizationId, organizationId),
-              isNull(paymentMethods.deletedAt),
-            ),
-          })
-          if (!method || !method.isActive) {
-            throw new DomainError('validation_error', 'Metode pembayaran tidak valid')
-          }
+          await assertActivePaymentMethod(tx, organizationId, input.initialPayment.paymentMethodId)
         }
 
-        let orderNumber = generateOrderNumber({ outletCode: outlet.code })
-        let publicToken = generatePublicToken()
-        let insertedOrder:
-          | {
-              id: string
-            }
-          | undefined
+        const { orderId, orderNumber } = await insertOrderWithRetry({
+          tx,
+          organizationId,
+          outlet,
+          customerId: customer.id,
+          perfumeId: perfume?.id ?? null,
+          voucherId: voucher?.id ?? null,
+          totals,
+          input,
+          actorUserId,
+        })
 
-        for (let attempt = 0; attempt < 5; attempt += 1) {
-          try {
-            const insertedList = await tx
-              .insert(orders)
-              .values({
-                organizationId,
-                outletId: outlet.id,
-                customerId: customer.id,
-                orderNumber,
-                status: 'received',
-                paymentStatus: resolvePaymentStatus(
-                  input.initialPayment?.amount ?? 0,
-                  totals.total,
-                ),
-                paymentTiming: input.paymentTiming,
-                fulfillmentType: input.fulfillmentType,
-                qrCodePayload: buildQrCodePayload(orderNumber),
-                publicToken,
-                perfumeId: perfume?.id ?? null,
-                voucherId: voucher?.id ?? null,
-                subtotal: totals.subtotal,
-                discount: totals.discount,
-                tax: totals.tax,
-                serviceFee: totals.serviceFee,
-                total: totals.total,
-                paidAmount: input.initialPayment?.amount ?? 0,
-                notes: input.notes?.trim() || null,
-                createdBy: actorUserId,
-                updatedBy: actorUserId,
-              })
-              .returning({ id: orders.id })
-            insertedOrder = insertedList[0]
-            break
-          } catch (error) {
-            if (!isConstraintError(error, '23505')) throw error
-            orderNumber = generateOrderNumber({ outletCode: outlet.code })
-            publicToken = generatePublicToken()
-          }
-        }
-
-        if (!insertedOrder) {
-          throw new DomainError('conflict', 'Nomor order gagal digenerate')
-        }
-
-        const orderId = insertedOrder.id
-
-        for (const [lineIndex, line] of pricedLines.entries()) {
-          const lineInserted = await tx
-            .insert(orderLines)
-            .values({
-              orderId,
-              serviceId: line.serviceId,
-              serviceName: line.serviceName,
-              pricingUnit: line.pricingUnit,
-              quantity: line.quantity,
-              unitPrice: line.unitPrice,
-              lineTotal: line.lineTotal,
-              workflowSteps: line.workflowSteps,
-            })
-            .returning({ id: orderLines.id })
-          const lineId = lineInserted[0]?.id
-          if (!lineId) throw new DomainError('conflict', 'Baris order gagal disimpan')
-
-          const itemInputList = line.items ?? []
-          for (const [itemIndex, itemInput] of itemInputList.entries()) {
-            await tx.insert(orderItems).values({
-              orderLineId: lineId,
-              itemCatalogId: itemInput.itemCatalogId ?? null,
-              name: itemInput.name.trim(),
-              sku: itemInput.sku?.trim() || buildItemSku({ orderNumber, lineIndex, itemIndex }),
-              notes: itemInput.notes?.trim() || null,
-            })
-          }
-        }
+        await insertOrderLinesAndItems({ tx, orderId, orderNumber, pricedLines })
 
         if (input.initialPayment) {
           await tx.insert(orderPayments).values({

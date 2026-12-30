@@ -28,20 +28,10 @@ function isProtectedAvatarRoute(url: string): boolean {
   return url.startsWith('/me/avatar') || url.startsWith('/organizations/')
 }
 
-export function UserAvatar({
-  avatarUrl,
-  avatarPreset,
-  hasCustomAvatar = false,
-  fullName = null,
-  email = null,
-  size = 'md',
-  className,
-}: UserAvatarProps) {
-  const normalizedUrl = avatarUrl?.trim() ? avatarUrl.trim() : null
-  const isProtected = normalizedUrl !== null && isProtectedAvatarRoute(normalizedUrl)
+type FetchedAvatar = { url: string; objectUrl: string }
 
-  const [fetched, setFetched] = useState<{ url: string; objectUrl: string } | null>(null)
-  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+function useProtectedAvatar(normalizedUrl: string | null, isProtected: boolean) {
+  const [fetched, setFetched] = useState<FetchedAvatar | null>(null)
 
   useEffect(() => {
     if (!normalizedUrl || !isProtected) {
@@ -88,17 +78,47 @@ export function UserAvatar({
     }
   }, [normalizedUrl, isProtected])
 
+  return [fetched, setFetched] as const
+}
+
+function resolveAvatarSrc(args: {
+  isProtected: boolean
+  normalizedUrl: string | null
+  objectUrl: string | null
+  presetSrc: string | null
+  hasCustomAvatar: boolean
+}): string | null {
+  const { isProtected, normalizedUrl, objectUrl, presetSrc, hasCustomAvatar } = args
+  if (isProtected) {
+    return objectUrl ?? (!hasCustomAvatar ? presetSrc : null) ?? presetSrc
+  }
+  return normalizedUrl ?? presetSrc
+}
+
+export function UserAvatar({
+  avatarUrl,
+  avatarPreset,
+  hasCustomAvatar = false,
+  fullName = null,
+  email = null,
+  size = 'md',
+  className,
+}: UserAvatarProps) {
+  const normalizedUrl = avatarUrl?.trim() ? avatarUrl.trim() : null
+  const isProtected = normalizedUrl !== null && isProtectedAvatarRoute(normalizedUrl)
+
+  const [fetched, setFetched] = useProtectedAvatar(normalizedUrl, isProtected)
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+
   const objectUrl = isProtected && fetched?.url === normalizedUrl ? fetched.objectUrl : null
   const presetSrc = avatarPreset ? avatarPresetPath(avatarPreset) : null
-
-  let resolvedSrc: string | null = null
-  if (isProtected) {
-    resolvedSrc = objectUrl ?? (!hasCustomAvatar ? presetSrc : null) ?? presetSrc
-  } else if (normalizedUrl) {
-    resolvedSrc = normalizedUrl
-  } else if (presetSrc) {
-    resolvedSrc = presetSrc
-  }
+  const resolvedSrc = resolveAvatarSrc({
+    isProtected,
+    normalizedUrl,
+    objectUrl,
+    presetSrc,
+    hasCustomAvatar,
+  })
 
   const imgFailed = resolvedSrc !== null && failedSrc === resolvedSrc
   const displayName = fullName?.trim() || email?.trim() || 'Pengguna'

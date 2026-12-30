@@ -111,18 +111,10 @@ function ProductionPage() {
   const queueItems = queueQuery.data?.items ?? []
   const queueTotal = queueQuery.data?.total ?? 0
   const detail = detailQuery.data
-  const detailErrorMessage =
-    detailQuery.error instanceof ApiClientRequestError
-      ? detailQuery.error.message
-      : detailQuery.error instanceof Error
-        ? detailQuery.error.message
-        : 'Order produksi tidak ditemukan.'
-
-  const serviceSummary =
-    detail?.lines
-      .map((line) => line.serviceName)
-      .filter(Boolean)
-      .join(', ') || undefined
+  const queueErrorMessage =
+    queueQuery.error instanceof Error
+      ? queueQuery.error.message
+      : 'Antrian produksi tidak bisa dimuat.'
 
   return (
     <RequireRole role={role} action="production.run">
@@ -156,11 +148,7 @@ function ProductionPage() {
             selectedOrderId={sheetOpen ? detail?.orderId : null}
             isLoading={queueQuery.isLoading}
             isError={queueQuery.isError}
-            errorMessage={
-              queueQuery.error instanceof Error
-                ? queueQuery.error.message
-                : 'Antrian produksi tidak bisa dimuat.'
-            }
+            errorMessage={queueErrorMessage}
             onRetry={() => void queueQuery.refetch()}
             onSelect={openQueueItem}
           />
@@ -187,65 +175,111 @@ function ProductionPage() {
           open={sheetOpen}
           onOpenChange={changeSheetOpen}
           title={detail?.orderNumber ?? lookupKey ?? 'Detail produksi'}
-          description={
-            detail
-              ? [detail.customerName, serviceSummary].filter(Boolean).join(' · ')
-              : 'Memuat checklist order…'
-          }
+          description={formatSheetDescription(detail)}
         >
-          {detailQuery.isLoading && !detail ? (
-            <ResponsiveListSkeleton rows={4} columns={1} ariaLabel="Memuat checklist produksi" />
-          ) : null}
-
-          {detailQuery.isError && !detail ? (
-            <ErrorState
-              title="Order tidak ditemukan"
-              description={detailErrorMessage}
-              onRetry={() => void detailQuery.refetch()}
-            />
-          ) : null}
-
-          {!detailQuery.isLoading && !detailQuery.isError && !detail ? (
-            <EmptyState
-              title="Belum ada order"
-              description="Masukkan nomor order atau pilih dari antrian."
-            />
-          ) : null}
-
-          {detail ? (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={orderStatusBadgeVariant(detail.status)}>
-                  {ORDER_STATUS_LABEL[detail.status]}
-                </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {detail.completedStages.length}/
-                  {detail.requiredStages.length ||
-                    detail.completedStages.length + detail.remainingStages.length}{' '}
-                  tahap
-                </span>
-              </div>
-
-              <ProductionStageChecklist
-                orderId={detail.orderId}
-                requiredStages={detail.requiredStages}
-                completedStages={detail.completedStages}
-                stageLogs={detail.stageLogs}
-                rackCode={detail.rackCode}
-                disabled={
-                  detail.status === 'voided' ||
-                  detail.status === 'void_pending' ||
-                  detail.status === 'completed'
-                }
-                completingStage={completingStage}
-                onCompleteStage={(input) => {
-                  void completeProductionStage(input)
-                }}
-              />
-            </div>
-          ) : null}
+          <ProductionSheetBody
+            detail={detail}
+            isLoading={detailQuery.isLoading}
+            isError={detailQuery.isError}
+            error={detailQuery.error}
+            completingStage={completingStage}
+            onRetry={() => void detailQuery.refetch()}
+            onCompleteStage={(input) => {
+              void completeProductionStage(input)
+            }}
+          />
         </ProductionOrderSheet>
       </div>
     </RequireRole>
+  )
+}
+
+type ProductionDetail = Awaited<ReturnType<typeof lookupProductionOrder>>
+
+function resolveDetailErrorMessage(error: unknown): string {
+  if (error instanceof ApiClientRequestError) return error.message
+  if (error instanceof Error) return error.message
+  return 'Order produksi tidak ditemukan.'
+}
+
+function formatSheetDescription(detail: ProductionDetail | undefined): string {
+  if (!detail) return 'Memuat checklist order…'
+  const serviceSummary =
+    detail.lines
+      .map((line) => line.serviceName)
+      .filter(Boolean)
+      .join(', ') || undefined
+  return [detail.customerName, serviceSummary].filter(Boolean).join(' · ')
+}
+
+function isChecklistDisabled(status: ProductionDetail['status']): boolean {
+  return status === 'voided' || status === 'void_pending' || status === 'completed'
+}
+
+function ProductionSheetBody({
+  detail,
+  isLoading,
+  isError,
+  error,
+  completingStage,
+  onRetry,
+  onCompleteStage,
+}: {
+  detail: ProductionDetail | undefined
+  isLoading: boolean
+  isError: boolean
+  error: unknown
+  completingStage: ProductionStageDTO | null
+  onRetry: () => void
+  onCompleteStage: (input: { stage: ProductionStageDTO; rackCode?: string }) => void
+}) {
+  if (isLoading && !detail) {
+    return <ResponsiveListSkeleton rows={4} columns={1} ariaLabel="Memuat checklist produksi" />
+  }
+
+  if (isError && !detail) {
+    return (
+      <ErrorState
+        title="Order tidak ditemukan"
+        description={resolveDetailErrorMessage(error)}
+        onRetry={onRetry}
+      />
+    )
+  }
+
+  if (!detail) {
+    return (
+      <EmptyState
+        title="Belum ada order"
+        description="Masukkan nomor order atau pilih dari antrian."
+      />
+    )
+  }
+
+  const totalStages =
+    detail.requiredStages.length || detail.completedStages.length + detail.remainingStages.length
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <Badge variant={orderStatusBadgeVariant(detail.status)}>
+          {ORDER_STATUS_LABEL[detail.status]}
+        </Badge>
+        <span className="text-sm text-muted-foreground">
+          {detail.completedStages.length}/{totalStages} tahap
+        </span>
+      </div>
+
+      <ProductionStageChecklist
+        orderId={detail.orderId}
+        requiredStages={detail.requiredStages}
+        completedStages={detail.completedStages}
+        stageLogs={detail.stageLogs}
+        rackCode={detail.rackCode}
+        disabled={isChecklistDisabled(detail.status)}
+        completingStage={completingStage}
+        onCompleteStage={onCompleteStage}
+      />
+    </div>
   )
 }

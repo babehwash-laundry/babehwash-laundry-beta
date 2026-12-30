@@ -259,10 +259,11 @@ function NavUser({ me, role }: { me: MeResponseDTO; role: RoleDTO | null }) {
 
   const signOutUser = async () => {
     setMenuOpen(false)
+    await queryClient.cancelQueries()
     await signOut()
+    await navigate({ to: '/login', replace: true })
     profileStore.current.set(null)
     queryClient.clear()
-    await navigate({ to: '/login', replace: true })
   }
 
   return (
