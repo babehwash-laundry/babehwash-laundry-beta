@@ -7,7 +7,7 @@ import { BikeIcon, PackageIcon } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Combobox } from '@/components/ui/combobox'
 import { CurrencyInput } from '@/components/ui/currency-input'
-import { Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { RadioCardGroup, type RadioCardOption } from '@/components/ui/radio-card-group'
 import { SearchInput } from '@/components/ui/search-input'
@@ -278,7 +278,7 @@ export function CreateDeliveryDialog({ open, onOpenChange, role }: CreateDeliver
   if (!canCreate) return null
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       onOpenChange={(nextOpen) => {
         if (!nextOpen) setPending(false)
@@ -287,7 +287,7 @@ export function CreateDeliveryDialog({ open, onOpenChange, role }: CreateDeliver
       title="Buat tugas kurir"
       description="Jadwalkan jemput atau antar untuk order pelanggan."
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="create-delivery-form"
           submitLabel="Buat tugas"
           loading={pending}
@@ -304,6 +304,6 @@ export function CreateDeliveryDialog({ open, onOpenChange, role }: CreateDeliver
           onPendingChange={setPending}
         />
       ) : null}
-    </Dialog>
+    </FormDrawer>
   )
 }
