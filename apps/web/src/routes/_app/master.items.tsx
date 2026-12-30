@@ -8,7 +8,8 @@ import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { ConfirmDeleteDialog } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/pagination'
@@ -261,11 +262,11 @@ function ItemFormDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       title={mode === 'create' ? 'Tambah item' : `Edit ${item?.name ?? 'item'}`}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="item-form"
           submitLabel="Simpan"
           loading={isPending}
@@ -313,6 +314,6 @@ function ItemFormDialog({
           Item aktif
         </label>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }
