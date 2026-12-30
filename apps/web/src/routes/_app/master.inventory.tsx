@@ -6,7 +6,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { HistoryIcon, PackageIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { INVENTORY_MOVEMENT_LABEL } from '@/components/master/labels'
 import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
@@ -57,6 +57,7 @@ function MasterInventoryPage() {
   const [adjusting, setAdjusting] = useState<InventoryItemDTO | null>(null)
   const [historyItem, setHistoryItem] = useState<InventoryItemDTO | null>(null)
   const [removing, setRemoving] = useState<InventoryItemDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -74,7 +75,22 @@ function MasterInventoryPage() {
     search: search || undefined,
     outletId: outletFilter === '__all__' ? undefined : outletFilter,
   })
+  const updateItem = useUpdateInventoryItem()
   const deleteItem = useDeleteInventoryItem()
+
+  async function toggleActive(item: InventoryItemDTO, nextActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateItem.mutateAsync({
+        params: { inventoryItemId: item.id, organizationId },
+        body: { isActive: nextActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateInventoryItem.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
 
   const outletOptions: SelectOption<string>[] = [
     { value: '__all__', label: 'Semua outlet' },
@@ -89,165 +105,7 @@ function MasterInventoryPage() {
 
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
-
-  let content
-  if (listQuery.isPending) {
-    content = <ResponsiveListSkeleton rows={5} columns={5} ariaLabel="Memuat inventori" />
-  } else if (listQuery.isError) {
-    content = (
-      <ErrorState
-        description={
-          listQuery.error instanceof Error ? listQuery.error.message : 'Inventori gagal dimuat.'
-        }
-        onRetry={() => void listQuery.refetch()}
-      />
-    )
-  } else if (items.length === 0) {
-    content = (
-      <EmptyState
-        icon={search || outletFilter !== '__all__' ? SearchIcon : PackageIcon}
-        title={
-          search || outletFilter !== '__all__' ? 'Tidak ada item yang cocok' : 'Belum ada inventori'
-        }
-        description={
-          search || outletFilter !== '__all__'
-            ? 'Ubah filter atau kata kunci.'
-            : 'Tambahkan stok bahan per outlet.'
-        }
-      />
-    )
-  } else {
-    content = (
-      <ResponsiveDataList
-        items={items}
-        getKey={(item) => item.id}
-        desktopTableHeader={
-          <TableRow>
-            <TableHead>Bahan</TableHead>
-            <TableHead>Stok</TableHead>
-            <TableHead>Outlet</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Aksi</TableHead>
-          </TableRow>
-        }
-        renderDesktopRow={(item) => {
-          const lowStock = item.stockQty <= item.minStockQty
-          return (
-            <TableRow>
-              <TableCell>
-                <TruncatedText as="div" text={item.name} className="font-medium" />
-                <p className="font-mono text-sm text-muted-foreground tabular-nums">{item.sku}</p>
-              </TableCell>
-              <TableCell>
-                <span className="tabular-nums">
-                  {item.stockQty} {item.unit}
-                </span>
-                {lowStock ? (
-                  <Badge variant="due" className="ml-2">
-                    Menipis
-                  </Badge>
-                ) : null}
-                <p className="text-sm text-muted-foreground tabular-nums">Min {item.minStockQty}</p>
-              </TableCell>
-              <TableCell className="text-sm text-muted-foreground">
-                {outletNameById.get(item.outletId) ?? '—'}
-              </TableCell>
-              <TableCell>
-                <ActiveStatus active={item.isActive} />
-              </TableCell>
-              <TableCell className="text-right">
-                <RowActionButtons
-                  itemName={item.name}
-                  onEdit={() => setEditing(item)}
-                  onDelete={() => setRemoving(item)}
-                  extraActions={
-                    <>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="min-h-9"
-                        onClick={() => setAdjusting(item)}
-                      >
-                        Sesuaikan
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="icon"
-                        className="size-9"
-                        aria-label={`Riwayat ${item.name}`}
-                        onClick={() => setHistoryItem(item)}
-                      >
-                        <HistoryIcon className="size-4" aria-hidden="true" />
-                      </Button>
-                    </>
-                  }
-                />
-              </TableCell>
-            </TableRow>
-          )
-        }}
-        renderMobileCard={(item) => {
-          const lowStock = item.stockQty <= item.minStockQty
-          return (
-            <Card className="p-4">
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <TruncatedText as="div" text={item.name} className="font-semibold" />
-                  <p className="mt-1 text-sm tabular-nums">
-                    {item.stockQty} {item.unit}
-                    {lowStock ? (
-                      <Badge variant="due" className="ml-2">
-                        Menipis
-                      </Badge>
-                    ) : null}
-                  </p>
-                </div>
-                <ActiveStatus active={item.isActive} />
-              </div>
-              <div className="mt-3 flex flex-wrap justify-end gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setAdjusting(item)}
-                >
-                  Sesuaikan
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setHistoryItem(item)}
-                >
-                  Riwayat
-                </Button>
-                <RowActionButtons
-                  size="mobile"
-                  itemName={item.name}
-                  onEdit={() => setEditing(item)}
-                  onDelete={() => setRemoving(item)}
-                />
-              </div>
-            </Card>
-          )
-        }}
-        pagination={{
-          page,
-          pageSize,
-          total,
-          itemLabel: 'bahan',
-          ariaLabel: 'Paginasi inventori',
-          onPageChange: setPage,
-          onPageSizeChange: (next) => {
-            setPageSize(next)
-            setPage(1)
-          },
-        }}
-      />
-    )
-  }
+  const hasFilters = Boolean(search) || outletFilter !== '__all__'
 
   return (
     <RequireRole role={role} action="master.manage">
@@ -280,7 +138,29 @@ function MasterInventoryPage() {
             }}
           />
         </div>
-        {content}
+        <InventoryListContent
+          isPending={listQuery.isPending}
+          isError={listQuery.isError}
+          error={listQuery.error}
+          onRetry={() => void listQuery.refetch()}
+          items={items}
+          total={total}
+          page={page}
+          pageSize={pageSize}
+          hasFilters={hasFilters}
+          outletNameById={outletNameById}
+          togglingId={togglingId}
+          onToggleActive={(item, nextActive) => void toggleActive(item, nextActive)}
+          onEdit={setEditing}
+          onDelete={setRemoving}
+          onAdjust={setAdjusting}
+          onHistory={setHistoryItem}
+          onPageChange={setPage}
+          onPageSizeChange={(next) => {
+            setPageSize(next)
+            setPage(1)
+          }}
+        />
       </div>
 
       <InventoryItemFormDialog
@@ -337,6 +217,342 @@ function MasterInventoryPage() {
   )
 }
 
+function InventoryListContent({
+  isPending,
+  isError,
+  error,
+  onRetry,
+  items,
+  total,
+  page,
+  pageSize,
+  hasFilters,
+  outletNameById,
+  togglingId,
+  onToggleActive,
+  onEdit,
+  onDelete,
+  onAdjust,
+  onHistory,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  isPending: boolean
+  isError: boolean
+  error: unknown
+  onRetry: () => void
+  items: InventoryItemDTO[]
+  total: number
+  page: number
+  pageSize: number
+  hasFilters: boolean
+  outletNameById: Map<string, string>
+  togglingId: string | null
+  onToggleActive: (item: InventoryItemDTO, nextActive: boolean) => void
+  onEdit: (item: InventoryItemDTO) => void
+  onDelete: (item: InventoryItemDTO) => void
+  onAdjust: (item: InventoryItemDTO) => void
+  onHistory: (item: InventoryItemDTO) => void
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
+}) {
+  if (isPending) {
+    return <ResponsiveListSkeleton rows={5} columns={5} ariaLabel="Memuat inventori" />
+  }
+  if (isError) {
+    return (
+      <ErrorState
+        description={error instanceof Error ? error.message : 'Inventori gagal dimuat.'}
+        onRetry={onRetry}
+      />
+    )
+  }
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        icon={hasFilters ? SearchIcon : PackageIcon}
+        title={hasFilters ? 'Tidak ada item yang cocok' : 'Belum ada inventori'}
+        description={
+          hasFilters ? 'Ubah filter atau kata kunci.' : 'Tambahkan stok bahan per outlet.'
+        }
+      />
+    )
+  }
+
+  return (
+    <ResponsiveDataList
+      items={items}
+      getKey={(item) => item.id}
+      desktopTableHeader={
+        <TableRow>
+          <TableHead>Bahan</TableHead>
+          <TableHead>Stok</TableHead>
+          <TableHead>Outlet</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">Aksi</TableHead>
+        </TableRow>
+      }
+      renderDesktopRow={(item) => (
+        <InventoryDesktopRow
+          item={item}
+          outletName={outletNameById.get(item.outletId) ?? '—'}
+          toggling={togglingId === item.id}
+          onToggleActive={onToggleActive}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onAdjust={onAdjust}
+          onHistory={onHistory}
+        />
+      )}
+      renderMobileCard={(item) => (
+        <InventoryMobileCard
+          item={item}
+          toggling={togglingId === item.id}
+          onToggleActive={onToggleActive}
+          onEdit={onEdit}
+          onDelete={onDelete}
+          onAdjust={onAdjust}
+          onHistory={onHistory}
+        />
+      )}
+      pagination={{
+        page,
+        pageSize,
+        total,
+        itemLabel: 'bahan',
+        ariaLabel: 'Paginasi inventori',
+        onPageChange,
+        onPageSizeChange,
+      }}
+    />
+  )
+}
+
+function InventoryDesktopRow({
+  item,
+  outletName,
+  toggling,
+  onToggleActive,
+  onEdit,
+  onDelete,
+  onAdjust,
+  onHistory,
+}: {
+  item: InventoryItemDTO
+  outletName: string
+  toggling: boolean
+  onToggleActive: (item: InventoryItemDTO, nextActive: boolean) => void
+  onEdit: (item: InventoryItemDTO) => void
+  onDelete: (item: InventoryItemDTO) => void
+  onAdjust: (item: InventoryItemDTO) => void
+  onHistory: (item: InventoryItemDTO) => void
+}) {
+  const lowStock = item.stockQty <= item.minStockQty
+  return (
+    <TableRow>
+      <TableCell>
+        <TruncatedText as="div" text={item.name} className="font-medium" />
+        <p className="font-mono text-sm text-muted-foreground tabular-nums">{item.sku}</p>
+      </TableCell>
+      <TableCell>
+        <span className="tabular-nums">
+          {item.stockQty} {item.unit}
+        </span>
+        {lowStock ? (
+          <Badge variant="due" className="ml-2">
+            Menipis
+          </Badge>
+        ) : null}
+        <p className="text-sm text-muted-foreground tabular-nums">Min {item.minStockQty}</p>
+      </TableCell>
+      <TableCell className="text-sm text-muted-foreground">{outletName}</TableCell>
+      <TableCell>
+        <ActiveStatusToggle
+          active={item.isActive}
+          pending={toggling}
+          ariaLabel={`Ubah status aktif ${item.name}`}
+          onCheckedChange={(checked) => onToggleActive(item, checked)}
+        />
+      </TableCell>
+      <TableCell className="text-right">
+        <RowActionButtons
+          itemName={item.name}
+          onEdit={() => onEdit(item)}
+          onDelete={() => onDelete(item)}
+          extraActions={
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="min-h-9"
+                onClick={() => onAdjust(item)}
+              >
+                Sesuaikan
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="size-9"
+                aria-label={`Riwayat ${item.name}`}
+                onClick={() => onHistory(item)}
+              >
+                <HistoryIcon className="size-4" aria-hidden="true" />
+              </Button>
+            </>
+          }
+        />
+      </TableCell>
+    </TableRow>
+  )
+}
+
+function InventoryMobileCard({
+  item,
+  toggling,
+  onToggleActive,
+  onEdit,
+  onDelete,
+  onAdjust,
+  onHistory,
+}: {
+  item: InventoryItemDTO
+  toggling: boolean
+  onToggleActive: (item: InventoryItemDTO, nextActive: boolean) => void
+  onEdit: (item: InventoryItemDTO) => void
+  onDelete: (item: InventoryItemDTO) => void
+  onAdjust: (item: InventoryItemDTO) => void
+  onHistory: (item: InventoryItemDTO) => void
+}) {
+  const lowStock = item.stockQty <= item.minStockQty
+  return (
+    <Card className="p-4">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <TruncatedText as="div" text={item.name} className="font-semibold" />
+          <p className="mt-1 text-sm tabular-nums">
+            {item.stockQty} {item.unit}
+            {lowStock ? (
+              <Badge variant="due" className="ml-2">
+                Menipis
+              </Badge>
+            ) : null}
+          </p>
+        </div>
+        <ActiveStatusToggle
+          active={item.isActive}
+          pending={toggling}
+          ariaLabel={`Ubah status aktif ${item.name}`}
+          onCheckedChange={(checked) => onToggleActive(item, checked)}
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="outline" size="sm" onClick={() => onAdjust(item)}>
+          Sesuaikan
+        </Button>
+        <Button type="button" variant="outline" size="sm" onClick={() => onHistory(item)}>
+          Riwayat
+        </Button>
+        <RowActionButtons
+          size="mobile"
+          itemName={item.name}
+          onEdit={() => onEdit(item)}
+          onDelete={() => onDelete(item)}
+        />
+      </div>
+    </Card>
+  )
+}
+
+type InventoryFormValues = {
+  outletId: string
+  name: string
+  sku: string
+  unit: string
+  stockQty: string
+  minStockQty: string
+  isActive: boolean
+}
+
+type ParsedInventoryForm =
+  | { ok: false; error: string }
+  | {
+      ok: true
+      data: {
+        outletId: string
+        name: string
+        sku: string
+        unit: string
+        stockQty: number
+        minStockQty: number
+        isActive: boolean
+      }
+    }
+
+function parseInventoryItemForm(
+  mode: 'create' | 'edit',
+  values: InventoryFormValues,
+): ParsedInventoryForm {
+  const name = values.name.trim()
+  const sku = values.sku.trim()
+  const unit = values.unit.trim()
+  if (!name || !sku || !unit) {
+    return { ok: false, error: 'Nama, SKU, dan satuan wajib diisi' }
+  }
+  if (mode === 'create' && !values.outletId) {
+    return { ok: false, error: 'Pilih outlet' }
+  }
+  const stockQty = Number(values.stockQty.replace(',', '.'))
+  const minStockQty = Number(values.minStockQty.replace(',', '.'))
+  if (
+    !Number.isFinite(stockQty) ||
+    stockQty < 0 ||
+    !Number.isFinite(minStockQty) ||
+    minStockQty < 0
+  ) {
+    return { ok: false, error: 'Stok harus angka ≥ 0' }
+  }
+  return {
+    ok: true,
+    data: {
+      outletId: values.outletId,
+      name,
+      sku,
+      unit,
+      stockQty,
+      minStockQty,
+      isActive: values.isActive,
+    },
+  }
+}
+
+function initialInventoryFormValues(
+  item: InventoryItemDTO | null,
+  outletOptions: readonly SelectOption<string>[],
+): InventoryFormValues {
+  if (item) {
+    return {
+      outletId: item.outletId,
+      name: item.name,
+      sku: item.sku,
+      unit: item.unit,
+      stockQty: String(item.stockQty),
+      minStockQty: String(item.minStockQty),
+      isActive: item.isActive,
+    }
+  }
+  return {
+    outletId: outletOptions[0]?.value ?? '',
+    name: '',
+    sku: '',
+    unit: 'ml',
+    stockQty: '0',
+    minStockQty: '0',
+    isActive: true,
+  }
+}
+
 function InventoryItemFormDialog({
   open,
   mode,
@@ -354,30 +570,17 @@ function InventoryItemFormDialog({
 }) {
   const createItem = useCreateInventoryItem()
   const updateItem = useUpdateInventoryItem()
-  const [outletId, setOutletId] = useState(item?.outletId ?? outletOptions[0]?.value ?? '')
-  const [name, setName] = useState(item?.name ?? '')
-  const [sku, setSku] = useState(item?.sku ?? '')
-  const [unit, setUnit] = useState(item?.unit ?? 'ml')
-  const [stockQty, setStockQty] = useState(String(item?.stockQty ?? 0))
-  const [minStockQty, setMinStockQty] = useState(String(item?.minStockQty ?? 0))
-  const [isActive, setIsActive] = useState(item?.isActive ?? true)
+  const [form, setForm] = useState<InventoryFormValues>(() =>
+    initialInventoryFormValues(item, outletOptions),
+  )
   const [error, setError] = useState<string | null>(null)
   const isPending = createItem.isPending || updateItem.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!name.trim() || !sku.trim() || !unit.trim()) {
-      setError('Nama, SKU, dan satuan wajib diisi')
-      return
-    }
-    if (mode === 'create' && !outletId) {
-      setError('Pilih outlet')
-      return
-    }
-    const stock = Number(stockQty.replace(',', '.'))
-    const minStock = Number(minStockQty.replace(',', '.'))
-    if (!Number.isFinite(stock) || stock < 0 || !Number.isFinite(minStock) || minStock < 0) {
-      setError('Stok harus angka ≥ 0')
+    const parsed = parseInventoryItemForm(mode, form)
+    if (!parsed.ok) {
+      setError(parsed.error)
       return
     }
 
@@ -386,25 +589,18 @@ function InventoryItemFormDialog({
       if (mode === 'create') {
         await createItem.mutateAsync({
           params: { organizationId },
-          body: {
-            outletId,
-            name: name.trim(),
-            sku: sku.trim(),
-            unit: unit.trim(),
-            stockQty: stock,
-            minStockQty: minStock,
-            isActive,
-          },
+          body: parsed.data,
         })
       } else if (item) {
+        const { name: itemName, sku: itemSku, unit: itemUnit, minStockQty: minStock } = parsed.data
         await updateItem.mutateAsync({
           params: { inventoryItemId: item.id, organizationId },
           body: {
-            name: name.trim(),
-            sku: sku.trim(),
-            unit: unit.trim(),
+            name: itemName,
+            sku: itemSku,
+            unit: itemUnit,
             minStockQty: minStock,
-            isActive,
+            isActive: parsed.data.isActive,
           },
         })
       }
@@ -440,9 +636,9 @@ function InventoryItemFormDialog({
               id="inv-outlet"
               ariaLabel="Outlet inventori"
               options={outletOptions}
-              value={outletId}
+              value={form.outletId}
               disabled={isPending || outletOptions.length === 0}
-              onValueChange={setOutletId}
+              onValueChange={(value) => setForm((prev) => ({ ...prev, outletId: value }))}
             />
           </FormField>
         ) : null}
@@ -450,18 +646,18 @@ function InventoryItemFormDialog({
           <FormField label="Nama" htmlFor="inv-name" required>
             <Input
               id="inv-name"
-              value={name}
+              value={form.name}
               disabled={isPending}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
             />
           </FormField>
           <FormField label="SKU" htmlFor="inv-sku" required>
             <Input
               id="inv-sku"
-              value={sku}
+              value={form.sku}
               disabled={isPending}
               className="font-mono"
-              onChange={(e) => setSku(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, sku: e.target.value }))}
             />
           </FormField>
         </div>
@@ -469,9 +665,9 @@ function InventoryItemFormDialog({
           <FormField label="Satuan" htmlFor="inv-unit" required>
             <Input
               id="inv-unit"
-              value={unit}
+              value={form.unit}
               disabled={isPending}
-              onChange={(e) => setUnit(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, unit: e.target.value }))}
             />
           </FormField>
           {mode === 'create' ? (
@@ -479,10 +675,10 @@ function InventoryItemFormDialog({
               <Input
                 id="inv-stock"
                 inputMode="decimal"
-                value={stockQty}
+                value={form.stockQty}
                 disabled={isPending}
                 className="tabular-nums"
-                onChange={(e) => setStockQty(e.target.value)}
+                onChange={(e) => setForm((prev) => ({ ...prev, stockQty: e.target.value }))}
               />
             </FormField>
           ) : null}
@@ -490,23 +686,20 @@ function InventoryItemFormDialog({
             <Input
               id="inv-min"
               inputMode="decimal"
-              value={minStockQty}
+              value={form.minStockQty}
               disabled={isPending}
               className="tabular-nums"
-              onChange={(e) => setMinStockQty(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, minStockQty: e.target.value }))}
             />
           </FormField>
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-          Bahan aktif
-        </label>
+        <ActiveStatusField
+          label="Bahan aktif"
+          description="Tampilkan bahan ini di resep layanan dan penyesuaian stok."
+          checked={form.isActive}
+          disabled={isPending}
+          onCheckedChange={(checked) => setForm((prev) => ({ ...prev, isActive: checked }))}
+        />
       </form>
     </FormDrawer>
   )

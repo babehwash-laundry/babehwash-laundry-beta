@@ -7,7 +7,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon, TicketIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { VOUCHER_TYPE_LABEL } from '@/components/master/labels'
 import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
@@ -60,6 +60,7 @@ function MasterVouchersPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editing, setEditing] = useState<VoucherDTO | null>(null)
   const [removing, setRemoving] = useState<VoucherDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -76,6 +77,21 @@ function MasterVouchersPage() {
     search: search || undefined,
   })
   const deleteVoucher = useDeleteVoucher()
+  const updateVoucher = useUpdateVoucher()
+
+  async function toggleActive(item: VoucherDTO, isActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateVoucher.mutateAsync({
+        params: { voucherId: item.id, organizationId },
+        body: { isActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateVoucher.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
 
@@ -128,7 +144,12 @@ function MasterVouchersPage() {
                 : 'Tanpa batas'}
             </TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -146,7 +167,12 @@ function MasterVouchersPage() {
                 <TruncatedText as="div" text={item.name} className="font-semibold" />
                 <p className="mt-1 text-sm tabular-nums">{formatVoucherValue(item)}</p>
               </div>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </div>
             <div className="mt-3 flex justify-end">
               <RowActionButtons
@@ -235,6 +261,66 @@ function toDateInputValue(value: string | null | undefined): string {
   return value.slice(0, 10)
 }
 
+type VoucherFormState = {
+  code: string
+  name: string
+  voucherType: VoucherTypeDTO
+  value: string
+  minOrderAmount: string
+  maxDiscountAmount: string
+  validFrom: string
+  validTo: string
+  isActive: boolean
+}
+
+function createInitialVoucherForm(voucher: VoucherDTO | null): VoucherFormState {
+  return {
+    code: voucher?.code ?? '',
+    name: voucher?.name ?? '',
+    voucherType: voucher?.voucherType ?? 'percent',
+    value: String(voucher?.value ?? 0),
+    minOrderAmount: voucher?.minOrderAmount != null ? String(voucher.minOrderAmount) : '',
+    maxDiscountAmount: voucher?.maxDiscountAmount != null ? String(voucher.maxDiscountAmount) : '',
+    validFrom: toDateInputValue(voucher?.validFrom),
+    validTo: toDateInputValue(voucher?.validTo),
+    isActive: voucher?.isActive ?? true,
+  }
+}
+
+function buildVoucherPayload(form: VoucherFormState) {
+  if (!form.code.trim() || !form.name.trim()) {
+    return { error: 'Kode dan nama wajib diisi' as const }
+  }
+  const parsedValue =
+    form.voucherType === 'percent'
+      ? Number(form.value.replace(',', '.'))
+      : Number(parseCurrencyInput(form.value) || '0')
+  if (!Number.isFinite(parsedValue) || parsedValue < 0) {
+    return { error: 'Nilai voucher tidak valid' as const }
+  }
+  if (form.voucherType === 'percent' && parsedValue > 100) {
+    return { error: 'Persen maksimal 100' as const }
+  }
+
+  return {
+    body: {
+      code: form.code.trim().toUpperCase(),
+      name: form.name.trim(),
+      voucherType: form.voucherType,
+      value: Math.round(parsedValue),
+      minOrderAmount: form.minOrderAmount.trim()
+        ? Number(parseCurrencyInput(form.minOrderAmount) || '0')
+        : null,
+      maxDiscountAmount: form.maxDiscountAmount.trim()
+        ? Number(parseCurrencyInput(form.maxDiscountAmount) || '0')
+        : null,
+      validFrom: form.validFrom || null,
+      validTo: form.validTo || null,
+      isActive: form.isActive,
+    },
+  }
+}
+
 function VoucherFormDialog({
   open,
   mode,
@@ -250,65 +336,26 @@ function VoucherFormDialog({
 }) {
   const createVoucher = useCreateVoucher()
   const updateVoucher = useUpdateVoucher()
-  const [code, setCode] = useState(voucher?.code ?? '')
-  const [name, setName] = useState(voucher?.name ?? '')
-  const [voucherType, setVoucherType] = useState<VoucherTypeDTO>(voucher?.voucherType ?? 'percent')
-  const [value, setValue] = useState(String(voucher?.value ?? 0))
-  const [minOrderAmount, setMinOrderAmount] = useState(
-    voucher?.minOrderAmount != null ? String(voucher.minOrderAmount) : '',
-  )
-  const [maxDiscountAmount, setMaxDiscountAmount] = useState(
-    voucher?.maxDiscountAmount != null ? String(voucher.maxDiscountAmount) : '',
-  )
-  const [validFrom, setValidFrom] = useState(toDateInputValue(voucher?.validFrom))
-  const [validTo, setValidTo] = useState(toDateInputValue(voucher?.validTo))
-  const [isActive, setIsActive] = useState(voucher?.isActive ?? true)
+  const [form, setForm] = useState<VoucherFormState>(() => createInitialVoucherForm(voucher))
   const [error, setError] = useState<string | null>(null)
   const isPending = createVoucher.isPending || updateVoucher.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!code.trim() || !name.trim()) {
-      setError('Kode dan nama wajib diisi')
+    const result = buildVoucherPayload(form)
+    if ('error' in result) {
+      setError(result.error ?? null)
       return
-    }
-    const parsedValue =
-      voucherType === 'percent'
-        ? Number(value.replace(',', '.'))
-        : Number(parseCurrencyInput(value) || '0')
-    if (!Number.isFinite(parsedValue) || parsedValue < 0) {
-      setError('Nilai voucher tidak valid')
-      return
-    }
-    if (voucherType === 'percent' && parsedValue > 100) {
-      setError('Persen maksimal 100')
-      return
-    }
-
-    const body = {
-      code: code.trim().toUpperCase(),
-      name: name.trim(),
-      voucherType,
-      value: Math.round(parsedValue),
-      minOrderAmount: minOrderAmount.trim()
-        ? Number(parseCurrencyInput(minOrderAmount) || '0')
-        : null,
-      maxDiscountAmount: maxDiscountAmount.trim()
-        ? Number(parseCurrencyInput(maxDiscountAmount) || '0')
-        : null,
-      validFrom: validFrom || null,
-      validTo: validTo || null,
-      isActive,
     }
 
     try {
       setError(null)
       if (mode === 'create') {
-        await createVoucher.mutateAsync({ params: { organizationId }, body })
+        await createVoucher.mutateAsync({ params: { organizationId }, body: result.body })
       } else if (voucher) {
         await updateVoucher.mutateAsync({
           params: { voucherId: voucher.id, organizationId },
-          body,
+          body: result.body,
         })
       }
       onOpenChange(false)
@@ -342,18 +389,18 @@ function VoucherFormDialog({
           <FormField label="Kode" htmlFor="voucher-code" required>
             <Input
               id="voucher-code"
-              value={code}
+              value={form.code}
               disabled={isPending}
               className="font-mono uppercase"
-              onChange={(e) => setCode(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, code: e.target.value }))}
             />
           </FormField>
           <FormField label="Nama" htmlFor="voucher-name" required>
             <Input
               id="voucher-name"
-              value={name}
+              value={form.name}
               disabled={isPending}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, name: e.target.value }))}
             />
           </FormField>
         </div>
@@ -363,31 +410,31 @@ function VoucherFormDialog({
               id="voucher-type"
               ariaLabel="Tipe voucher"
               options={VOUCHER_TYPE_OPTIONS}
-              value={voucherType}
+              value={form.voucherType}
               disabled={isPending}
-              onValueChange={setVoucherType}
+              onValueChange={(voucherType) => setForm((prev) => ({ ...prev, voucherType }))}
             />
           </FormField>
           <FormField
-            label={voucherType === 'percent' ? 'Nilai (%)' : 'Nilai (Rp)'}
+            label={form.voucherType === 'percent' ? 'Nilai (%)' : 'Nilai (Rp)'}
             htmlFor="voucher-value"
             required
           >
-            {voucherType === 'percent' ? (
+            {form.voucherType === 'percent' ? (
               <Input
                 id="voucher-value"
                 inputMode="decimal"
-                value={value}
+                value={form.value}
                 disabled={isPending}
                 className="tabular-nums"
-                onChange={(e) => setValue(e.target.value)}
+                onChange={(e) => setForm((prev) => ({ ...prev, value: e.target.value }))}
               />
             ) : (
               <CurrencyInput
                 id="voucher-value"
-                value={value}
+                value={form.value}
                 disabled={isPending}
-                onValueChange={setValue}
+                onValueChange={(value) => setForm((prev) => ({ ...prev, value }))}
               />
             )}
           </FormField>
@@ -396,17 +443,19 @@ function VoucherFormDialog({
           <FormField label="Min. order" htmlFor="voucher-min">
             <CurrencyInput
               id="voucher-min"
-              value={minOrderAmount}
+              value={form.minOrderAmount}
               disabled={isPending}
-              onValueChange={setMinOrderAmount}
+              onValueChange={(minOrderAmount) => setForm((prev) => ({ ...prev, minOrderAmount }))}
             />
           </FormField>
           <FormField label="Maks. diskon" htmlFor="voucher-max">
             <CurrencyInput
               id="voucher-max"
-              value={maxDiscountAmount}
+              value={form.maxDiscountAmount}
               disabled={isPending}
-              onValueChange={setMaxDiscountAmount}
+              onValueChange={(maxDiscountAmount) =>
+                setForm((prev) => ({ ...prev, maxDiscountAmount }))
+              }
             />
           </FormField>
         </div>
@@ -415,31 +464,28 @@ function VoucherFormDialog({
             <Input
               id="voucher-from"
               type="date"
-              value={validFrom}
+              value={form.validFrom}
               disabled={isPending}
-              onChange={(e) => setValidFrom(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, validFrom: e.target.value }))}
             />
           </FormField>
           <FormField label="Berlaku sampai" htmlFor="voucher-to">
             <Input
               id="voucher-to"
               type="date"
-              value={validTo}
+              value={form.validTo}
               disabled={isPending}
-              onChange={(e) => setValidTo(e.target.value)}
+              onChange={(e) => setForm((prev) => ({ ...prev, validTo: e.target.value }))}
             />
           </FormField>
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-          Voucher aktif
-        </label>
+        <ActiveStatusField
+          label="Voucher aktif"
+          description="Izinkan voucher ini dipakai pada transaksi baru."
+          checked={form.isActive}
+          disabled={isPending}
+          onCheckedChange={(isActive) => setForm((prev) => ({ ...prev, isActive }))}
+        />
       </form>
     </FormDrawer>
   )

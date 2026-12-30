@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Building2Icon, PlusIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { MasterNav } from '@/components/master/master-nav'
 import { OutletLogoThumb } from '@/components/master/outlet-logo-thumb'
 import { PageHeader } from '@/components/layout/page-header'
@@ -91,6 +91,7 @@ function MasterOutletsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editing, setEditing] = useState<OutletDTO | null>(null)
   const [removing, setRemoving] = useState<OutletDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -107,7 +108,22 @@ function MasterOutletsPage() {
     search: search || undefined,
   })
 
+  const updateOutlet = useUpdateOutlet()
   const deleteOutlet = useDeleteOutlet()
+
+  async function toggleActive(item: OutletDTO, nextActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateOutlet.mutateAsync({
+        params: { outletId: item.id, organizationId },
+        body: { isActive: nextActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateOutlet.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
 
@@ -181,7 +197,12 @@ function MasterOutletsPage() {
               {item.taxRateBps / 100}% · {formatCurrency(item.serviceFee)}
             </TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -203,7 +224,12 @@ function MasterOutletsPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <TruncatedText as="div" text={item.name} className="font-semibold" />
-                  <ActiveStatus active={item.isActive} />
+                  <ActiveStatusToggle
+                    active={item.isActive}
+                    pending={togglingId === item.id}
+                    ariaLabel={`Ubah status aktif ${item.name}`}
+                    onCheckedChange={(checked) => void toggleActive(item, checked)}
+                  />
                 </div>
                 <p className="mt-1 font-mono text-sm text-muted-foreground tabular-nums">
                   {item.code}
@@ -298,6 +324,54 @@ function MasterOutletsPage() {
   )
 }
 
+type ParsedOutletForm =
+  | { ok: false; error: string }
+  | {
+      ok: true
+      payload: {
+        name: string
+        code: string
+        address: string | undefined
+        phone: string | undefined
+        whatsappNumber: string | undefined
+        termsAndConditions: string | undefined
+        taxRateBps: number
+        serviceFee: number
+        isActive: boolean
+      }
+    }
+
+function parseOutletForm(form: OutletFormState): ParsedOutletForm {
+  const name = form.name.trim()
+  const code = form.code.trim()
+  if (!name || !code) {
+    return { ok: false, error: 'Nama dan kode wajib diisi' }
+  }
+  const taxPercent = Number(form.taxPercent.replace(',', '.'))
+  if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
+    return { ok: false, error: 'Pajak harus antara 0–100%' }
+  }
+  const serviceFee = Number(parseCurrencyInput(form.serviceFee) || '0')
+  if (!Number.isFinite(serviceFee) || serviceFee < 0) {
+    return { ok: false, error: 'Biaya layanan tidak valid' }
+  }
+
+  return {
+    ok: true,
+    payload: {
+      name,
+      code,
+      address: form.address.trim() || undefined,
+      phone: form.phone.trim() || undefined,
+      whatsappNumber: form.whatsappNumber.trim() || undefined,
+      termsAndConditions: form.termsAndConditions.trim() || undefined,
+      taxRateBps: Math.round(taxPercent * 100),
+      serviceFee,
+      isActive: form.isActive,
+    },
+  }
+}
+
 function OutletFormDialog({
   open,
   mode,
@@ -322,33 +396,10 @@ function OutletFormDialog({
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const name = form.name.trim()
-    const code = form.code.trim()
-    if (!name || !code) {
-      setError('Nama dan kode wajib diisi')
+    const parsed = parseOutletForm(form)
+    if (!parsed.ok) {
+      setError(parsed.error)
       return
-    }
-    const taxPercent = Number(form.taxPercent.replace(',', '.'))
-    if (!Number.isFinite(taxPercent) || taxPercent < 0 || taxPercent > 100) {
-      setError('Pajak harus antara 0–100%')
-      return
-    }
-    const serviceFee = Number(parseCurrencyInput(form.serviceFee) || '0')
-    if (!Number.isFinite(serviceFee) || serviceFee < 0) {
-      setError('Biaya layanan tidak valid')
-      return
-    }
-
-    const payload = {
-      name,
-      code,
-      address: form.address.trim() || undefined,
-      phone: form.phone.trim() || undefined,
-      whatsappNumber: form.whatsappNumber.trim() || undefined,
-      termsAndConditions: form.termsAndConditions.trim() || undefined,
-      taxRateBps: Math.round(taxPercent * 100),
-      serviceFee,
-      isActive: form.isActive,
     }
 
     try {
@@ -357,13 +408,13 @@ function OutletFormDialog({
       if (mode === 'create') {
         const created = await createOutlet.mutateAsync({
           params: { organizationId },
-          body: payload,
+          body: parsed.payload,
         })
         outletId = created.id
       } else if (outlet) {
         await updateOutlet.mutateAsync({
           params: { outletId: outlet.id, organizationId },
-          body: payload,
+          body: parsed.payload,
         })
       }
       if (outletId && form.logoFile) {
@@ -497,16 +548,13 @@ function OutletFormDialog({
             }
           />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(event) => setForm((prev) => ({ ...prev, isActive: event.target.checked }))}
-          />
-          Outlet aktif
-        </label>
+        <ActiveStatusField
+          label="Outlet aktif"
+          description="Tampilkan outlet ini di kasir dan daftar cabang aktif."
+          checked={form.isActive}
+          disabled={isPending}
+          onCheckedChange={(checked) => setForm((prev) => ({ ...prev, isActive: checked }))}
+        />
       </form>
     </FormDrawer>
   )

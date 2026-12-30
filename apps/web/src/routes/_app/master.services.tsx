@@ -8,7 +8,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon, ShirtIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { PRICING_UNIT_LABEL } from '@/components/master/labels'
 import { MasterNav } from '@/components/master/master-nav'
 import { ServiceRecipeEditor } from '@/components/master/service-recipe-editor'
@@ -86,6 +86,7 @@ function MasterServicesPage() {
   const [editing, setEditing] = useState<ServiceDTO | null>(null)
   const [removing, setRemoving] = useState<ServiceDTO | null>(null)
   const [recipeService, setRecipeService] = useState<ServiceDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -103,139 +104,27 @@ function MasterServicesPage() {
   })
   const outletsQuery = useOutletList({ organizationId, page: 1, pageSize: 100 })
   const deleteService = useDeleteService()
+  const updateService = useUpdateService()
+
+  async function toggleActive(item: ServiceDTO, isActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateService.mutateAsync({
+        params: { serviceId: item.id, organizationId },
+        body: { isActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateService.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
 
   const outletNameById = new Map(
     (outletsQuery.data?.items ?? []).map((outlet) => [outlet.id, outlet.name] as const),
   )
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
-
-  let content
-  if (listQuery.isPending) {
-    content = <ResponsiveListSkeleton rows={5} columns={5} ariaLabel="Memuat daftar layanan" />
-  } else if (listQuery.isError) {
-    content = (
-      <ErrorState
-        description={
-          listQuery.error instanceof Error
-            ? listQuery.error.message
-            : 'Daftar layanan gagal dimuat.'
-        }
-        onRetry={() => void listQuery.refetch()}
-      />
-    )
-  } else if (items.length === 0) {
-    content = (
-      <EmptyState
-        icon={search ? SearchIcon : ShirtIcon}
-        title={search ? 'Tidak ada layanan yang cocok' : 'Belum ada layanan'}
-        description={
-          search ? 'Ubah kata kunci pencarian.' : 'Tambahkan layanan, harga, dan tahapan produksi.'
-        }
-      />
-    )
-  } else {
-    content = (
-      <ResponsiveDataList
-        items={items}
-        getKey={(item) => item.id}
-        desktopTableHeader={
-          <TableRow>
-            <TableHead>Layanan</TableHead>
-            <TableHead>Harga</TableHead>
-            <TableHead>Tahapan</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Aksi</TableHead>
-          </TableRow>
-        }
-        renderDesktopRow={(item) => (
-          <TableRow>
-            <TableCell>
-              <TruncatedText as="div" text={item.name} className="font-medium" />
-              <p className="text-sm text-muted-foreground">
-                <span className="font-mono tabular-nums">{item.code}</span>
-                {item.outletId
-                  ? ` · ${outletNameById.get(item.outletId) ?? 'Outlet'}`
-                  : ' · Semua outlet'}
-              </p>
-            </TableCell>
-            <TableCell className="tabular-nums">
-              {formatCurrency(item.unitPrice)}
-              <span className="text-muted-foreground">
-                {' '}
-                / {PRICING_UNIT_LABEL[item.pricingUnit]}
-              </span>
-            </TableCell>
-            <TableCell className="text-sm text-muted-foreground tabular-nums">
-              {item.workflowSteps.length} tahap
-            </TableCell>
-            <TableCell>
-              <ActiveStatus active={item.isActive} />
-            </TableCell>
-            <TableCell className="text-right">
-              <RowActionButtons
-                itemName={item.name}
-                onEdit={() => setEditing(item)}
-                onDelete={() => setRemoving(item)}
-                extraActions={
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="min-h-9"
-                    onClick={() => setRecipeService(item)}
-                  >
-                    Resep
-                  </Button>
-                }
-              />
-            </TableCell>
-          </TableRow>
-        )}
-        renderMobileCard={(item) => (
-          <Card className="p-4">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <TruncatedText as="div" text={item.name} className="font-semibold" />
-                <p className="mt-1 text-sm text-muted-foreground tabular-nums">
-                  {formatCurrency(item.unitPrice)} / {PRICING_UNIT_LABEL[item.pricingUnit]}
-                </p>
-              </div>
-              <ActiveStatus active={item.isActive} />
-            </div>
-            <div className="mt-3 flex justify-end gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setRecipeService(item)}
-              >
-                Resep
-              </Button>
-              <RowActionButtons
-                size="mobile"
-                itemName={item.name}
-                onEdit={() => setEditing(item)}
-                onDelete={() => setRemoving(item)}
-              />
-            </div>
-          </Card>
-        )}
-        pagination={{
-          page,
-          pageSize,
-          total,
-          itemLabel: 'layanan',
-          ariaLabel: 'Paginasi layanan',
-          onPageChange: setPage,
-          onPageSizeChange: (next) => {
-            setPageSize(next)
-            setPage(1)
-          },
-        }}
-      />
-    )
-  }
 
   const outletOptions: SelectOption<string>[] = [
     { value: ALL_OUTLETS_VALUE, label: 'Semua outlet' },
@@ -264,7 +153,28 @@ function MasterServicesPage() {
           aria-label="Cari layanan"
           onChange={(event) => setSearchInput(event.target.value)}
         />
-        {content}
+        <ServiceListContent
+          isPending={listQuery.isPending}
+          isError={listQuery.isError}
+          error={listQuery.error}
+          items={items}
+          total={total}
+          search={search}
+          page={page}
+          pageSize={pageSize}
+          outletNameById={outletNameById}
+          togglingId={togglingId}
+          onRetry={() => void listQuery.refetch()}
+          onToggleActive={(item, checked) => void toggleActive(item, checked)}
+          onEdit={setEditing}
+          onDelete={setRemoving}
+          onManageRecipe={setRecipeService}
+          onPageChange={setPage}
+          onPageSizeChange={(next) => {
+            setPageSize(next)
+            setPage(1)
+          }}
+        />
       </div>
 
       <ServiceFormDialog
@@ -310,6 +220,166 @@ function MasterServicesPage() {
         }}
       />
     </RequireRole>
+  )
+}
+
+function ServiceListContent({
+  isPending,
+  isError,
+  error,
+  items,
+  total,
+  search,
+  page,
+  pageSize,
+  outletNameById,
+  togglingId,
+  onRetry,
+  onToggleActive,
+  onEdit,
+  onDelete,
+  onManageRecipe,
+  onPageChange,
+  onPageSizeChange,
+}: {
+  isPending: boolean
+  isError: boolean
+  error: unknown
+  items: ServiceDTO[]
+  total: number
+  search: string
+  page: number
+  pageSize: number
+  outletNameById: Map<string, string>
+  togglingId: string | null
+  onRetry: () => void
+  onToggleActive: (item: ServiceDTO, checked: boolean) => void
+  onEdit: (item: ServiceDTO) => void
+  onDelete: (item: ServiceDTO) => void
+  onManageRecipe: (item: ServiceDTO) => void
+  onPageChange: (page: number) => void
+  onPageSizeChange: (pageSize: number) => void
+}) {
+  if (isPending) {
+    return <ResponsiveListSkeleton rows={5} columns={5} ariaLabel="Memuat daftar layanan" />
+  }
+  if (isError) {
+    return (
+      <ErrorState
+        description={error instanceof Error ? error.message : 'Daftar layanan gagal dimuat.'}
+        onRetry={onRetry}
+      />
+    )
+  }
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        icon={search ? SearchIcon : ShirtIcon}
+        title={search ? 'Tidak ada layanan yang cocok' : 'Belum ada layanan'}
+        description={
+          search ? 'Ubah kata kunci pencarian.' : 'Tambahkan layanan, harga, dan tahapan produksi.'
+        }
+      />
+    )
+  }
+  return (
+    <ResponsiveDataList
+      items={items}
+      getKey={(item) => item.id}
+      desktopTableHeader={
+        <TableRow>
+          <TableHead>Layanan</TableHead>
+          <TableHead>Harga</TableHead>
+          <TableHead>Tahapan</TableHead>
+          <TableHead>Status</TableHead>
+          <TableHead className="text-right">Aksi</TableHead>
+        </TableRow>
+      }
+      renderDesktopRow={(item) => (
+        <TableRow>
+          <TableCell>
+            <TruncatedText as="div" text={item.name} className="font-medium" />
+            <p className="text-sm text-muted-foreground">
+              <span className="font-mono tabular-nums">{item.code}</span>
+              {item.outletId
+                ? ` · ${outletNameById.get(item.outletId) ?? 'Outlet'}`
+                : ' · Semua outlet'}
+            </p>
+          </TableCell>
+          <TableCell className="tabular-nums">
+            {formatCurrency(item.unitPrice)}
+            <span className="text-muted-foreground"> / {PRICING_UNIT_LABEL[item.pricingUnit]}</span>
+          </TableCell>
+          <TableCell className="text-sm text-muted-foreground tabular-nums">
+            {item.workflowSteps.length} tahap
+          </TableCell>
+          <TableCell>
+            <ActiveStatusToggle
+              active={item.isActive}
+              pending={togglingId === item.id}
+              ariaLabel={`Ubah status aktif ${item.name}`}
+              onCheckedChange={(checked) => onToggleActive(item, checked)}
+            />
+          </TableCell>
+          <TableCell className="text-right">
+            <RowActionButtons
+              itemName={item.name}
+              onEdit={() => onEdit(item)}
+              onDelete={() => onDelete(item)}
+              extraActions={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="min-h-9"
+                  onClick={() => onManageRecipe(item)}
+                >
+                  Resep
+                </Button>
+              }
+            />
+          </TableCell>
+        </TableRow>
+      )}
+      renderMobileCard={(item) => (
+        <Card className="p-4">
+          <div className="flex items-start justify-between gap-2">
+            <div className="min-w-0">
+              <TruncatedText as="div" text={item.name} className="font-semibold" />
+              <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                {formatCurrency(item.unitPrice)} / {PRICING_UNIT_LABEL[item.pricingUnit]}
+              </p>
+            </div>
+            <ActiveStatusToggle
+              active={item.isActive}
+              pending={togglingId === item.id}
+              ariaLabel={`Ubah status aktif ${item.name}`}
+              onCheckedChange={(checked) => onToggleActive(item, checked)}
+            />
+          </div>
+          <div className="mt-3 flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => onManageRecipe(item)}>
+              Resep
+            </Button>
+            <RowActionButtons
+              size="mobile"
+              itemName={item.name}
+              onEdit={() => onEdit(item)}
+              onDelete={() => onDelete(item)}
+            />
+          </div>
+        </Card>
+      )}
+      pagination={{
+        page,
+        pageSize,
+        total,
+        itemLabel: 'layanan',
+        ariaLabel: 'Paginasi layanan',
+        onPageChange,
+        onPageSizeChange,
+      }}
+    />
   )
 }
 
@@ -493,16 +563,13 @@ function ServiceFormDialog({
             onChange={(workflowSteps) => setForm((prev) => ({ ...prev, workflowSteps }))}
           />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(event) => setForm((prev) => ({ ...prev, isActive: event.target.checked }))}
-          />
-          Layanan aktif
-        </label>
+        <ActiveStatusField
+          label="Layanan aktif"
+          description="Tampilkan layanan ini di kasir saat membuat pesanan."
+          checked={form.isActive}
+          disabled={isPending}
+          onCheckedChange={(checked) => setForm((prev) => ({ ...prev, isActive: checked }))}
+        />
       </form>
     </FormDrawer>
   )
