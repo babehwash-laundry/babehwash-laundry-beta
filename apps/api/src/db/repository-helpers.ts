@@ -49,6 +49,38 @@ export function actorUserIdOf(input: {
   return input.actor?.userId ?? input.fallbackUserId ?? null
 }
 
+type ActorIdentity = {
+  email: string | null | undefined
+  fullName: string | null | undefined
+}
+
+function mergeActorIdentity(
+  current: ActorIdentity,
+  fallback: { email: string | null; fullName: string | null },
+): ActorIdentity {
+  return {
+    email: current.email === undefined ? fallback.email : current.email,
+    fullName: current.fullName === undefined ? fallback.fullName : current.fullName,
+  }
+}
+
+async function fetchActorIdentity(
+  executor: DbExecutor,
+  userId: string,
+): Promise<{
+  email: string | null
+  fullName: string | null
+}> {
+  const found = await executor.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { email: true, fullName: true },
+  })
+  return {
+    email: found?.email ?? null,
+    fullName: found?.fullName ?? null,
+  }
+}
+
 /** Resolves full actor identity (userId, email, fullName) for audit log entries. */
 export async function resolveAuditActor({
   executor,
@@ -70,27 +102,23 @@ export async function resolveAuditActor({
     }
   }
 
-  let email = actor?.email
-  let fullName = actor?.fullName
-
-  if ((email === undefined || fullName === undefined) && knownUser?.id === userId) {
-    if (email === undefined) email = knownUser.email
-    if (fullName === undefined) fullName = knownUser.fullName
+  let identity: ActorIdentity = {
+    email: actor?.email,
+    fullName: actor?.fullName,
   }
 
-  if (email === undefined || fullName === undefined) {
-    const found = await executor.query.users.findFirst({
-      where: eq(users.id, userId),
-      columns: { email: true, fullName: true },
-    })
-    if (email === undefined) email = found?.email ?? null
-    if (fullName === undefined) fullName = found?.fullName ?? null
+  if (knownUser?.id === userId) {
+    identity = mergeActorIdentity(identity, knownUser)
+  }
+
+  if (identity.email === undefined || identity.fullName === undefined) {
+    identity = mergeActorIdentity(identity, await fetchActorIdentity(executor, userId))
   }
 
   return {
     userId,
-    email: email ?? null,
-    fullName: fullName ?? null,
+    email: identity.email ?? null,
+    fullName: identity.fullName ?? null,
   }
 }
 

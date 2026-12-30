@@ -93,6 +93,101 @@ async function deleteProofSafely({
   }
 }
 
+async function parseAndPrepareProofUpload(c: Context<ApiEnv>): Promise<
+  | {
+      ok: true
+      prepared: Awaited<ReturnType<typeof prepareAttachmentPayload>>
+    }
+  | { ok: false; response: Response }
+> {
+  let formBody: Record<string, unknown>
+  try {
+    formBody = await c.req.parseBody()
+  } catch {
+    return {
+      ok: false,
+      response: c.json(
+        errorBody('validation_error', 'Payload multipart/form-data tidak valid'),
+        400,
+      ),
+    }
+  }
+
+  const uploaded = formBody.file
+  if (!(uploaded instanceof File)) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', 'File bukti serah-terima wajib diisi'), 400),
+    }
+  }
+  if (uploaded.size === 0) {
+    return {
+      ok: false,
+      response: c.json(errorBody('validation_error', 'File bukti serah-terima kosong'), 400),
+    }
+  }
+  if (uploaded.size > ATTACHMENT_MAX_BYTES) {
+    return {
+      ok: false,
+      response: c.json(
+        errorBody('validation_error', 'Ukuran bukti serah-terima melebihi 2 MB'),
+        400,
+      ),
+    }
+  }
+
+  const declaredMime = uploaded.type.trim().toLowerCase()
+  if (declaredMime.length > 0 && !isAllowedProofMimeType(declaredMime)) {
+    return {
+      ok: false,
+      response: c.json(
+        errorBody('validation_error', 'Format bukti serah-terima harus JPEG, PNG, atau WebP'),
+        400,
+      ),
+    }
+  }
+
+  const rawBytes = new Uint8Array(await uploaded.arrayBuffer())
+  const detectedMime = detectAttachmentMimeType(rawBytes)
+  if (!detectedMime || !isAllowedProofMimeType(detectedMime)) {
+    return {
+      ok: false,
+      response: c.json(
+        errorBody('validation_error', 'Format bukti serah-terima harus JPEG, PNG, atau WebP'),
+        400,
+      ),
+    }
+  }
+
+  const rawFileName = uploaded.name.trim().split(/[/\\]/).pop()?.slice(0, 180) ?? 'delivery-proof'
+  let prepared
+  try {
+    prepared = await prepareAttachmentPayload({
+      fileName: rawFileName,
+      bytes: rawBytes,
+      declaredMimeType: uploaded.type,
+      images: c.env?.IMAGES,
+    })
+  } catch (error) {
+    if (error instanceof AttachmentValidationError) {
+      return { ok: false, response: c.json(errorBody('validation_error', error.message), 400) }
+    }
+    throw error
+  }
+
+  if (!isImageAttachmentMimeType(prepared.mimeType) || prepared.sizeBytes > ATTACHMENT_MAX_BYTES) {
+    return {
+      ok: false,
+      response: c.json(
+        errorBody('validation_error', 'Bukti serah-terima harus berupa gambar <= 2 MB'),
+        400,
+      ),
+    }
+  }
+
+  return { ok: true, prepared }
+}
+
 export type DeliveriesRoutesOptions = {
   repository?: DeliveriesRepository
   storage?: AttachmentStorage
@@ -284,66 +379,9 @@ export function createDeliveriesRoutes(options?: DeliveriesRoutesOptions) {
       return c.json(errorBody('internal_error', 'Storage lampiran belum dikonfigurasi'), 503)
     }
 
-    let formBody: Record<string, unknown>
-    try {
-      formBody = await c.req.parseBody()
-    } catch {
-      return c.json(errorBody('validation_error', 'Payload multipart/form-data tidak valid'), 400)
-    }
-
-    const uploaded = formBody.file
-    if (!(uploaded instanceof File)) {
-      return c.json(errorBody('validation_error', 'File bukti serah-terima wajib diisi'), 400)
-    }
-    if (uploaded.size === 0) {
-      return c.json(errorBody('validation_error', 'File bukti serah-terima kosong'), 400)
-    }
-    if (uploaded.size > ATTACHMENT_MAX_BYTES) {
-      return c.json(errorBody('validation_error', 'Ukuran bukti serah-terima melebihi 2 MB'), 400)
-    }
-
-    const declaredMime = uploaded.type.trim().toLowerCase()
-    if (declaredMime.length > 0 && !isAllowedProofMimeType(declaredMime)) {
-      return c.json(
-        errorBody('validation_error', 'Format bukti serah-terima harus JPEG, PNG, atau WebP'),
-        400,
-      )
-    }
-
-    const rawBytes = new Uint8Array(await uploaded.arrayBuffer())
-    const detectedMime = detectAttachmentMimeType(rawBytes)
-    if (!detectedMime || !isAllowedProofMimeType(detectedMime)) {
-      return c.json(
-        errorBody('validation_error', 'Format bukti serah-terima harus JPEG, PNG, atau WebP'),
-        400,
-      )
-    }
-
-    const rawFileName = uploaded.name.trim().split(/[/\\]/).pop()?.slice(0, 180) ?? 'delivery-proof'
-    let prepared
-    try {
-      prepared = await prepareAttachmentPayload({
-        fileName: rawFileName,
-        bytes: rawBytes,
-        declaredMimeType: uploaded.type,
-        images: c.env?.IMAGES,
-      })
-    } catch (error) {
-      if (error instanceof AttachmentValidationError) {
-        return c.json(errorBody('validation_error', error.message), 400)
-      }
-      throw error
-    }
-
-    if (
-      !isImageAttachmentMimeType(prepared.mimeType) ||
-      prepared.sizeBytes > ATTACHMENT_MAX_BYTES
-    ) {
-      return c.json(
-        errorBody('validation_error', 'Bukti serah-terima harus berupa gambar <= 2 MB'),
-        400,
-      )
-    }
+    const upload = await parseAndPrepareProofUpload(c)
+    if (!upload.ok) return upload.response
+    const { prepared } = upload
 
     const objectKey = createAttachmentObjectKey({
       organizationId,
