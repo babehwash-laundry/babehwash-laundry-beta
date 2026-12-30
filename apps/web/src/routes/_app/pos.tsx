@@ -372,16 +372,16 @@ function PosStepIndicator({ activeStep }: { activeStep: PosStep }) {
           const active = item === activeStep
           const done = index < currentIndex
           return (
-            <li key={item} className="min-w-0 flex-1">
+            <li key={item} className="min-w-max flex-1 sm:min-w-0">
               <div
                 className={cn(
-                  'flex h-11 items-center justify-center rounded-xl border px-2 text-center text-sm font-medium',
+                  'flex h-11 items-center justify-center rounded-xl border px-3 text-center text-sm font-medium whitespace-nowrap sm:px-2',
                   active && 'border-primary bg-primary/10 text-primary',
                   done && !active && 'border-border bg-muted/60 text-foreground',
                   !active && !done && 'border-border bg-card text-muted-foreground',
                 )}
               >
-                <span className="truncate">
+                <span>
                   {index + 1}. {POS_STEP_LABEL[item]}
                 </span>
               </div>
