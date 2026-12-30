@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type CSSProperties,
   type Ref,
@@ -56,6 +57,8 @@ export type SidebarProviderProps = ComponentProps<'div'> & {
   onOpenChange?: (open: boolean) => void
 }
 
+const emptySubscribe = () => () => {}
+
 export function SidebarProvider({
   defaultOpen,
   open: openProp,
@@ -68,6 +71,11 @@ export function SidebarProvider({
 }: SidebarProviderProps) {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = useState(false)
+  const hasHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  )
   const storeOpen = useSelector(uiStore.sidebarOpen)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
 
@@ -75,7 +83,7 @@ export function SidebarProvider({
     openProp ??
     (defaultOpen !== undefined
       ? defaultOpen
-      : typeof window === 'undefined' && ssrOpen !== undefined
+      : !hasHydrated && ssrOpen !== undefined
         ? ssrOpen
         : storeOpen)
 

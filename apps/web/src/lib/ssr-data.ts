@@ -24,7 +24,7 @@ function parseNamedCookie(cookieHeader: string | null | undefined, name: string)
 
 export const getSsrSidebarOpen = createServerFn({ method: 'GET' }).handler(async () => {
   const cookieHeader = getRequestHeader('cookie')
-  const value = parseNamedCookie(cookieHeader, 'sidebar:state')
+  const value = parseNamedCookie(cookieHeader, 'babehwash_laundry_beta_sidebar_open')
   if (value === 'false') return false
   return true
 })
