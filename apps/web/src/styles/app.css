@@ -163,6 +163,7 @@
   }
 
   body {
+    position: relative;
     @apply bg-background text-foreground antialiased;
     font-family: var(--font-sans);
   }
@@ -213,12 +214,14 @@
     contain-intrinsic-size: auto 52px;
   }
 
-  [data-slot='dialog-content'] {
+  [data-slot='dialog-content'],
+  [data-slot='drawer-body'] {
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
 
-  [data-slot='dialog-content']::-webkit-scrollbar {
+  [data-slot='dialog-content']::-webkit-scrollbar,
+  [data-slot='drawer-body']::-webkit-scrollbar {
     display: none;
   }
 }
