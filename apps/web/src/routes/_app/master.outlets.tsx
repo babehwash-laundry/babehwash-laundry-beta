@@ -9,10 +9,12 @@ import { OutletLogoThumb } from '@/components/master/outlet-logo-thumb'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { ConfirmDeleteDialog } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { CurrencyInput } from '@/components/ui/currency-input'
+import { PhoneInput } from '@/components/ui/phone-input'
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/pagination'
 import { ResponsiveDataList } from '@/components/ui/responsive-data-list'
 import { RowActionButtons } from '@/components/ui/row-actions'
@@ -383,7 +385,7 @@ function OutletFormDialog({
   }
 
   const footer = (
-    <FormDialogFooter
+    <FormDrawerFooter
       formId="outlet-form"
       submitLabel="Simpan"
       loading={isPending}
@@ -392,11 +394,11 @@ function OutletFormDialog({
   )
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       title={mode === 'create' ? 'Tambah outlet' : `Edit ${outlet?.name ?? 'outlet'}`}
       footer={footer}
-      className="max-w-xl"
+      size="lg"
       onOpenChange={onOpenChange}
     >
       <form
@@ -435,21 +437,21 @@ function OutletFormDialog({
         </FormField>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <FormField label="Telepon" htmlFor="outlet-phone">
-            <Input
+            <PhoneInput
               id="outlet-phone"
               value={form.phone}
               disabled={isPending}
-              onChange={(event) => setForm((prev) => ({ ...prev, phone: event.target.value }))}
+              placeholder="217901234"
+              onValueChange={(value) => setForm((prev) => ({ ...prev, phone: value }))}
             />
           </FormField>
           <FormField label="WhatsApp" htmlFor="outlet-wa">
-            <Input
+            <PhoneInput
               id="outlet-wa"
               value={form.whatsappNumber}
               disabled={isPending}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, whatsappNumber: event.target.value }))
-              }
+              placeholder="81234567890"
+              onValueChange={(value) => setForm((prev) => ({ ...prev, whatsappNumber: value }))}
             />
           </FormField>
         </div>
@@ -506,6 +508,6 @@ function OutletFormDialog({
           Outlet aktif
         </label>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }

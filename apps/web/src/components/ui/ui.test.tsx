@@ -9,6 +9,29 @@ import { Combobox, type ComboboxOption } from './combobox'
 import { DatePicker } from './date-picker'
 import { DateRangePicker } from './date-range-picker'
 import { ConfirmDeleteDialog, Dialog } from './dialog'
+import {
+  Drawer,
+  DrawerBackdrop,
+  DrawerBody,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerIndent,
+  DrawerIndentBackground,
+  DrawerOverlay,
+  DrawerPortal,
+  DrawerProvider,
+  DrawerSwipeArea,
+  DrawerSwipeHandle,
+  DrawerTitle,
+  DrawerTrigger,
+  DrawerViewport,
+  FormDrawer,
+  FormDrawerFooter,
+  NestedFormDrawer,
+} from './drawer'
 import { FormField } from './field'
 import { Input } from './input'
 import {
@@ -480,7 +503,8 @@ describe('UI Design System components', () => {
     expect(html).toContain('data-slot="popover-trigger"')
     expect(html).toContain('data-sidebar="menu-button"')
     expect(html).toContain('aria-haspopup="dialog"')
-    expect(html).toContain('role="tooltip"')
+    expect(html).toContain('aria-label="Sari Wulandari"')
+    expect(html).toContain('justify-center')
     expect(html).toContain('cursor-pointer')
   })
 
@@ -962,5 +986,170 @@ describe('UI Design System components', () => {
     expect(html).toContain('data-slot="input-group-button"')
     expect(html).toContain('Lunas penuh')
     expect(html).toContain('tabular-nums')
+  })
+
+  it('renders FormDrawer responsive SSR markup with swipe handle, desktop close button, scrollable body, and footer', () => {
+    const closedHtml = renderToStaticMarkup(
+      <FormDrawer open={false} onOpenChange={() => {}} title="Tertutup">
+        <p>Tidak tampil</p>
+      </FormDrawer>,
+    )
+    expect(closedHtml).toBe('')
+
+    const responsiveHtml = renderToStaticMarkup(
+      <FormDrawer
+        open
+        onOpenChange={() => {}}
+        title="Tambah layanan"
+        description="Atur nama, kategori, dan tarif dasar layanan laundry."
+        footer={
+          <FormDrawerFooter
+            formId="service-form"
+            submitLabel="Simpan layanan"
+            onCancel={() => {}}
+          />
+        }
+      >
+        <form id="service-form">
+          <Input placeholder="Cuci Komplit" />
+        </form>
+      </FormDrawer>,
+    )
+
+    expect(responsiveHtml).toContain('data-slot="drawer-overlay"')
+    expect(responsiveHtml).toContain('data-slot="drawer-viewport"')
+    expect(responsiveHtml).toContain('data-slot="drawer-content"')
+    expect(responsiveHtml).toContain('data-side="responsive"')
+    expect(responsiveHtml).toContain('role="dialog"')
+    expect(responsiveHtml).toContain('aria-modal="true"')
+    expect(responsiveHtml).toContain('aria-labelledby=')
+    expect(responsiveHtml).toContain('aria-describedby=')
+    expect(responsiveHtml).toContain('data-slot="drawer-swipe-handle"')
+    expect(responsiveHtml).toContain('md:hidden')
+    expect(responsiveHtml).toContain('h-1.5 w-9 rounded-full')
+    expect(responsiveHtml).toContain('aria-label="Tutup panel"')
+    expect(responsiveHtml).toContain('hidden md:inline-flex')
+    expect(responsiveHtml).toContain('data-slot="drawer-header"')
+    expect(responsiveHtml).toContain('data-slot="drawer-title"')
+    expect(responsiveHtml).toContain('data-slot="drawer-description"')
+    expect(responsiveHtml).toContain('data-slot="drawer-body"')
+    expect(responsiveHtml).toContain('data-drawer-content=""')
+    expect(responsiveHtml).toContain('data-slot="drawer-footer"')
+    expect(responsiveHtml).toContain('env(safe-area-inset-bottom)')
+    expect(responsiveHtml).toContain('md:max-w-lg')
+    expect(responsiveHtml).toContain('Tambah layanan')
+    expect(responsiveHtml).toContain('Atur nama, kategori, dan tarif dasar layanan laundry.')
+    expect(responsiveHtml).toContain('data-nested-drawer-open')
+
+    const rightHtml = renderToStaticMarkup(
+      <FormDrawer open side="right" size="xl" onOpenChange={() => {}} title="Detail pesanan">
+        <p>Ringkasan</p>
+      </FormDrawer>,
+    )
+    expect(rightHtml).toContain('data-side="right"')
+    expect(rightHtml).toContain('max-w-2xl')
+    expect(rightHtml).not.toContain('data-slot="drawer-swipe-handle"')
+
+    const bottomHtml = renderToStaticMarkup(
+      <FormDrawer open side="bottom" onOpenChange={() => {}} title="Filter status">
+        <p>Pilihan filter</p>
+      </FormDrawer>,
+    )
+    expect(bottomHtml).toContain('data-side="bottom"')
+    expect(bottomHtml).toContain('data-slot="drawer-swipe-handle"')
+    expect(bottomHtml).toContain('rounded-t-2xl')
+  })
+
+  it('renders FormDrawerFooter with responsive stacking, touch targets, form association, and loading state', () => {
+    const idleHtml = renderToStaticMarkup(
+      <FormDrawerFooter
+        formId="customer-form"
+        submitLabel="Simpan pelanggan"
+        onCancel={() => {}}
+      />,
+    )
+
+    expect(idleHtml).toContain('data-slot="form-drawer-footer"')
+    expect(idleHtml).toContain('flex-col-reverse')
+    expect(idleHtml).toContain('sm:flex-row')
+    expect(idleHtml).toContain('min-h-11')
+    expect(idleHtml).toContain('form="customer-form"')
+    expect(idleHtml).toContain('type="submit"')
+    expect(idleHtml).toContain('Simpan pelanggan')
+    expect(idleHtml).toContain('Batal')
+
+    const loadingHtml = renderToStaticMarkup(
+      <FormDrawerFooter
+        formId="customer-form"
+        submitLabel="Menyimpan..."
+        cancelLabel="Tutup"
+        loading
+        onCancel={() => {}}
+      />,
+    )
+
+    expect((loadingHtml.match(/disabled=""/g) ?? []).length).toBe(2)
+    expect(loadingHtml).toContain('aria-busy="true"')
+    expect(loadingHtml).toContain('animate-spin')
+    expect(loadingHtml).toContain('Menyimpan...')
+    expect(loadingHtml).toContain('Tutup')
+  })
+
+  it('supports nested FormDrawer composition and exports all Base UI Drawer primitives', () => {
+    const nestedHtml = renderToStaticMarkup(
+      <FormDrawer open onOpenChange={() => {}} title="Pesanan baru">
+        <p>Form utama</p>
+        <NestedFormDrawer open onOpenChange={() => {}} title="Tambah pelanggan cepat">
+          <p>Form sekunder</p>
+        </NestedFormDrawer>
+      </FormDrawer>,
+    )
+
+    expect(nestedHtml).toContain('Pesanan baru')
+    expect(nestedHtml).toContain('Tambah pelanggan cepat')
+    expect(nestedHtml).toContain('data-nested=""')
+    // Only the root drawer renders the backdrop overlay in nested stacks
+    expect((nestedHtml.match(/data-slot="drawer-overlay"/g) ?? []).length).toBe(1)
+    expect((nestedHtml.match(/role="dialog"/g) ?? []).length).toBe(2)
+
+    const lowLevelHtml = renderToStaticMarkup(
+      <DrawerProvider>
+        <DrawerIndentBackground />
+        <DrawerIndent>
+          <Drawer open>
+            <DrawerTrigger>Buka drawer</DrawerTrigger>
+            <DrawerContent side="bottom">
+              <DrawerHeader>
+                <DrawerTitle>Judul drawer</DrawerTitle>
+                <DrawerDescription>Deskripsi singkat</DrawerDescription>
+              </DrawerHeader>
+              <DrawerBody>
+                <p>Konten drawer</p>
+              </DrawerBody>
+              <DrawerFooter>
+                <DrawerClose>Tutup</DrawerClose>
+              </DrawerFooter>
+            </DrawerContent>
+          </Drawer>
+        </DrawerIndent>
+      </DrawerProvider>,
+    )
+
+    expect(lowLevelHtml).toContain('data-slot="drawer-indent-background"')
+    expect(lowLevelHtml).toContain('data-slot="drawer-indent"')
+    expect(lowLevelHtml).toContain('data-slot="drawer-trigger"')
+    expect(lowLevelHtml).toContain('data-slot="drawer-content"')
+    expect(lowLevelHtml).toContain('data-slot="drawer-swipe-handle"')
+    expect(lowLevelHtml).toContain('data-slot="drawer-header"')
+    expect(lowLevelHtml).toContain('data-slot="drawer-body"')
+    expect(lowLevelHtml).toContain('data-slot="drawer-footer"')
+    expect(lowLevelHtml).toContain('Judul drawer')
+    expect(lowLevelHtml).toContain('Deskripsi singkat')
+    expect(lowLevelHtml).toContain('Konten drawer')
+    expect(DrawerOverlay).toBe(DrawerBackdrop)
+    expect(typeof DrawerPortal).toBe('function')
+    expect(typeof DrawerViewport).toBe('function')
+    expect(typeof DrawerSwipeHandle).toBe('function')
+    expect(typeof DrawerSwipeArea).toBe('function')
   })
 })

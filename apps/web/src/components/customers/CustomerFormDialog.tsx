@@ -1,8 +1,9 @@
 import type { CustomerDTO } from '@babehwash-laundry-beta/shared/contracts'
 import { useState, type FormEvent } from 'react'
-import { Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { PhoneInput } from '@/components/ui/phone-input'
 import { Textarea } from '@/components/ui/textarea'
 import { useCreateCustomer, useUpdateCustomer } from '@/hooks/api/useCustomers'
 
@@ -39,6 +40,10 @@ export function CustomerFormDialog({
     const whatsapp = whatsappNumber.trim()
     if (!name) {
       setError('Nama lengkap wajib diisi.')
+      return
+    }
+    if (!whatsapp) {
+      setError('Nomor WhatsApp wajib diisi.')
       return
     }
     if (whatsapp.length < 8) {
@@ -81,12 +86,12 @@ export function CustomerFormDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
       title={isEdit ? 'Edit pelanggan' : 'Tambah pelanggan'}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="customer-form"
           submitLabel="Simpan"
           loading={isPending}
@@ -110,13 +115,12 @@ export function CustomerFormDialog({
           />
         </FormField>
         <FormField label="WhatsApp" htmlFor="customer-whatsapp" required>
-          <Input
+          <PhoneInput
             id="customer-whatsapp"
             value={whatsappNumber}
             disabled={isPending}
-            inputMode="tel"
-            placeholder="62812…"
-            onChange={(event) => setWhatsappNumber(event.target.value)}
+            placeholder="81234567890"
+            onValueChange={setWhatsappNumber}
           />
         </FormField>
         <FormField label="Alamat" htmlFor="customer-address">
@@ -138,6 +142,6 @@ export function CustomerFormDialog({
           />
         </FormField>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }

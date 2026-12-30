@@ -15,8 +15,10 @@ import {
   type PosStep,
   type PosSubmittedOrder,
 } from '@/components/pos/types'
-import { SimpleSelect } from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
 import { FormField } from '@/components/ui/field'
+import { SimpleSelect } from '@/components/ui/select'
+import { EmptyState, ErrorState, TableSkeleton } from '@/components/ui/states'
 import {
   useItemCatalogList,
   usePaymentMethodList,
@@ -24,6 +26,7 @@ import {
   useServiceList,
   useVoucherList,
 } from '@/hooks/api/useMasterData'
+import { useOrderDetail, useOrderList } from '@/hooks/api/useOrders'
 import { useOutletDetail, useOutletList } from '@/hooks/api/useOutlets'
 import { activeOutletId } from '@/lib/access'
 import { formatShortDate } from '@/lib/format'
@@ -31,12 +34,17 @@ import { useAppProfile } from '@/lib/use-app-profile'
 import { cn } from '@/lib/utils'
 
 export const Route = createFileRoute('/_app/pos')({
+  validateSearch: (search: Record<string, unknown>): { id?: string } => ({
+    id: typeof search.id === 'string' && search.id.trim() ? search.id.trim() : undefined,
+  }),
   head: () => ({ meta: [{ title: 'POS Kasir · Babehwash Laundry' }] }),
   component: PosCashierPage,
 })
 
 function PosCashierPage() {
   const { me, role } = useAppProfile()
+  const { id: orderSlug } = Route.useSearch()
+  const navigate = Route.useNavigate()
   const membershipOutletId = activeOutletId(me)
 
   return (
@@ -44,6 +52,13 @@ function PosCashierPage() {
       <PosCashierFlow
         membershipOutletId={membershipOutletId}
         canPickOutlet={role === 'owner' || role === 'admin'}
+        orderSlug={orderSlug ?? null}
+        onOrderSlugChange={(nextSlug) => {
+          void navigate({
+            search: nextSlug ? { id: nextSlug } : {},
+            replace: true,
+          })
+        }}
       />
     </RequireRole>
   )
@@ -52,13 +67,40 @@ function PosCashierPage() {
 function PosCashierFlow({
   membershipOutletId,
   canPickOutlet,
+  orderSlug,
+  onOrderSlugChange,
 }: {
   membershipOutletId: string | null
   canPickOutlet: boolean
+  orderSlug: string | null
+  onOrderSlugChange: (orderSlug: string | null) => void
 }) {
-  const [step, setStep] = useState<PosStep>('customer')
+  const [step, setStep] = useState<PosStep>(() => (orderSlug ? 'receipt' : 'customer'))
   const [draft, setDraft] = useState<PosDraft>(() => createEmptyPosDraft(membershipOutletId))
   const [submitted, setSubmitted] = useState<PosSubmittedOrder | null>(null)
+
+  const shouldRestoreOrder = Boolean(orderSlug && submitted?.order.orderNumber !== orderSlug)
+  const restoredOrderSearchQuery = useOrderList({
+    page: 1,
+    pageSize: 10,
+    search: orderSlug ?? undefined,
+    enabled: shouldRestoreOrder,
+  })
+  const matchedOrderSummary = useMemo(() => {
+    if (!orderSlug) return null
+    const items = restoredOrderSearchQuery.data?.items ?? []
+    return items.find((item) => item.orderNumber === orderSlug) ?? null
+  }, [orderSlug, restoredOrderSearchQuery.data?.items])
+
+  const restoredOrderDetailQuery = useOrderDetail({
+    orderId: matchedOrderSummary?.id ?? '',
+    enabled: shouldRestoreOrder && Boolean(matchedOrderSummary?.id),
+  })
+  const restoredOrder = shouldRestoreOrder ? (restoredOrderDetailQuery.data ?? null) : null
+  const restoredOutletDetailQuery = useOutletDetail({
+    outletId: restoredOrder?.outletId ?? '',
+    enabled: Boolean(restoredOrder?.outletId),
+  })
 
   const outletsQuery = useOutletList({
     page: 1,
@@ -69,17 +111,43 @@ function PosCashierFlow({
     .filter((outlet) => outlet.isActive)
     .map((outlet) => ({ value: outlet.id, label: `${outlet.name} (${outlet.code})` }))
 
-  const resolvedOutletId = draft.outletId ?? membershipOutletId
+  const resolvedOutletId = draft.outletId ?? restoredOrder?.outletId ?? membershipOutletId
   const outletDetailQuery = useOutletDetail({
     outletId: resolvedOutletId ?? '',
     enabled: Boolean(resolvedOutletId),
   })
-  const outlet = outletDetailQuery.data ?? null
+  const outlet = restoredOrder
+    ? (restoredOutletDetailQuery.data ?? outletDetailQuery.data ?? null)
+    : (outletDetailQuery.data ?? null)
+
+  const activeSubmitted: PosSubmittedOrder | null = useMemo(() => {
+    if (submitted && (!orderSlug || submitted.order.orderNumber === orderSlug)) {
+      return submitted
+    }
+    if (!restoredOrder) return null
+    return {
+      order: restoredOrder,
+      outletName: outlet?.name ?? 'Babehwash Laundry',
+      outletAddress: outlet?.address ?? null,
+      outletPhone: outlet?.phone ?? outlet?.whatsappNumber ?? null,
+    }
+  }, [
+    orderSlug,
+    outlet?.address,
+    outlet?.name,
+    outlet?.phone,
+    outlet?.whatsappNumber,
+    restoredOrder,
+    submitted,
+  ])
+
+  const activeStep: PosStep = activeSubmitted || shouldRestoreOrder ? 'receipt' : step
 
   const servicesQuery = useServiceList({
     page: 1,
     pageSize: 100,
     outletId: resolvedOutletId ?? undefined,
+    enabled: Boolean(resolvedOutletId),
   })
   const perfumesQuery = usePerfumeList({ page: 1, pageSize: 100 })
   const vouchersQuery = useVoucherList({ page: 1, pageSize: 100 })
@@ -117,6 +185,7 @@ function PosCashierFlow({
     setSubmitted(null)
     setDraft(createEmptyPosDraft(resolvedOutletId))
     setStep('customer')
+    onOrderSlugChange(null)
   }
 
   function goTo(next: PosStep) {
@@ -133,7 +202,7 @@ function PosCashierFlow({
         description="Alur kasir: pelanggan, layanan, bayar, lalu cetak atau kirim nota."
       />
 
-      {canPickOutlet ? (
+      {canPickOutlet && !activeSubmitted && !shouldRestoreOrder ? (
         <FormField label="Outlet">
           <SimpleSelect
             options={outletOptions}
@@ -148,7 +217,7 @@ function PosCashierFlow({
         </FormField>
       ) : null}
 
-      {!resolvedOutletId ? (
+      {!resolvedOutletId && !shouldRestoreOrder && !activeSubmitted ? (
         <p className="rounded-2xl border border-amber-500/30 bg-amber-50/80 px-4 py-3 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
           Pilih outlet terlebih dahulu sebelum membuat order.
         </p>
@@ -157,8 +226,8 @@ function PosCashierFlow({
       <nav aria-label="Langkah POS" className="overflow-x-auto">
         <ol className="flex min-w-0 gap-2">
           {POS_STEP_ORDER.map((item, index) => {
-            const active = item === step
-            const currentIndex = POS_STEP_ORDER.indexOf(step)
+            const active = item === activeStep
+            const currentIndex = POS_STEP_ORDER.indexOf(activeStep)
             const done = index < currentIndex
             return (
               <li key={item} className="min-w-0 flex-1">
@@ -180,7 +249,7 @@ function PosCashierFlow({
         </ol>
       </nav>
 
-      {step === 'customer' ? (
+      {activeStep === 'customer' ? (
         <CustomerSelectorStep
           outletId={resolvedOutletId}
           selected={draft.customer}
@@ -192,7 +261,7 @@ function PosCashierFlow({
         />
       ) : null}
 
-      {step === 'cart' ? (
+      {activeStep === 'cart' ? (
         <ServiceCartStep
           draft={draft}
           totals={totals}
@@ -218,7 +287,7 @@ function PosCashierFlow({
         />
       ) : null}
 
-      {step === 'payment' ? (
+      {activeStep === 'payment' ? (
         <PaymentAndItemsStep
           draft={draft}
           totals={totals}
@@ -230,18 +299,48 @@ function PosCashierFlow({
         />
       ) : null}
 
-      {step === 'receipt' ? (
-        <OrderReceiptActionsStep
-          draft={draft}
-          totals={totals}
-          outletName={outlet?.name ?? 'Babehwash Laundry'}
-          outletAddress={outlet?.address ?? null}
-          outletPhone={outlet?.phone ?? outlet?.whatsappNumber ?? null}
-          submitted={submitted}
-          onSubmitted={setSubmitted}
-          onBack={() => goTo('payment')}
-          onNewOrder={resetFlow}
-        />
+      {activeStep === 'receipt' ? (
+        shouldRestoreOrder && !activeSubmitted ? (
+          restoredOrderSearchQuery.isPending ||
+          (matchedOrderSummary && restoredOrderDetailQuery.isPending) ? (
+            <div className="rounded-2xl border border-border bg-card p-4">
+              <TableSkeleton rows={5} />
+            </div>
+          ) : restoredOrderSearchQuery.isError || restoredOrderDetailQuery.isError ? (
+            <ErrorState
+              description="Gagal memuat ulang nota transaksi."
+              onRetry={() => {
+                void restoredOrderSearchQuery.refetch()
+                if (matchedOrderSummary?.id) void restoredOrderDetailQuery.refetch()
+              }}
+            />
+          ) : (
+            <div className="space-y-4">
+              <EmptyState
+                title="Nota tidak ditemukan"
+                description={`Order ${orderSlug ?? ''} tidak ditemukan atau sudah tidak tersedia.`}
+              />
+              <Button type="button" className="h-11 w-full" onClick={resetFlow}>
+                Buat order baru
+              </Button>
+            </div>
+          )
+        ) : (
+          <OrderReceiptActionsStep
+            draft={draft}
+            totals={totals}
+            outletName={outlet?.name ?? 'Babehwash Laundry'}
+            outletAddress={outlet?.address ?? null}
+            outletPhone={outlet?.phone ?? outlet?.whatsappNumber ?? null}
+            submitted={activeSubmitted}
+            onSubmitted={(next) => {
+              setSubmitted(next)
+              onOrderSlugChange(next.order.orderNumber)
+            }}
+            onBack={() => goTo('payment')}
+            onNewOrder={resetFlow}
+          />
+        )
       ) : null}
     </div>
   )

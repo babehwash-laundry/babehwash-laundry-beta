@@ -32,6 +32,11 @@ function buildCreateBody(draft: PosDraft, totals: PosTotals): CreateOrderInputDT
   if (!draft.outletId) throw new Error('Outlet belum dipilih.')
   if (!draft.customer) throw new Error('Pelanggan belum dipilih.')
   if (draft.lines.length === 0) throw new Error('Keranjang masih kosong.')
+  if (draft.voucherId && totals.voucherMessage) {
+    throw new Error(
+      `Voucher belum dapat diterapkan: ${totals.voucherMessage} Kembali ke langkah Layanan untuk menambah belanja atau melepas voucher.`,
+    )
+  }
 
   const garmentItems = draft.items
     .filter((item) => item.name.trim())
@@ -70,6 +75,19 @@ function buildCreateBody(draft: PosDraft, totals: PosTotals): CreateOrderInputDT
   return body
 }
 
+function paymentStatusLabel(status: PosSubmittedOrder['order']['paymentStatus']): string {
+  switch (status) {
+    case 'paid':
+      return 'Lunas'
+    case 'partial':
+      return 'Sebagian'
+    case 'unpaid':
+      return 'Belum lunas'
+    default:
+      return status
+  }
+}
+
 function toReceiptData(submitted: PosSubmittedOrder): ReceiptPrintData {
   const { order } = submitted
   return {
@@ -95,7 +113,7 @@ function toReceiptData(submitted: PosSubmittedOrder): ReceiptPrintData {
     paidAmount: order.paidAmount,
     qrCodePayload: order.qrCodePayload,
     notes: order.notes,
-    paymentStatusLabel: order.paymentStatus,
+    paymentStatusLabel: paymentStatusLabel(order.paymentStatus),
     fulfillmentLabel: fulfillmentLabel(order.fulfillmentType),
   }
 }
@@ -294,11 +312,20 @@ export function OrderReceiptActionsStep({
             <span className="text-muted-foreground">Subtotal</span>
             <Money amount={totals.subtotal} />
           </div>
-          {totals.discount > 0 ? (
+          {totals.discount > 0 || draft.voucherId ? (
             <div className="flex justify-between gap-3">
               <span className="text-muted-foreground">Diskon</span>
-              <Money amount={-totals.discount} />
+              <Money
+                amount={totals.discount > 0 ? -totals.discount : 0}
+                className={cn(totals.discount > 0 && 'text-emerald-700 dark:text-emerald-300')}
+              />
             </div>
+          ) : null}
+          {draft.voucherId && totals.voucherMessage ? (
+            <p className="rounded-xl border border-amber-500/30 bg-amber-50/80 px-3 py-2 text-sm text-amber-950 dark:bg-amber-950/30 dark:text-amber-100">
+              Voucher belum dapat diterapkan: {totals.voucherMessage} Kembali ke langkah Layanan
+              untuk menambah belanja atau melepas voucher.
+            </p>
           ) : null}
           {totals.tax > 0 ? (
             <div className="flex justify-between gap-3">

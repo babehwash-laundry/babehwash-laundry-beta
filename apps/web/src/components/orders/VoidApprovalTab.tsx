@@ -7,7 +7,7 @@ import { Money } from '@/components/ui/money'
 import { DEFAULT_PAGE_SIZE } from '@/components/ui/pagination'
 import { ResponsiveDataList } from '@/components/ui/responsive-data-list'
 import { EmptyState, ErrorState, ResponsiveListSkeleton } from '@/components/ui/states'
-import { TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { TableCell, TableHead, TableRow } from '@/components/ui/table'
 import { TruncatedText } from '@/components/ui/tooltip'
 import {
   useApproveOrderVoid,
@@ -103,15 +103,13 @@ export function VoidApprovalTab({ organizationId, outletId, enabled }: VoidAppro
           },
         }}
         desktopTableHeader={
-          <TableHeader>
-            <TableRow>
-              <TableHead>Nomor</TableHead>
-              <TableHead>Pelanggan</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Total</TableHead>
-              <TableHead className="text-right">Aksi</TableHead>
-            </TableRow>
-          </TableHeader>
+          <TableRow>
+            <TableHead>Nomor</TableHead>
+            <TableHead>Pelanggan</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead>Total</TableHead>
+            <TableHead className="text-right">Aksi</TableHead>
+          </TableRow>
         }
         renderDesktopRow={(order) => (
           <TableRow>

@@ -140,12 +140,11 @@ export function ThermalReceiptPrint({
       <div
         id={printId}
         className={cn(
-          'mx-auto rounded-xl border border-border bg-white p-3 font-mono text-[11px] leading-4 text-black shadow-xs',
+          'mx-auto w-fit max-w-full overflow-x-auto rounded-xl border border-border bg-white px-4 py-4 font-mono text-[12px] leading-[1.45] text-black tabular-nums shadow-xs print:w-auto print:overflow-visible print:rounded-none print:border-0 print:p-0 print:text-[10px] print:leading-[1.3] print:shadow-none',
           widthClass,
-          paperWidth === 58 ? 'w-[58mm] max-w-[58mm]' : 'w-[80mm] max-w-[80mm]',
         )}
       >
-        <pre className="break-words whitespace-pre-wrap">{textPreview}</pre>
+        <pre className="m-0 font-mono whitespace-pre">{textPreview}</pre>
         {data.qrCodePayload?.trim() ? (
           <div className="mt-3 flex justify-center">
             <QrCodeSvg payload={data.qrCodePayload} size={paperWidth === 58 ? 96 : 120} />

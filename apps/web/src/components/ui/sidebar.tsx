@@ -11,6 +11,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ComponentProps,
   type CSSProperties,
   type Ref,
@@ -19,6 +20,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { Tooltip } from '@/components/ui/tooltip'
 import { cn } from '@/lib/utils'
 import { SIDEBAR_COOKIE_NAME, SIDEBAR_STORAGE_KEY, uiStore } from '@/stores/ui'
 
@@ -55,6 +57,8 @@ export type SidebarProviderProps = ComponentProps<'div'> & {
   onOpenChange?: (open: boolean) => void
 }
 
+const emptySubscribe = () => () => {}
+
 export function SidebarProvider({
   defaultOpen,
   open: openProp,
@@ -67,6 +71,11 @@ export function SidebarProvider({
 }: SidebarProviderProps) {
   const isMobile = useIsMobile()
   const [openMobile, setOpenMobile] = useState(false)
+  const hasHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  )
   const storeOpen = useSelector(uiStore.sidebarOpen)
   const triggerRef = useRef<HTMLButtonElement | null>(null)
 
@@ -74,7 +83,7 @@ export function SidebarProvider({
     openProp ??
     (defaultOpen !== undefined
       ? defaultOpen
-      : typeof window === 'undefined' && ssrOpen !== undefined
+      : !hasHydrated && ssrOpen !== undefined
         ? ssrOpen
         : storeOpen)
 
@@ -367,7 +376,11 @@ export function SidebarHeader({ className, ...props }: ComponentProps<'div'>) {
     <div
       data-slot="sidebar-header"
       data-sidebar="header"
-      className={cn('flex flex-col gap-2 p-3', isMobile && 'pr-16', className)}
+      className={cn(
+        'flex h-16 shrink-0 flex-col justify-center gap-2 px-3 group-data-[collapsible=icon]:h-14 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-0',
+        isMobile && 'pr-16',
+        className,
+      )}
       {...props}
     />
   )
@@ -432,7 +445,7 @@ export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
         data-sidebar="content"
         onScroll={updateScrollHints}
         className={cn(
-          'flex min-h-0 sidebar-scroll flex-1 flex-col gap-1 overflow-y-auto px-0 py-1.5 group-data-[collapsible=icon]:overflow-visible',
+          'flex min-h-0 sidebar-scroll flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-0 py-1.5',
           className,
         )}
         {...props}
@@ -440,14 +453,14 @@ export function SidebarContent({ className, ...props }: ComponentProps<'div'>) {
       <div
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-x-0 top-0 z-10 h-7 bg-linear-to-b from-sidebar to-transparent transition-opacity duration-200 group-data-[collapsible=icon]:hidden motion-reduce:transition-none',
+          'pointer-events-none absolute inset-x-0 top-0 z-10 h-7 bg-linear-to-b from-sidebar to-transparent transition-opacity duration-200 motion-reduce:transition-none',
           canScrollUp ? 'opacity-100' : 'opacity-0',
         )}
       />
       <div
         aria-hidden="true"
         className={cn(
-          'pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 bg-linear-to-t from-sidebar via-sidebar/80 to-transparent transition-opacity duration-200 group-data-[collapsible=icon]:hidden motion-reduce:transition-none',
+          'pointer-events-none absolute inset-x-0 bottom-0 z-10 h-14 bg-linear-to-t from-sidebar via-sidebar/80 to-transparent transition-opacity duration-200 motion-reduce:transition-none',
           canScrollDown ? 'opacity-100' : 'opacity-0',
         )}
       />
@@ -542,7 +555,7 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: 'min-h-11 py-2 md:min-h-10 md:py-1.5',
         sm: 'min-h-10 py-1.5 text-sm',
-        lg: 'min-h-12 border-r-0 px-3 py-2 group-data-[collapsible=icon]:size-11',
+        lg: 'min-h-12 border-r-0 px-3 py-2 group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:p-0',
       },
     },
     defaultVariants: {
@@ -598,14 +611,10 @@ export function SidebarMenuButton({
   }
 
   return (
-    <div className="group/tooltip relative flex w-full items-center">
-      {button}
-      <span
-        role="tooltip"
-        className="pointer-events-none absolute left-full z-50 ml-3 hidden animate-in rounded-xl border border-border bg-popover px-3 py-1.5 text-sm font-medium whitespace-nowrap text-popover-foreground shadow-md duration-150 fade-in-0 group-hover/tooltip:block group-has-focus-visible/tooltip:block motion-reduce:animate-none"
-      >
-        {tooltip}
-      </span>
+    <div className="flex w-full justify-center">
+      <Tooltip content={tooltip} side="right" sideOffset={10} delayDuration={80}>
+        {button}
+      </Tooltip>
     </div>
   )
 }

@@ -528,35 +528,46 @@ export function createDrizzleOrdersRepository(db: Database): OrdersRepository {
       if (params.paymentStatus) filters.push(eq(orders.paymentStatus, params.paymentStatus))
       if (params.customerId) filters.push(eq(orders.customerId, params.customerId))
 
-      const whereClause = and(...filters)
       const search = params.search?.trim()
+      if (search) {
+        const pattern = `%${escapeLikePattern(search)}%`
+        filters.push(
+          or(
+            ilike(orders.orderNumber, pattern),
+            ilike(customers.fullName, pattern),
+            ilike(customers.whatsappNumber, pattern),
+          )!,
+        )
+      }
 
-      const rowList = await db.query.orders.findMany({
-        where: search
-          ? and(
-              whereClause,
-              or(
-                ilike(orders.orderNumber, `%${escapeLikePattern(search)}%`),
-                sql`exists (
-                  select 1 from ${customers}
-                  where ${customers.id} = ${orders.customerId}
-                    and (
-                      ${customers.fullName} ilike ${`%${escapeLikePattern(search)}%`}
-                      or ${customers.whatsappNumber} ilike ${`%${escapeLikePattern(search)}%`}
-                    )
-                )`,
-              ),
-            )
-          : whereClause,
-        with: {
-          customer: { columns: { fullName: true, whatsappNumber: true } },
-        },
-        orderBy: [desc(orders.createdAt), desc(orders.id)],
-        limit: pageSize,
-        offset,
-      })
+      const whereClause = and(...filters)
 
-      const totalRowList = await db.select({ total: count() }).from(orders).where(whereClause)
+      const [rowList, totalRowList] = await Promise.all([
+        db
+          .select({
+            id: orders.id,
+            outletId: orders.outletId,
+            orderNumber: orders.orderNumber,
+            status: orders.status,
+            paymentStatus: orders.paymentStatus,
+            customerName: customers.fullName,
+            customerWhatsapp: customers.whatsappNumber,
+            total: orders.total,
+            paidAmount: orders.paidAmount,
+            createdAt: orders.createdAt,
+          })
+          .from(orders)
+          .leftJoin(customers, eq(orders.customerId, customers.id))
+          .where(whereClause)
+          .orderBy(desc(orders.createdAt), desc(orders.id))
+          .limit(pageSize)
+          .offset(offset),
+        db
+          .select({ total: count() })
+          .from(orders)
+          .leftJoin(customers, eq(orders.customerId, customers.id))
+          .where(whereClause),
+      ])
 
       return {
         items: rowList.map((row) => ({
@@ -565,8 +576,8 @@ export function createDrizzleOrdersRepository(db: Database): OrdersRepository {
           orderNumber: row.orderNumber,
           status: row.status,
           paymentStatus: row.paymentStatus,
-          customerName: row.customer?.fullName ?? '',
-          customerWhatsapp: row.customer?.whatsappNumber ?? '',
+          customerName: row.customerName ?? '',
+          customerWhatsapp: row.customerWhatsapp ?? '',
           total: row.total,
           paidAmount: row.paidAmount,
           createdAt: toIso(row.createdAt),

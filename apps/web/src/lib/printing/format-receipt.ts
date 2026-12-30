@@ -36,11 +36,27 @@ function formatQuantity(quantity: number, pricingUnit?: string | null): string {
 function formatCreatedAt(value?: string | null): string | null {
   if (!value?.trim()) return null
   const trimmed = value.trim()
+  if (/^\d{4}-\d{2}-\d{2}T/.test(trimmed)) {
+    const parsed = new Date(trimmed)
+    if (!Number.isNaN(parsed.getTime())) {
+      const parts = new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }).formatToParts(parsed)
+      const pick = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((part) => part.type === type)?.value ?? ''
+      const dateLabel = formatShortDate(`${pick('year')}-${pick('month')}-${pick('day')}`)
+      const hour = pick('hour') === '24' ? '00' : pick('hour')
+      return `${dateLabel} ${hour}:${pick('minute')}`
+    }
+  }
   if (/^\d{4}-\d{2}-\d{2}/.test(trimmed)) {
-    const datePart = trimmed.slice(0, 10)
-    const timePart = trimmed.includes('T') ? trimmed.slice(11, 16) : null
-    const dateLabel = formatShortDate(datePart)
-    return timePart ? `${dateLabel} ${timePart}` : dateLabel
+    return formatShortDate(trimmed.slice(0, 10))
   }
   return trimmed
 }

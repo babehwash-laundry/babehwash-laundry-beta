@@ -340,4 +340,36 @@ describe('operations production & deliveries API', () => {
     expect(start.status).toBe(200)
     expect(await start.json()).toMatchObject({ status: 'in_progress' })
   })
+
+  it('forbids courier from creating delivery tasks', async () => {
+    const { app } = createTestApp({
+      role: 'courier',
+      deliveryOrders,
+    })
+
+    const response = await app.request(`/organizations/${ORG_ID}/deliveries`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        outletId: OUTLET_ID,
+        orderId: ORDER_ID,
+        taskType: 'delivery',
+        courierUserId: COURIER_ID,
+        address: 'Jl. Ir. H. Juanda No. 12',
+      }),
+    })
+    expect(response.status).toBe(403)
+  })
+
+  it('forbids cashier from accessing production queue', async () => {
+    const { app } = createTestApp({
+      role: 'cashier',
+      productionSeed,
+    })
+
+    const queue = await app.request(
+      `/organizations/${ORG_ID}/production/queue?outletId=${OUTLET_ID}&page=1&pageSize=20`,
+    )
+    expect(queue.status).toBe(403)
+  })
 })

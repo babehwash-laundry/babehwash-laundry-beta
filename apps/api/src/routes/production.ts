@@ -50,7 +50,7 @@ export function createProductionRoutes(options?: ProductionRoutesOptions) {
   const routes = new Hono<ApiEnv>()
 
   const requireProductionAccess = () =>
-    requireOrganizationRole(['owner', 'admin', 'workshop', 'cashier'], {
+    requireOrganizationRole(['owner', 'admin', 'workshop'], {
       forbiddenMessage: 'Anda tidak memiliki izin akses produksi',
     })
 
@@ -62,7 +62,7 @@ export function createProductionRoutes(options?: ProductionRoutesOptions) {
   routes.get('/production/queue', requireProductionAccess(), async (c) => {
     const organizationId = c.req.param('organizationId')!
     const role = activeMembershipRole(c.get('principal'), organizationId)
-    if (!canRunProduction(role) && role !== 'cashier') {
+    if (!canRunProduction(role)) {
       return c.json(errorBody('forbidden', 'Anda tidak memiliki izin akses produksi'), 403)
     }
 

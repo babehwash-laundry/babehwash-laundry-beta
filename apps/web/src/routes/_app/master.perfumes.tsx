@@ -8,7 +8,8 @@ import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { ConfirmDeleteDialog } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { CurrencyInput } from '@/components/ui/currency-input'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -264,11 +265,11 @@ function PerfumeFormDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       title={mode === 'create' ? 'Tambah parfum' : `Edit ${perfume?.name ?? 'parfum'}`}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="perfume-form"
           submitLabel="Simpan"
           loading={isPending}
@@ -319,6 +320,6 @@ function PerfumeFormDialog({
           Parfum aktif
         </label>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }

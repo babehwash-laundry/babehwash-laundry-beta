@@ -49,6 +49,22 @@ describe('formatReceiptText', () => {
     expect(text).toContain('Rp 25.000')
     expect(text).toContain('Rp 15.000')
     expect(text).toContain('BW-CIP-0001')
+    for (const line of text.split('\n')) {
+      expect(line.length).toBeLessThanOrEqual(32)
+    }
+  })
+
+  it('formats UTC timestamps in Asia/Jakarta time', () => {
+    const text = formatReceiptText(
+      {
+        ...sampleReceipt,
+        createdAt: '2026-12-29T13:50:00.000Z',
+        paymentStatusLabel: 'Belum lunas',
+      },
+      58,
+    )
+    expect(text).toContain('29 Des 2026 20:50')
+    expect(text).toContain('Belum lunas')
   })
 
   it('uses wider columns for 80mm', () => {

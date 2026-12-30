@@ -21,13 +21,13 @@ import {
   useCompleteProductionStage,
   useProductionQueue,
 } from '@/hooks/api/useProduction'
-import { activeOutletId } from '@/lib/access'
+import { activeOutletId, can } from '@/lib/access'
 import { useAppProfile } from '@/lib/use-app-profile'
 import { ApiClientRequestError } from '@/services/http'
 import { lookupProductionOrder } from '@/services/production/get'
 
 export const Route = createFileRoute('/_app/production')({
-  head: () => ({ meta: [{ title: 'Produksi · Babehwash Laundry Beta' }] }),
+  head: () => ({ meta: [{ title: 'Produksi · Babehwash Laundry' }] }),
   component: ProductionPage,
 })
 
@@ -44,11 +44,14 @@ function ProductionPage() {
   const [sheetOpen, setSheetOpen] = useState(false)
   const [completingStage, setCompletingStage] = useState<ProductionStageDTO | null>(null)
 
+  const canAccessProduction = can(role, 'production.run')
+
   const queueQuery = useProductionQueue({
     organizationId,
     outletId,
     page,
     pageSize,
+    enabled: Boolean(organizationId && canAccessProduction),
   })
 
   const detailQuery = useQuery({

@@ -19,7 +19,7 @@ import { activeOutletId } from '@/lib/access'
 import { useAppProfile } from '@/lib/use-app-profile'
 
 export const Route = createFileRoute('/_app/deliveries')({
-  head: () => ({ meta: [{ title: 'Kurir · Babehwash Laundry Beta' }] }),
+  head: () => ({ meta: [{ title: 'Kurir · Babehwash Laundry' }] }),
   component: DeliveriesPage,
 })
 
