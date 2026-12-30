@@ -6,7 +6,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { HistoryIcon, PackageIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { INVENTORY_MOVEMENT_LABEL } from '@/components/master/labels'
 import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
@@ -57,6 +57,7 @@ function MasterInventoryPage() {
   const [adjusting, setAdjusting] = useState<InventoryItemDTO | null>(null)
   const [historyItem, setHistoryItem] = useState<InventoryItemDTO | null>(null)
   const [removing, setRemoving] = useState<InventoryItemDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -74,7 +75,22 @@ function MasterInventoryPage() {
     search: search || undefined,
     outletId: outletFilter === '__all__' ? undefined : outletFilter,
   })
+  const updateItem = useUpdateInventoryItem()
   const deleteItem = useDeleteInventoryItem()
+
+  async function toggleActive(item: InventoryItemDTO, nextActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateItem.mutateAsync({
+        params: { inventoryItemId: item.id, organizationId },
+        body: { isActive: nextActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateInventoryItem.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
 
   const outletOptions: SelectOption<string>[] = [
     { value: '__all__', label: 'Semua outlet' },
@@ -153,7 +169,12 @@ function MasterInventoryPage() {
                 {outletNameById.get(item.outletId) ?? '—'}
               </TableCell>
               <TableCell>
-                <ActiveStatus active={item.isActive} />
+                <ActiveStatusToggle
+                  active={item.isActive}
+                  pending={togglingId === item.id}
+                  ariaLabel={`Ubah status aktif ${item.name}`}
+                  onCheckedChange={(checked) => void toggleActive(item, checked)}
+                />
               </TableCell>
               <TableCell className="text-right">
                 <RowActionButtons
@@ -204,7 +225,12 @@ function MasterInventoryPage() {
                     ) : null}
                   </p>
                 </div>
-                <ActiveStatus active={item.isActive} />
+                <ActiveStatusToggle
+                  active={item.isActive}
+                  pending={togglingId === item.id}
+                  ariaLabel={`Ubah status aktif ${item.name}`}
+                  onCheckedChange={(checked) => void toggleActive(item, checked)}
+                />
               </div>
               <div className="mt-3 flex flex-wrap justify-end gap-2">
                 <Button
@@ -497,16 +523,13 @@ function InventoryItemFormDialog({
             />
           </FormField>
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-          Bahan aktif
-        </label>
+        <ActiveStatusField
+          label="Bahan aktif"
+          description="Tampilkan bahan ini di resep layanan dan penyesuaian stok."
+          checked={isActive}
+          disabled={isPending}
+          onCheckedChange={setIsActive}
+        />
       </form>
     </FormDrawer>
   )

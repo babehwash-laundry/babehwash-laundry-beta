@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon, TagsIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -43,6 +43,7 @@ function MasterItemsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editing, setEditing] = useState<ItemCatalogDTO | null>(null)
   const [removing, setRemoving] = useState<ItemCatalogDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -58,7 +59,22 @@ function MasterItemsPage() {
     pageSize,
     search: search || undefined,
   })
+  const updateItem = useUpdateItemCatalog()
   const deleteItem = useDeleteItemCatalog()
+
+  async function toggleActive(item: ItemCatalogDTO, nextActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateItem.mutateAsync({
+        params: { itemCatalogId: item.id, organizationId },
+        body: { isActive: nextActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateItemCatalog.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
 
@@ -107,7 +123,12 @@ function MasterItemsPage() {
             </TableCell>
             <TableCell className="font-mono text-sm tabular-nums">{item.sku}</TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -127,7 +148,12 @@ function MasterItemsPage() {
                   {item.sku}
                 </p>
               </div>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </div>
             <div className="mt-3 flex justify-end">
               <RowActionButtons
@@ -303,16 +329,13 @@ function ItemFormDialog({
             onChange={(e) => setCategory(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-          Item aktif
-        </label>
+        <ActiveStatusField
+          label="Item aktif"
+          description="Tampilkan item ini saat mencatat pesanan baru."
+          checked={isActive}
+          disabled={isPending}
+          onCheckedChange={setIsActive}
+        />
       </form>
     </FormDrawer>
   )

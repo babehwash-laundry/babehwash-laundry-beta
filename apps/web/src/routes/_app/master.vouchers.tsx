@@ -7,7 +7,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon, TicketIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { VOUCHER_TYPE_LABEL } from '@/components/master/labels'
 import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
@@ -60,6 +60,7 @@ function MasterVouchersPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editing, setEditing] = useState<VoucherDTO | null>(null)
   const [removing, setRemoving] = useState<VoucherDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -76,6 +77,21 @@ function MasterVouchersPage() {
     search: search || undefined,
   })
   const deleteVoucher = useDeleteVoucher()
+  const updateVoucher = useUpdateVoucher()
+
+  async function toggleActive(item: VoucherDTO, isActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateVoucher.mutateAsync({
+        params: { voucherId: item.id, organizationId },
+        body: { isActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateVoucher.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
 
@@ -128,7 +144,12 @@ function MasterVouchersPage() {
                 : 'Tanpa batas'}
             </TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -146,7 +167,12 @@ function MasterVouchersPage() {
                 <TruncatedText as="div" text={item.name} className="font-semibold" />
                 <p className="mt-1 text-sm tabular-nums">{formatVoucherValue(item)}</p>
               </div>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </div>
             <div className="mt-3 flex justify-end">
               <RowActionButtons
@@ -430,16 +456,13 @@ function VoucherFormDialog({
             />
           </FormField>
         </div>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-          Voucher aktif
-        </label>
+        <ActiveStatusField
+          label="Voucher aktif"
+          description="Izinkan voucher ini dipakai pada transaksi baru."
+          checked={isActive}
+          disabled={isPending}
+          onCheckedChange={setIsActive}
+        />
       </form>
     </FormDrawer>
   )

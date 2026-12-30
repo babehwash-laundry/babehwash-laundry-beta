@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon, SparklesIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
@@ -45,6 +45,7 @@ function MasterPerfumesPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editing, setEditing] = useState<PerfumeDTO | null>(null)
   const [removing, setRemoving] = useState<PerfumeDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -60,9 +61,24 @@ function MasterPerfumesPage() {
     pageSize,
     search: search || undefined,
   })
+  const updatePerfume = useUpdatePerfume()
   const deletePerfume = useDeletePerfume()
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
+
+  async function toggleActive(item: PerfumeDTO, next: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updatePerfume.mutateAsync({
+        params: { perfumeId: item.id, organizationId },
+        body: { isActive: next },
+      })
+    } catch {
+      // Error toast is handled by useUpdatePerfume.
+    } finally {
+      setTogglingId(null)
+    }
+  }
 
   let content
   if (listQuery.isPending) {
@@ -107,7 +123,13 @@ function MasterPerfumesPage() {
             </TableCell>
             <TableCell className="tabular-nums">{formatCurrency(item.extraPrice)}</TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                disabled={!organizationId}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(next) => void toggleActive(item, next)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -125,7 +147,13 @@ function MasterPerfumesPage() {
                 <TruncatedText as="div" text={item.name} className="font-semibold" />
                 <p className="mt-1 text-sm tabular-nums">{formatCurrency(item.extraPrice)}</p>
               </div>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                disabled={!organizationId}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(next) => void toggleActive(item, next)}
+              />
             </div>
             <div className="mt-3 flex justify-end">
               <RowActionButtons
@@ -309,16 +337,13 @@ function PerfumeFormDialog({
             onValueChange={setExtraPrice}
           />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-          Parfum aktif
-        </label>
+        <ActiveStatusField
+          label="Parfum aktif"
+          description="Tampilkan pilihan parfum ini saat membuat pesanan."
+          checked={isActive}
+          disabled={isPending}
+          onCheckedChange={setIsActive}
+        />
       </form>
     </FormDrawer>
   )

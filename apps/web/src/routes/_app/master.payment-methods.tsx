@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { CreditCardIcon, PlusIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { PAYMENT_METHOD_CODE_HINT } from '@/components/master/labels'
 import { MasterNav } from '@/components/master/master-nav'
 import { PageHeader } from '@/components/layout/page-header'
@@ -44,6 +44,7 @@ function MasterPaymentMethodsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editing, setEditing] = useState<PaymentMethodDTO | null>(null)
   const [removing, setRemoving] = useState<PaymentMethodDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -59,9 +60,24 @@ function MasterPaymentMethodsPage() {
     pageSize,
     search: search || undefined,
   })
+  const updateMethod = useUpdatePaymentMethod()
   const deleteMethod = useDeletePaymentMethod()
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
+
+  async function toggleActive(item: PaymentMethodDTO, next: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateMethod.mutateAsync({
+        params: { paymentMethodId: item.id, organizationId },
+        body: { isActive: next },
+      })
+    } catch {
+      // Error toast is handled by useUpdatePaymentMethod.
+    } finally {
+      setTogglingId(null)
+    }
+  }
 
   let content
   if (listQuery.isPending) {
@@ -109,7 +125,13 @@ function MasterPaymentMethodsPage() {
             </TableCell>
             <TableCell className="font-mono text-sm tabular-nums">{item.code}</TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                disabled={!organizationId}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(next) => void toggleActive(item, next)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -129,7 +151,13 @@ function MasterPaymentMethodsPage() {
                   {item.code}
                 </p>
               </div>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                disabled={!organizationId}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(next) => void toggleActive(item, next)}
+              />
             </div>
             <div className="mt-3 flex justify-end">
               <RowActionButtons
@@ -294,16 +322,13 @@ function PaymentMethodFormDialog({
             onChange={(e) => setCode(e.target.value)}
           />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(e) => setIsActive(e.target.checked)}
-          />
-          Metode aktif
-        </label>
+        <ActiveStatusField
+          label="Metode aktif"
+          description="Tampilkan metode pembayaran ini di kasir."
+          checked={isActive}
+          disabled={isPending}
+          onCheckedChange={setIsActive}
+        />
       </form>
     </FormDrawer>
   )

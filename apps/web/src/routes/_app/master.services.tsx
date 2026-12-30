@@ -8,7 +8,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { PlusIcon, SearchIcon, ShirtIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { PRICING_UNIT_LABEL } from '@/components/master/labels'
 import { MasterNav } from '@/components/master/master-nav'
 import { ServiceRecipeEditor } from '@/components/master/service-recipe-editor'
@@ -86,6 +86,7 @@ function MasterServicesPage() {
   const [editing, setEditing] = useState<ServiceDTO | null>(null)
   const [removing, setRemoving] = useState<ServiceDTO | null>(null)
   const [recipeService, setRecipeService] = useState<ServiceDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -103,6 +104,21 @@ function MasterServicesPage() {
   })
   const outletsQuery = useOutletList({ organizationId, page: 1, pageSize: 100 })
   const deleteService = useDeleteService()
+  const updateService = useUpdateService()
+
+  async function toggleActive(item: ServiceDTO, isActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateService.mutateAsync({
+        params: { serviceId: item.id, organizationId },
+        body: { isActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateService.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
 
   const outletNameById = new Map(
     (outletsQuery.data?.items ?? []).map((outlet) => [outlet.id, outlet.name] as const),
@@ -170,7 +186,12 @@ function MasterServicesPage() {
               {item.workflowSteps.length} tahap
             </TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -201,7 +222,12 @@ function MasterServicesPage() {
                   {formatCurrency(item.unitPrice)} / {PRICING_UNIT_LABEL[item.pricingUnit]}
                 </p>
               </div>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </div>
             <div className="mt-3 flex justify-end gap-2">
               <Button
@@ -493,16 +519,13 @@ function ServiceFormDialog({
             onChange={(workflowSteps) => setForm((prev) => ({ ...prev, workflowSteps }))}
           />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(event) => setForm((prev) => ({ ...prev, isActive: event.target.checked }))}
-          />
-          Layanan aktif
-        </label>
+        <ActiveStatusField
+          label="Layanan aktif"
+          description="Tampilkan layanan ini di kasir saat membuat pesanan."
+          checked={form.isActive}
+          disabled={isPending}
+          onCheckedChange={(checked) => setForm((prev) => ({ ...prev, isActive: checked }))}
+        />
       </form>
     </FormDrawer>
   )

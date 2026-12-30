@@ -3,7 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { Building2Icon, PlusIcon, SearchIcon } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { RequireRole } from '@/components/auth/access'
-import { ActiveStatus } from '@/components/master/active-status'
+import { ActiveStatusField, ActiveStatusToggle } from '@/components/master/active-status'
 import { MasterNav } from '@/components/master/master-nav'
 import { OutletLogoThumb } from '@/components/master/outlet-logo-thumb'
 import { PageHeader } from '@/components/layout/page-header'
@@ -91,6 +91,7 @@ function MasterOutletsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false)
   const [editing, setEditing] = useState<OutletDTO | null>(null)
   const [removing, setRemoving] = useState<OutletDTO | null>(null)
+  const [togglingId, setTogglingId] = useState<string | null>(null)
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -107,7 +108,22 @@ function MasterOutletsPage() {
     search: search || undefined,
   })
 
+  const updateOutlet = useUpdateOutlet()
   const deleteOutlet = useDeleteOutlet()
+
+  async function toggleActive(item: OutletDTO, nextActive: boolean) {
+    setTogglingId(item.id)
+    try {
+      await updateOutlet.mutateAsync({
+        params: { outletId: item.id, organizationId },
+        body: { isActive: nextActive },
+      })
+    } catch {
+      // Error toast is handled by useUpdateOutlet.
+    } finally {
+      setTogglingId((current) => (current === item.id ? null : current))
+    }
+  }
   const items = listQuery.data?.items ?? []
   const total = listQuery.data?.total ?? 0
 
@@ -181,7 +197,12 @@ function MasterOutletsPage() {
               {item.taxRateBps / 100}% · {formatCurrency(item.serviceFee)}
             </TableCell>
             <TableCell>
-              <ActiveStatus active={item.isActive} />
+              <ActiveStatusToggle
+                active={item.isActive}
+                pending={togglingId === item.id}
+                ariaLabel={`Ubah status aktif ${item.name}`}
+                onCheckedChange={(checked) => void toggleActive(item, checked)}
+              />
             </TableCell>
             <TableCell className="text-right">
               <RowActionButtons
@@ -203,7 +224,12 @@ function MasterOutletsPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
                   <TruncatedText as="div" text={item.name} className="font-semibold" />
-                  <ActiveStatus active={item.isActive} />
+                  <ActiveStatusToggle
+                    active={item.isActive}
+                    pending={togglingId === item.id}
+                    ariaLabel={`Ubah status aktif ${item.name}`}
+                    onCheckedChange={(checked) => void toggleActive(item, checked)}
+                  />
                 </div>
                 <p className="mt-1 font-mono text-sm text-muted-foreground tabular-nums">
                   {item.code}
@@ -497,16 +523,13 @@ function OutletFormDialog({
             }
           />
         </FormField>
-        <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.isActive}
-            disabled={isPending}
-            className="size-4 accent-primary"
-            onChange={(event) => setForm((prev) => ({ ...prev, isActive: event.target.checked }))}
-          />
-          Outlet aktif
-        </label>
+        <ActiveStatusField
+          label="Outlet aktif"
+          description="Tampilkan outlet ini di kasir dan daftar cabang aktif."
+          checked={form.isActive}
+          disabled={isPending}
+          onCheckedChange={(checked) => setForm((prev) => ({ ...prev, isActive: checked }))}
+        />
       </form>
     </FormDrawer>
   )
