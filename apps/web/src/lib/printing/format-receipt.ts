@@ -61,12 +61,8 @@ function formatCreatedAt(value?: string | null): string | null {
   return trimmed
 }
 
-/** Plain-text thermal receipt body (no ESC/POS control bytes). */
-export function formatReceiptText(data: ReceiptPrintData, width: ThermalPaperWidth = 58): string {
-  const cols = charsPerLine(width)
-  const remaining = Math.max(0, data.total - data.paidAmount)
+function receiptHeaderLines(data: ReceiptPrintData, cols: number): string[] {
   const lines: string[] = []
-
   lines.push(centerText(data.outletName.trim() || 'Babehwash Laundry', cols))
   if (data.outletAddress?.trim()) {
     lines.push(centerText(data.outletAddress.trim(), cols))
@@ -74,7 +70,11 @@ export function formatReceiptText(data: ReceiptPrintData, width: ThermalPaperWid
   if (data.outletPhone?.trim()) {
     lines.push(centerText(data.outletPhone.trim(), cols))
   }
-  lines.push(dashLine(cols))
+  return lines
+}
+
+function receiptMetaLines(data: ReceiptPrintData, cols: number): string[] {
+  const lines: string[] = []
   lines.push(formatColumns('No. Order', data.orderNumber, cols))
   lines.push(formatColumns('Pelanggan', data.customerName, cols))
   const createdLabel = formatCreatedAt(data.createdAt)
@@ -87,19 +87,23 @@ export function formatReceiptText(data: ReceiptPrintData, width: ThermalPaperWid
   if (data.paymentStatusLabel?.trim()) {
     lines.push(formatColumns('Pembayaran', data.paymentStatusLabel.trim(), cols))
   }
-  lines.push(dashLine(cols))
+  return lines
+}
 
-  if (data.lines.length === 0) {
-    lines.push('(tanpa rincian layanan)')
-  } else {
-    for (const line of data.lines) {
-      const qty = formatQuantity(line.quantity, line.pricingUnit)
-      lines.push(line.serviceName.trim() || 'Layanan')
-      lines.push(formatColumns(`  ${qty}`, formatCurrency(line.lineTotal), cols))
-    }
+function receiptServiceLines(data: ReceiptPrintData, cols: number): string[] {
+  if (data.lines.length === 0) return ['(tanpa rincian layanan)']
+  const lines: string[] = []
+  for (const line of data.lines) {
+    const qty = formatQuantity(line.quantity, line.pricingUnit)
+    lines.push(line.serviceName.trim() || 'Layanan')
+    lines.push(formatColumns(`  ${qty}`, formatCurrency(line.lineTotal), cols))
   }
+  return lines
+}
 
-  lines.push(dashLine(cols))
+function receiptTotalsLines(data: ReceiptPrintData, cols: number): string[] {
+  const remaining = Math.max(0, data.total - data.paidAmount)
+  const lines: string[] = []
   lines.push(formatColumns('Subtotal', formatCurrency(data.subtotal), cols))
   if (data.discount > 0) {
     lines.push(formatColumns('Diskon', `-${formatCurrency(data.discount)}`, cols))
@@ -113,24 +117,41 @@ export function formatReceiptText(data: ReceiptPrintData, width: ThermalPaperWid
   lines.push(formatColumns('TOTAL', formatCurrency(data.total), cols))
   lines.push(formatColumns('DP / Dibayar', formatCurrency(data.paidAmount), cols))
   lines.push(formatColumns('Sisa', formatCurrency(remaining), cols))
+  return lines
+}
 
+function receiptFooterLines(data: ReceiptPrintData, cols: number): string[] {
+  const lines: string[] = []
   if (data.notes?.trim()) {
     lines.push(dashLine(cols))
     lines.push('Catatan:')
     lines.push(wrapText(data.notes.trim(), cols).join('\n'))
   }
-
   if (data.qrCodePayload?.trim()) {
     lines.push(dashLine(cols))
     lines.push(centerText('Scan QR order', cols))
     lines.push(centerText(data.qrCodePayload.trim(), cols))
   }
-
   lines.push(dashLine(cols))
   lines.push(centerText('Terima kasih', cols))
   lines.push(centerText('Babehwash Laundry', cols))
+  return lines
+}
 
-  return lines.join('\n')
+/** Plain-text thermal receipt body (no ESC/POS control bytes). */
+export function formatReceiptText(data: ReceiptPrintData, width: ThermalPaperWidth = 58): string {
+  const cols = charsPerLine(width)
+  const dash = dashLine(cols)
+  return [
+    ...receiptHeaderLines(data, cols),
+    dash,
+    ...receiptMetaLines(data, cols),
+    dash,
+    ...receiptServiceLines(data, cols),
+    dash,
+    ...receiptTotalsLines(data, cols),
+    ...receiptFooterLines(data, cols),
+  ].join('\n')
 }
 
 /** Compact production label plain text. */

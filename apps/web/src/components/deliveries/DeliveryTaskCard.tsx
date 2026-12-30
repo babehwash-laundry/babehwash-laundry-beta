@@ -58,6 +58,109 @@ function taskTypeLabel(taskType: DeliveryTaskDTO['taskType']): string {
   return taskType === 'pickup' ? 'Jemput' : 'Antar'
 }
 
+function DeliveryAddress({ task }: { task: DeliveryTaskDTO }) {
+  return task.address?.trim() ? (
+    <div className="flex items-start gap-2 text-sm text-foreground">
+      <MapPinnedIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <TruncatedText lines={2} className="min-w-0 flex-1 text-sm leading-5">
+        {task.address.trim()}
+      </TruncatedText>
+    </div>
+  ) : (
+    <p className="text-sm text-muted-foreground">Alamat belum diisi.</p>
+  )
+}
+
+function DeliveryContactActions({ task }: { task: DeliveryTaskDTO }) {
+  const whatsappDigits = normalizeWhatsappDigits(task.customerWhatsapp)
+  const phoneHref = whatsappDigits ? `tel:+${whatsappDigits}` : undefined
+  const waHref = whatsappDigits ? `https://wa.me/${whatsappDigits}` : undefined
+  const mapsHref = task.address?.trim()
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(task.address.trim())}`
+    : undefined
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      <Button
+        type={phoneHref ? undefined : 'button'}
+        variant="outline"
+        className="min-h-11"
+        disabled={!phoneHref}
+        render={
+          phoneHref ? <a href={phoneHref} aria-label={`Telepon ${task.customerName}`} /> : undefined
+        }
+      >
+        <PhoneIcon className="size-4" aria-hidden="true" />
+        Telepon
+      </Button>
+      <Button
+        type={waHref ? undefined : 'button'}
+        variant="outline"
+        className="min-h-11"
+        disabled={!waHref}
+        render={
+          waHref ? (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noreferrer"
+              aria-label={`WhatsApp ${task.customerName}`}
+            />
+          ) : undefined
+        }
+      >
+        <MessageCircleIcon className="size-4" aria-hidden="true" />
+        WA
+      </Button>
+      <Button
+        type={mapsHref ? undefined : 'button'}
+        variant="outline"
+        className="min-h-11"
+        disabled={!mapsHref}
+        render={
+          mapsHref ? (
+            <a href={mapsHref} target="_blank" rel="noreferrer" aria-label="Buka peta" />
+          ) : undefined
+        }
+      >
+        <NavigationIcon className="size-4" aria-hidden="true" />
+        Peta
+      </Button>
+    </div>
+  )
+}
+
+function DeliveryStatusActions({
+  task,
+  starting,
+  onStart,
+  onComplete,
+}: Pick<DeliveryTaskCardProps, 'task' | 'onStart' | 'onComplete'> & { starting: boolean }) {
+  const canStart = task.status === 'assigned'
+  const canComplete = task.status === 'assigned' || task.status === 'in_progress'
+  return (
+    <div className="flex flex-col gap-2 sm:flex-row">
+      {canStart ? (
+        <Button
+          type="button"
+          variant="secondary"
+          className="min-h-11 flex-1"
+          loading={starting}
+          onClick={() => onStart(task)}
+        >
+          <PlayIcon className="size-4" aria-hidden="true" />
+          Mulai Jalan
+        </Button>
+      ) : null}
+      {canComplete ? (
+        <Button type="button" className="min-h-11 flex-1" onClick={() => onComplete(task)}>
+          <CheckCircle2Icon className="size-4" aria-hidden="true" />
+          Selesai
+        </Button>
+      ) : null}
+    </div>
+  )
+}
+
 /** One-handed courier task card with call/WA/maps shortcuts and status actions. */
 export function DeliveryTaskCard({
   task,
@@ -67,15 +170,7 @@ export function DeliveryTaskCard({
   className,
 }: DeliveryTaskCardProps) {
   const payment = paymentLabel(task)
-  const whatsappDigits = normalizeWhatsappDigits(task.customerWhatsapp)
-  const phoneHref = whatsappDigits ? `tel:+${whatsappDigits}` : undefined
-  const waHref = whatsappDigits ? `https://wa.me/${whatsappDigits}` : undefined
-  const mapsHref = task.address?.trim()
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(task.address.trim())}`
-    : undefined
   const isCompleted = task.status === 'completed' || task.status === 'cancelled'
-  const canStart = task.status === 'assigned'
-  const canComplete = task.status === 'assigned' || task.status === 'in_progress'
 
   return (
     <Card
@@ -103,91 +198,17 @@ export function DeliveryTaskCard({
         <Badge variant={payment.variant}>{payment.text}</Badge>
       </div>
 
-      {task.address?.trim() ? (
-        <div className="flex items-start gap-2 text-sm text-foreground">
-          <MapPinnedIcon
-            className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-            aria-hidden="true"
-          />
-          <TruncatedText lines={2} className="min-w-0 flex-1 text-sm leading-5">
-            {task.address.trim()}
-          </TruncatedText>
-        </div>
-      ) : (
-        <p className="text-sm text-muted-foreground">Alamat belum diisi.</p>
-      )}
+      <DeliveryAddress task={task} />
 
-      <div className="grid grid-cols-3 gap-2">
-        <Button
-          type={phoneHref ? undefined : 'button'}
-          variant="outline"
-          className="min-h-11"
-          disabled={!phoneHref}
-          render={
-            phoneHref ? (
-              <a href={phoneHref} aria-label={`Telepon ${task.customerName}`} />
-            ) : undefined
-          }
-        >
-          <PhoneIcon className="size-4" aria-hidden="true" />
-          Telepon
-        </Button>
-        <Button
-          type={waHref ? undefined : 'button'}
-          variant="outline"
-          className="min-h-11"
-          disabled={!waHref}
-          render={
-            waHref ? (
-              <a
-                href={waHref}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`WhatsApp ${task.customerName}`}
-              />
-            ) : undefined
-          }
-        >
-          <MessageCircleIcon className="size-4" aria-hidden="true" />
-          WA
-        </Button>
-        <Button
-          type={mapsHref ? undefined : 'button'}
-          variant="outline"
-          className="min-h-11"
-          disabled={!mapsHref}
-          render={
-            mapsHref ? (
-              <a href={mapsHref} target="_blank" rel="noreferrer" aria-label="Buka peta" />
-            ) : undefined
-          }
-        >
-          <NavigationIcon className="size-4" aria-hidden="true" />
-          Peta
-        </Button>
-      </div>
+      <DeliveryContactActions task={task} />
 
       {!isCompleted ? (
-        <div className="flex flex-col gap-2 sm:flex-row">
-          {canStart ? (
-            <Button
-              type="button"
-              variant="secondary"
-              className="min-h-11 flex-1"
-              loading={starting}
-              onClick={() => onStart(task)}
-            >
-              <PlayIcon className="size-4" aria-hidden="true" />
-              Mulai Jalan
-            </Button>
-          ) : null}
-          {canComplete ? (
-            <Button type="button" className="min-h-11 flex-1" onClick={() => onComplete(task)}>
-              <CheckCircle2Icon className="size-4" aria-hidden="true" />
-              Selesai
-            </Button>
-          ) : null}
-        </div>
+        <DeliveryStatusActions
+          task={task}
+          starting={starting}
+          onStart={onStart}
+          onComplete={onComplete}
+        />
       ) : null}
     </Card>
   )
