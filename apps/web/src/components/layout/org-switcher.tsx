@@ -6,7 +6,7 @@ import { Building2Icon, ChevronsUpDownIcon, LoaderCircleIcon, PlusIcon } from 'l
 import { useId, useState, type FormEvent } from 'react'
 import { AppLogoMark } from '@/components/layout/app-logo'
 import { Badge } from '@/components/ui/badge'
-import { Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import {
@@ -249,13 +249,13 @@ export function OrgSwitcher({ me }: { me: MeResponseDTO }) {
         </SidebarMenuItem>
       </SidebarMenu>
 
-      <Dialog
+      <FormDrawer
         open={createOpen}
         onOpenChange={handleCreateDialogChange}
         title="Buat organisasi baru"
         description="Anda akan menjadi pemilik organisasi ini dan langsung aktif menggunakannya."
         footer={
-          <FormDialogFooter
+          <FormDrawerFooter
             formId={createFormId}
             submitLabel={creating ? 'Menyimpan...' : 'Buat organisasi'}
             loading={creating}
@@ -294,7 +294,7 @@ export function OrgSwitcher({ me }: { me: MeResponseDTO }) {
             />
           </FormField>
         </form>
-      </Dialog>
+      </FormDrawer>
     </>
   )
 }

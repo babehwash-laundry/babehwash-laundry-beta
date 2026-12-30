@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Textarea } from '@/components/ui/textarea'
 import { useRequestOrderVoid } from '@/hooks/api/useOrders'
@@ -44,13 +44,13 @@ export function RequestVoidDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
       title="Ajukan hapus transaksi"
       description={`Transaksi ${orderNumber} akan masuk antrean persetujuan owner/admin.`}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="request-void-form"
           submitLabel="Ajukan hapus"
           loading={requestVoid.isPending}
@@ -76,6 +76,6 @@ export function RequestVoidDialog({
           />
         </FormField>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }

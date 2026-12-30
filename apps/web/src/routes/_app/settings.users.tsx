@@ -11,7 +11,8 @@ import { RequireRole } from '@/components/auth/access'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { ConfirmDeleteDialog } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter, NestedFormDrawer } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
@@ -355,7 +356,7 @@ function CreateMemberDialog({
 
   const busy = isPending || submitting
   const dialogFooter = (
-    <FormDialogFooter
+    <FormDrawerFooter
       formId="add-member-form"
       submitLabel="Simpan"
       loading={busy}
@@ -364,7 +365,7 @@ function CreateMemberDialog({
   )
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       title="Tambah pengguna"
       footer={dialogFooter}
@@ -445,7 +446,7 @@ function CreateMemberDialog({
           />
         </FormField>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }
 
@@ -547,7 +548,7 @@ function EditMemberDialog({
   const dialogTitle = member ? `Edit ${member.fullName?.trim() || member.email}` : 'Edit pengguna'
   const roleHelperText = isLastOwner ? 'Minimal harus ada satu owner di organisasi.' : undefined
   const dialogFooter = (
-    <FormDialogFooter
+    <FormDrawerFooter
       formId="edit-member-form"
       submitLabel="Simpan"
       loading={busy}
@@ -556,7 +557,7 @@ function EditMemberDialog({
   )
 
   return (
-    <Dialog
+    <FormDrawer
       open={member !== null}
       title={dialogTitle}
       footer={dialogFooter}
@@ -641,7 +642,7 @@ function EditMemberDialog({
           />
         </FormField>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }
 
@@ -656,6 +657,7 @@ function InviteMemberDialog({ open, organizationId, onOpenChange }: InviteMember
   const [roleValue, setRoleValue] = useState<RoleDTO>('viewer')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [copyError, setCopyError] = useState<string | null>(null)
   const [createdInvitation, setCreatedInvitation] = useState<CreateInvitationResponse | null>(null)
   const [copiedField, setCopiedField] = useState<'link' | 'token' | null>(null)
 
@@ -663,8 +665,15 @@ function InviteMemberDialog({ open, organizationId, onOpenChange }: InviteMember
     setEmail('')
     setRoleValue('viewer')
     setFormError(null)
+    setCopyError(null)
     setCreatedInvitation(null)
     setCopiedField(null)
+  }
+
+  function closeInvitationStage() {
+    setCreatedInvitation(null)
+    setCopiedField(null)
+    setCopyError(null)
   }
 
   function changeDialogOpen(nextOpen: boolean) {
@@ -686,6 +695,7 @@ function InviteMemberDialog({ open, organizationId, onOpenChange }: InviteMember
 
     setSubmitting(true)
     setFormError(null)
+    setCopyError(null)
     try {
       const created = await createInvitation(organizationId, {
         email: normalizedEmail,
@@ -704,12 +714,13 @@ function InviteMemberDialog({ open, organizationId, onOpenChange }: InviteMember
   async function copyValue(field: 'link' | 'token', value: string) {
     try {
       await navigator.clipboard.writeText(value)
+      setCopyError(null)
       setCopiedField(field)
       window.setTimeout(() => {
         setCopiedField((current) => (current === field ? null : current))
       }, 2000)
     } catch {
-      setFormError('Gagal menyalin ke papan klip. Salin teks secara manual.')
+      setCopyError('Gagal menyalin ke papan klip. Salin teks secara manual.')
     }
   }
 
@@ -717,17 +728,8 @@ function InviteMemberDialog({ open, organizationId, onOpenChange }: InviteMember
     ? `${typeof window !== 'undefined' ? window.location.origin : ''}/invite/${createdInvitation.inviteToken}`
     : ''
 
-  const dialogFooter = createdInvitation ? (
-    <div className="flex w-full flex-wrap items-center justify-end gap-2">
-      <Button type="button" variant="outline" onClick={resetForm}>
-        Undang lagi
-      </Button>
-      <Button type="button" onClick={() => changeDialogOpen(false)}>
-        Selesai
-      </Button>
-    </div>
-  ) : (
-    <FormDialogFooter
+  const inviteFooter = (
+    <FormDrawerFooter
       formId="invite-member-form"
       submitLabel="Buat undangan"
       loading={submitting}
@@ -735,117 +737,147 @@ function InviteMemberDialog({ open, organizationId, onOpenChange }: InviteMember
     />
   )
 
+  const invitationResultFooter = (
+    <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 w-full sm:w-auto"
+        onClick={resetForm}
+      >
+        Undang lagi
+      </Button>
+      <Button
+        type="button"
+        className="min-h-11 w-full sm:w-auto"
+        onClick={() => changeDialogOpen(false)}
+      >
+        Selesai
+      </Button>
+    </div>
+  )
+
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       title="Undang anggota"
-      footer={dialogFooter}
+      footer={inviteFooter}
       onOpenChange={changeDialogOpen}
     >
-      {createdInvitation ? (
-        <div className="flex flex-col gap-4">
-          <FormErrorAlert message={formError} />
-          <p className="text-sm text-foreground">
-            Undangan untuk <span className="font-medium">{createdInvitation.invitation.email}</span>{' '}
-            sebagai{' '}
-            <span className="font-medium">{ROLE_LABEL[createdInvitation.invitation.role]}</span>{' '}
-            siap dibagikan.
-          </p>
-          <FormField label="Tautan undangan" htmlFor="invite-created-link">
-            <div className="flex items-center gap-2">
-              <Input
-                id="invite-created-link"
-                value={inviteLink}
-                readOnly
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0"
-                onClick={() => void copyValue('link', inviteLink)}
-              >
-                {copiedField === 'link' ? (
-                  <>
-                    <CheckIcon className="size-4" aria-hidden="true" />
-                    Tersalin
-                  </>
-                ) : (
-                  <>
-                    <CopyIcon className="size-4" aria-hidden="true" />
-                    Salin tautan
-                  </>
-                )}
-              </Button>
-            </div>
-          </FormField>
-          <FormField label="Kode undangan" htmlFor="invite-created-token">
-            <div className="flex items-center gap-2">
-              <Input
-                id="invite-created-token"
-                value={createdInvitation.inviteToken}
-                readOnly
-                onFocus={(event) => event.currentTarget.select()}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                className="shrink-0"
-                onClick={() => void copyValue('token', createdInvitation.inviteToken)}
-              >
-                {copiedField === 'token' ? (
-                  <>
-                    <CheckIcon className="size-4" aria-hidden="true" />
-                    Tersalin
-                  </>
-                ) : (
-                  <>
-                    <CopyIcon className="size-4" aria-hidden="true" />
-                    Salin kode
-                  </>
-                )}
-              </Button>
-            </div>
-          </FormField>
-        </div>
-      ) : (
-        <form
-          id="invite-member-form"
-          className="flex flex-col gap-4"
-          onSubmit={(event) => void submitInvite(event)}
+      <form
+        id="invite-member-form"
+        className="flex flex-col gap-4"
+        onSubmit={(event) => void submitInvite(event)}
+      >
+        <FormErrorAlert message={formError} />
+        <FormField
+          label="Email"
+          htmlFor="invite-email"
+          required
+          helperText="Bagikan tautan atau kode undangan setelah dibuat."
         >
-          <FormErrorAlert message={formError} />
-          <FormField
-            label="Email"
-            htmlFor="invite-email"
-            required
-            helperText="Bagikan tautan atau kode undangan setelah dibuat."
-          >
-            <Input
-              id="invite-email"
-              type="email"
-              value={email}
-              autoComplete="email"
-              placeholder="nama@contoh.com"
-              disabled={submitting}
-              onChange={(event) => {
-                setEmail(event.target.value)
-                setFormError(null)
-              }}
-            />
-          </FormField>
-          <FormField label="Peran" htmlFor="invite-role" required>
-            <SimpleSelect
-              id="invite-role"
-              ariaLabel="Peran undangan"
-              options={ROLE_OPTIONS}
-              value={roleValue}
-              disabled={submitting}
-              onValueChange={setRoleValue}
-            />
-          </FormField>
-        </form>
-      )}
-    </Dialog>
+          <Input
+            id="invite-email"
+            type="email"
+            value={email}
+            autoComplete="email"
+            placeholder="nama@contoh.com"
+            disabled={submitting}
+            onChange={(event) => {
+              setEmail(event.target.value)
+              setFormError(null)
+            }}
+          />
+        </FormField>
+        <FormField label="Peran" htmlFor="invite-role" required>
+          <SimpleSelect
+            id="invite-role"
+            ariaLabel="Peran undangan"
+            options={ROLE_OPTIONS}
+            value={roleValue}
+            disabled={submitting}
+            onValueChange={setRoleValue}
+          />
+        </FormField>
+      </form>
+
+      <NestedFormDrawer
+        open={createdInvitation !== null}
+        title="Undangan siap dibagikan"
+        description="Bagikan tautan atau kode ini kepada anggota baru."
+        footer={invitationResultFooter}
+        onOpenChange={(nextOpen) => {
+          if (!nextOpen) closeInvitationStage()
+        }}
+      >
+        {createdInvitation ? (
+          <div className="flex flex-col gap-4">
+            <FormErrorAlert message={copyError} />
+            <p className="text-sm text-foreground">
+              Undangan untuk{' '}
+              <span className="font-medium">{createdInvitation.invitation.email}</span> sebagai{' '}
+              <span className="font-medium">{ROLE_LABEL[createdInvitation.invitation.role]}</span>{' '}
+              siap dibagikan.
+            </p>
+            <FormField label="Tautan undangan" htmlFor="invite-created-link">
+              <div className="flex items-center gap-2">
+                <Input
+                  id="invite-created-link"
+                  value={inviteLink}
+                  readOnly
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => void copyValue('link', inviteLink)}
+                >
+                  {copiedField === 'link' ? (
+                    <>
+                      <CheckIcon className="size-4" aria-hidden="true" />
+                      Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <CopyIcon className="size-4" aria-hidden="true" />
+                      Salin tautan
+                    </>
+                  )}
+                </Button>
+              </div>
+            </FormField>
+            <FormField label="Kode undangan" htmlFor="invite-created-token">
+              <div className="flex items-center gap-2">
+                <Input
+                  id="invite-created-token"
+                  value={createdInvitation.inviteToken}
+                  readOnly
+                  onFocus={(event) => event.currentTarget.select()}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0"
+                  onClick={() => void copyValue('token', createdInvitation.inviteToken)}
+                >
+                  {copiedField === 'token' ? (
+                    <>
+                      <CheckIcon className="size-4" aria-hidden="true" />
+                      Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <CopyIcon className="size-4" aria-hidden="true" />
+                      Salin kode
+                    </>
+                  )}
+                </Button>
+              </div>
+            </FormField>
+          </div>
+        ) : null}
+      </NestedFormDrawer>
+    </FormDrawer>
   )
 }

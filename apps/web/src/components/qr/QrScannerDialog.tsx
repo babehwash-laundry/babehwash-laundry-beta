@@ -1,7 +1,7 @@
 import { CameraOffIcon, ScanLineIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import { Button } from '@/components/ui/button'
-import { Dialog } from '@/components/ui/dialog'
+import { FormDrawer } from '@/components/ui/drawer'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { cn } from '@/lib/utils'
@@ -181,17 +181,29 @@ export function QrScannerDialog({
   )
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       onOpenChange={changeOpen}
       title={title}
       description={description}
+      side="responsive"
+      size="md"
       footer={
         <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={() => changeOpen(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 w-full sm:w-auto"
+            onClick={() => changeOpen(false)}
+          >
             Batal
           </Button>
-          <Button type="button" onClick={submitManual} disabled={!manualCode.trim()}>
+          <Button
+            type="button"
+            className="min-h-11 w-full sm:w-auto"
+            onClick={submitManual}
+            disabled={!manualCode.trim()}
+          >
             Gunakan kode
           </Button>
         </div>
@@ -216,6 +228,6 @@ export function QrScannerDialog({
           />
         </div>
       </div>
-    </Dialog>
+    </FormDrawer>
   )
 }

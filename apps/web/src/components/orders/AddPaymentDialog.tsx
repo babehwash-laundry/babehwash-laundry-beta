@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { CurrencyInput } from '@/components/ui/currency-input'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
@@ -83,13 +83,13 @@ export function AddPaymentDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
       title="Pelunasan sisa bayar"
       description={`Catat pembayaran untuk ${orderNumber}. Sisa ${formatCurrency(remaining)}.`}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="add-payment-form"
           submitLabel="Simpan pembayaran"
           loading={addPayment.isPending}
@@ -132,6 +132,6 @@ export function AddPaymentDialog({
           />
         </FormField>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }

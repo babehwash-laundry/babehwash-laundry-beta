@@ -9,7 +9,8 @@ import { OutletLogoThumb } from '@/components/master/outlet-logo-thumb'
 import { PageHeader } from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { ConfirmDeleteDialog, Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { ConfirmDeleteDialog } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { CurrencyInput } from '@/components/ui/currency-input'
@@ -383,7 +384,7 @@ function OutletFormDialog({
   }
 
   const footer = (
-    <FormDialogFooter
+    <FormDrawerFooter
       formId="outlet-form"
       submitLabel="Simpan"
       loading={isPending}
@@ -392,11 +393,11 @@ function OutletFormDialog({
   )
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       title={mode === 'create' ? 'Tambah outlet' : `Edit ${outlet?.name ?? 'outlet'}`}
       footer={footer}
-      className="max-w-xl"
+      size="lg"
       onOpenChange={onOpenChange}
     >
       <form
@@ -506,6 +507,6 @@ function OutletFormDialog({
           Outlet aktif
         </label>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }

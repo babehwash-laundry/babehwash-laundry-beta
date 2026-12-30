@@ -1,6 +1,6 @@
 import type { CustomerDTO } from '@babehwash-laundry-beta/shared/contracts'
 import { useState, type FormEvent } from 'react'
-import { Dialog, FormDialogFooter } from '@/components/ui/dialog'
+import { FormDrawer, FormDrawerFooter } from '@/components/ui/drawer'
 import { FormErrorAlert, FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -81,12 +81,12 @@ export function CustomerFormDialog({
   }
 
   return (
-    <Dialog
+    <FormDrawer
       open={open}
       onOpenChange={onOpenChange}
       title={isEdit ? 'Edit pelanggan' : 'Tambah pelanggan'}
       footer={
-        <FormDialogFooter
+        <FormDrawerFooter
           formId="customer-form"
           submitLabel="Simpan"
           loading={isPending}
@@ -138,6 +138,6 @@ export function CustomerFormDialog({
           />
         </FormField>
       </form>
-    </Dialog>
+    </FormDrawer>
   )
 }
