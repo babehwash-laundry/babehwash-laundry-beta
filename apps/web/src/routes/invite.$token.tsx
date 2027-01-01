@@ -10,6 +10,7 @@ import {
 import { LogOutIcon, MailCheckIcon } from 'lucide-react'
 import { useLayoutEffect, useState } from 'react'
 import { AppLogoMark } from '@/components/layout/app-logo'
+import { ERROR_ACTIONS, ErrorPage, resolveErrorStatus } from '@/components/layout/error-page'
 import { Button } from '@/components/ui/button'
 import { FormErrorAlert } from '@/components/ui/field'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -92,30 +93,16 @@ function InvitePendingSkeleton() {
 }
 
 function InviteLoadError({ error }: ErrorComponentProps) {
-  const message =
-    error instanceof Error ? error.message : 'Tidak bisa memuat detail sesi. Silakan masuk kembali.'
+  const status = resolveErrorStatus(error, 500)
+  const detail = import.meta.env.DEV && error instanceof Error ? error.message : null
 
   return (
-    <main className="flex min-h-svh items-center justify-center bg-background px-4 py-10">
-      <section className="w-full max-w-lg rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
-        <div className="flex items-center gap-3">
-          <AppLogoMark size="lg" />
-          <p className="font-display text-base font-bold tracking-tight text-foreground">
-            Babehwash Laundry Beta
-          </p>
-        </div>
-        <h1 className="mt-6 font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
-          Tidak bisa memuat undangan
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{message}</p>
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button render={<Link to="/login" />}>Masuk kembali</Button>
-          <Button variant="outline" render={<Link to="/" />}>
-            Ke ringkasan
-          </Button>
-        </div>
-      </section>
-    </main>
+    <ErrorPage
+      status={status}
+      primaryAction={{ label: ERROR_ACTIONS.backToLogin, to: '/login', variant: 'primary' }}
+      secondaryAction={{ label: ERROR_ACTIONS.backToHome, to: '/', variant: 'secondary' }}
+      detail={detail}
+    />
   )
 }
 

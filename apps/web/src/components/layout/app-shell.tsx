@@ -14,10 +14,9 @@ import {
 import { Separator } from '@/components/ui/separator'
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar'
 import { pageTitle, prefersMobileShell } from '@/lib/access'
+import { readStoredTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { uiStore } from '@/stores/ui'
-
-const THEME_STORAGE_KEY = 'babehwash-laundry-beta:theme'
 
 function resolveSubRouteInfo(
   pathname: string,
@@ -56,13 +55,9 @@ export function AppShell({
 
   useEffect(() => {
     if (typeof window === 'undefined') return
-    try {
-      const savedTheme = window.localStorage.getItem(THEME_STORAGE_KEY)
-      if (savedTheme === 'light' || savedTheme === 'dark') {
-        uiStore.theme.set(savedTheme)
-      }
-    } catch {
-      // Ignore storage access errors.
+    const savedTheme = readStoredTheme(window.localStorage)
+    if (savedTheme) {
+      uiStore.theme.set(savedTheme)
     }
   }, [])
 
