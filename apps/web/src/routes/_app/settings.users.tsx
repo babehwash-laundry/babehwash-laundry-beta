@@ -265,7 +265,7 @@ function UsersSettingsPage() {
       <ConfirmDeleteDialog
         open={removingMember !== null}
         loading={isRemovingMember}
-        title="Hapus pengguna"
+        title="Hapus pengguna?"
         itemName={removingMember?.fullName?.trim() || removingMember?.email || 'Pengguna'}
         impactText="akan dicabut aksesnya dari organisasi ini. Akun yang tidak terhubung ke organisasi atau catatan modal lain juga akan dihapus permanen."
         confirmLabel="Hapus pengguna"

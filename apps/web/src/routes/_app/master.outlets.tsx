@@ -307,7 +307,7 @@ function MasterOutletsPage() {
       <ConfirmDeleteDialog
         open={removing !== null}
         loading={deleteOutlet.isPending}
-        title="Hapus outlet"
+        title="Hapus outlet?"
         itemName={removing?.name ?? 'Outlet'}
         impactText="akan dinonaktifkan dari daftar master. Data historis order tetap tersimpan."
         confirmLabel="Hapus outlet"

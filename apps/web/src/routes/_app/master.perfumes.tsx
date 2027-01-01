@@ -220,7 +220,7 @@ function MasterPerfumesPage() {
       <ConfirmDeleteDialog
         open={removing !== null}
         loading={deletePerfume.isPending}
-        title="Hapus parfum"
+        title="Hapus parfum?"
         itemName={removing?.name ?? 'Parfum'}
         impactText="akan dihapus dari daftar master."
         confirmLabel="Hapus parfum"

@@ -224,7 +224,7 @@ function MasterPaymentMethodsPage() {
       <ConfirmDeleteDialog
         open={removing !== null}
         loading={deleteMethod.isPending}
-        title="Hapus metode bayar"
+        title="Hapus metode bayar?"
         itemName={removing?.name ?? 'Metode'}
         impactText="akan dihapus dari daftar master."
         confirmLabel="Hapus metode"

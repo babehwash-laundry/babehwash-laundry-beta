@@ -220,7 +220,7 @@ function MasterItemsPage() {
       <ConfirmDeleteDialog
         open={removing !== null}
         loading={deleteItem.isPending}
-        title="Hapus item"
+        title="Hapus item?"
         itemName={removing?.name ?? 'Item'}
         impactText="akan dihapus dari katalog."
         confirmLabel="Hapus item"

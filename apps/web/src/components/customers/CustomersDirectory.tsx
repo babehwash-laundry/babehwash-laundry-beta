@@ -249,7 +249,7 @@ export function CustomersDirectory() {
       <ConfirmDeleteDialog
         open={removingCustomer !== null}
         loading={deleteCustomer.isPending}
-        title="Hapus pelanggan"
+        title="Hapus pelanggan?"
         itemName={removingCustomer?.fullName ?? 'Pelanggan'}
         impactText="akan dihapus dari direktori. Riwayat transaksi tetap tersimpan."
         confirmLabel="Hapus pelanggan"

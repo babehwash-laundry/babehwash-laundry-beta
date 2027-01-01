@@ -206,7 +206,7 @@ function MasterServicesPage() {
       <ConfirmDeleteDialog
         open={removing !== null}
         loading={deleteService.isPending}
-        title="Hapus layanan"
+        title="Hapus layanan?"
         itemName={removing?.name ?? 'Layanan'}
         impactText="akan dihapus dari daftar master."
         confirmLabel="Hapus layanan"
