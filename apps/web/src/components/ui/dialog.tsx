@@ -355,7 +355,10 @@ function DialogSsrFallback({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className={cn('fixed inset-0 bg-foreground/50', role === 'dialog' && 'cursor-pointer')}
+        className={cn(
+          'fixed inset-0 bg-black/50 dark:bg-black/70',
+          role === 'dialog' && 'cursor-pointer',
+        )}
         aria-hidden="true"
       />
       <div
@@ -458,7 +461,7 @@ export function Dialog({
         <DialogPrimitive.Backdrop
           data-slot="dialog-overlay"
           className={cn(
-            'fixed inset-0 z-50 bg-foreground/50 duration-100 motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
+            'fixed inset-0 z-50 bg-black/50 duration-100 motion-reduce:animate-none dark:bg-black/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0',
             role === 'dialog' && 'cursor-pointer',
           )}
         />

@@ -244,7 +244,7 @@ export function Sidebar({
       <div className="fixed inset-0 z-50 md:hidden">
         <div
           aria-hidden="true"
-          className="fixed inset-0 animate-in cursor-pointer bg-foreground/50 backdrop-blur-[2px] duration-200 fade-in-0 motion-reduce:animate-none"
+          className="fixed inset-0 animate-in cursor-pointer bg-black/50 backdrop-blur-[2px] duration-200 fade-in-0 motion-reduce:animate-none dark:bg-black/70"
           onClick={() => setOpenMobile(false)}
         />
         <aside

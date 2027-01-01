@@ -55,7 +55,7 @@ const DRAWER_RESPONSIVE_SIZE_CLASS: Record<FormDrawerSize, string> = {
 }
 
 const BACKDROP_BASE_CLASS =
-  'fixed inset-0 z-50 bg-foreground/45 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-200 motion-reduce:transition-none data-starting-style:opacity-0 data-ending-style:opacity-0'
+  'fixed inset-0 z-50 bg-black/45 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-200 motion-reduce:transition-none data-starting-style:opacity-0 data-ending-style:opacity-0 dark:bg-black/65'
 
 const VIEWPORT_BASE_CLASS = 'fixed inset-0 z-50 flex'
 
