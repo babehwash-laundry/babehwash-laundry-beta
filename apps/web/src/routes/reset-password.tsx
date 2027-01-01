@@ -13,6 +13,7 @@ import {
   resetPasswordSchema,
   type AuthFieldErrors,
 } from '@/lib/login'
+import { toast } from '@/stores/toast'
 
 export const Route = createFileRoute('/reset-password')({
   ssr: false,
@@ -51,13 +52,15 @@ function ResetPasswordPage() {
       await updatePassword(parsed.data.password)
       await signOut()
       setDone(true)
+      toast.success(authFlowCopy.resetSuccess)
     } catch (error) {
       const kind = error instanceof LoginError ? error.kind : 'unknown'
-      setFormError(
+      const message =
         kind === 'network' || kind === 'config'
           ? (error as Error).message
-          : authFlowCopy.resetInvalid,
-      )
+          : authFlowCopy.resetInvalid
+      setFormError(message)
+      toast.error(message)
     } finally {
       setPending(false)
     }

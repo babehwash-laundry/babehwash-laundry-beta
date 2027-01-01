@@ -14,6 +14,7 @@ import {
 } from '@/lib/members'
 import { useAppProfile } from '@/lib/use-app-profile'
 import { ApiClientRequestError } from '@/services/http'
+import { toast } from '@/stores/toast'
 
 export type MemberNoticeState = {
   tone: StatusNoticeTone
@@ -104,11 +105,13 @@ export function useUsersSettings() {
 
   function completeCreateMember(text: string) {
     setNotice({ tone: 'ok', text })
+    toast.success(text)
     setIsCreateDialogOpen(false)
   }
 
   function completeEditMember(text: string) {
     setNotice({ tone: 'ok', text })
+    toast.success(text)
     setEditingMember(null)
   }
 
@@ -118,10 +121,13 @@ export function useUsersSettings() {
     try {
       await deleteMember({ membershipId: removingMember.id, organizationId })
       setNotice({ tone: 'ok', text: 'Pengguna dihapus' })
+      toast.success('Pengguna dihapus')
       setRemovingMember(null)
     } catch (error) {
+      const errorNotice = buildErrorNotice(error, 'Pengguna gagal dihapus')
       setRemovingMember(null)
-      setNotice(buildErrorNotice(error, 'Pengguna gagal dihapus'))
+      setNotice(errorNotice)
+      toast.error(errorNotice.text)
     } finally {
       setIsRemovingMember(false)
     }
@@ -207,7 +213,11 @@ export function useCreateMemberForm({
       setErrors({})
       onSaved('Pengguna ditambahkan')
     } catch (error) {
-      setErrors(mapMemberApiError(error, 'Pengguna gagal ditambahkan'))
+      const fieldErrors = mapMemberApiError(error, 'Pengguna gagal ditambahkan')
+      setErrors(fieldErrors)
+      toast.error(
+        error instanceof ApiClientRequestError ? error.message : 'Pengguna gagal ditambahkan',
+      )
     } finally {
       setIsPending(false)
     }
@@ -288,7 +298,11 @@ export function useEditMemberForm({
       })
       onSaved('Data pengguna diperbarui')
     } catch (error) {
-      setErrors(mapMemberApiError(error, 'Data pengguna gagal diperbarui'))
+      const fieldErrors = mapMemberApiError(error, 'Data pengguna gagal diperbarui')
+      setErrors(fieldErrors)
+      toast.error(
+        error instanceof ApiClientRequestError ? error.message : 'Data pengguna gagal diperbarui',
+      )
     } finally {
       setIsPending(false)
     }

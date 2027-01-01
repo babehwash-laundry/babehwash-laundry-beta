@@ -1,36 +1,80 @@
-import { observable } from '@legendapp/state'
+import {
+  Toast as ToastPrimitive,
+  type ToastManagerAddOptions,
+  type ToastManagerPromiseOptions,
+  type ToastManagerUpdateOptions,
+  type ToastObject,
+} from '@base-ui/react/toast'
+import type { ReactNode } from 'react'
 
-export type ToastVariant = 'success' | 'destructive' | 'warning' | 'info'
+export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'loading' | 'default'
 
-export interface ToastItem {
-  id: string
-  variant: ToastVariant
-  message: string
+export type ToastOptions = Omit<
+  ToastManagerAddOptions<Record<string, unknown>>,
+  'title' | 'type' | 'description'
+> & {
+  description?: ReactNode
+  duration?: number
 }
+
+export type ToastInput = number | ToastOptions
 
 export const TOAST_DURATION_MS = 5000
 
-export const toastStore = observable<{ items: ToastItem[] }>({ items: [] })
+export const toastManager = ToastPrimitive.createToastManager()
 
-let counter = 0
+function buildAddOptions(
+  type: ToastType,
+  title: string,
+  optionsOrDuration?: ToastInput,
+): ToastManagerAddOptions<Record<string, unknown>> {
+  const defaultTimeout = type === 'loading' ? 0 : TOAST_DURATION_MS
 
-export function dismissToast(id: string): void {
-  toastStore.items.set((items) => items.filter((item) => item.id !== id))
+  if (typeof optionsOrDuration === 'number') {
+    return {
+      type: type === 'default' ? undefined : type,
+      title,
+      timeout: optionsOrDuration,
+    }
+  }
+
+  const { duration, timeout, ...rest } = optionsOrDuration ?? {}
+
+  return {
+    ...rest,
+    type: type === 'default' ? undefined : type,
+    title,
+    timeout: timeout ?? duration ?? defaultTimeout,
+  }
 }
 
-function push(variant: ToastVariant, message: string, duration = TOAST_DURATION_MS): string {
-  counter += 1
-  const id = `toast-${counter}`
-  toastStore.items.set((items) => [...items, { id, variant, message }])
-  if (typeof window !== 'undefined' && duration > 0) {
-    window.setTimeout(() => dismissToast(id), duration)
-  }
-  return id
+export function dismissToast(id: string): void {
+  toastManager.close(id)
 }
 
 export const toast = {
-  success: (message: string, duration?: number) => push('success', message, duration),
-  error: (message: string, duration?: number) => push('destructive', message, duration),
-  warning: (message: string, duration?: number) => push('warning', message, duration),
-  info: (message: string, duration?: number) => push('info', message, duration),
+  add: <Data extends object = Record<string, unknown>>(options: ToastManagerAddOptions<Data>) =>
+    toastManager.add(options),
+  update: <Data extends object = Record<string, unknown>>(
+    id: string,
+    updates:
+      | ToastManagerUpdateOptions<Data>
+      | ((prevToast: ToastObject<Data>) => ToastManagerUpdateOptions<Data>),
+  ) => toastManager.update(id, updates),
+  promise: <Value, Data extends object = Record<string, unknown>>(
+    promise: Promise<Value>,
+    options: ToastManagerPromiseOptions<Value, Data>,
+  ) => toastManager.promise(promise, options),
+  close: (id?: string) => toastManager.close(id),
+  dismiss: (id?: string) => toastManager.close(id),
+  success: (message: string, optionsOrDuration?: ToastInput) =>
+    toastManager.add(buildAddOptions('success', message, optionsOrDuration)),
+  error: (message: string, optionsOrDuration?: ToastInput) =>
+    toastManager.add(buildAddOptions('error', message, optionsOrDuration)),
+  warning: (message: string, optionsOrDuration?: ToastInput) =>
+    toastManager.add(buildAddOptions('warning', message, optionsOrDuration)),
+  info: (message: string, optionsOrDuration?: ToastInput) =>
+    toastManager.add(buildAddOptions('info', message, optionsOrDuration)),
+  loading: (message: string, optionsOrDuration?: ToastInput) =>
+    toastManager.add(buildAddOptions('loading', message, optionsOrDuration)),
 }

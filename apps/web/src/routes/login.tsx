@@ -11,6 +11,7 @@ import { restoreSession, signIn, signOut } from '@/lib/auth-client'
 import { loginCopy, loginFieldErrors, loginSchema } from '@/lib/login'
 import { meQueryOptions } from '@/lib/me'
 import { safeInternalPath } from '@/lib/session'
+import { toast } from '@/stores/toast'
 
 export const Route = createFileRoute('/login')({
   ssr: false,
@@ -102,10 +103,13 @@ function LoginPage() {
     try {
       const result = await signIn(parsed.data.email, parsed.data.password)
       queryClient.setQueryData(meQueryOptions().queryKey, result.me)
+      toast.success('Berhasil masuk.')
       await router.invalidate()
       await navigate({ href: safeInternalPath(search.redirect) ?? '/' })
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : loginCopy.unknown)
+      const message = error instanceof Error ? error.message : loginCopy.unknown
+      setFormError(message)
+      toast.error(message)
     } finally {
       setPending(false)
     }

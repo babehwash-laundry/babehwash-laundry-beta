@@ -419,7 +419,9 @@ export function NoOrganizationAccess({
       toast.success(`Organisasi ${created.organization.name} siap digunakan.`)
       await navigate({ to: '/', replace: true })
     } catch (err) {
-      setCreateFormError(errorMessage(err, 'Gagal membuat organisasi.'))
+      const message = errorMessage(err, 'Gagal membuat organisasi.')
+      setCreateFormError(message)
+      toast.error(message)
     } finally {
       setCreatingOrg(false)
     }
@@ -438,7 +440,9 @@ export function NoOrganizationAccess({
       toast.success(`Berhasil bergabung ke ${accepted.invitation.organizationName}.`)
       await navigate({ to: '/', replace: true })
     } catch (err) {
-      setInviteFormError(errorMessage(err, 'Gagal menerima undangan.'))
+      const message = errorMessage(err, 'Gagal menerima undangan.')
+      setInviteFormError(message)
+      toast.error(message)
     } finally {
       setAcceptingInvitationId(null)
     }
@@ -466,7 +470,9 @@ export function NoOrganizationAccess({
       toast.success(`Berhasil bergabung ke ${accepted.invitation.organizationName}.`)
       await navigate({ to: '/', replace: true })
     } catch (err) {
-      setInviteFormError(errorMessage(err, 'Gagal memproses kode undangan.'))
+      const message = errorMessage(err, 'Gagal memproses kode undangan.')
+      setInviteFormError(message)
+      toast.error(message)
     } finally {
       setAcceptingByToken(false)
     }

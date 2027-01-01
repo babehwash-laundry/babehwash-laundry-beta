@@ -141,7 +141,9 @@ function InviteAcceptPage() {
       toast.success(`Berhasil bergabung ke ${accepted.invitation.organizationName}.`)
       await navigate({ to: '/', replace: true })
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Gagal menerima undangan.')
+      const message = error instanceof Error ? error.message : 'Gagal menerima undangan.'
+      setFormError(message)
+      toast.error(message)
     } finally {
       setPending(false)
     }

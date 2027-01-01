@@ -9,6 +9,7 @@ import { PasswordInput } from '@/components/ui/password-input'
 import { signUp } from '@/lib/auth-client'
 import { authFieldErrors, authFlowCopy, signupSchema, type AuthFieldErrors } from '@/lib/login'
 import { safeInternalPath } from '@/lib/session'
+import { toast } from '@/stores/toast'
 
 export const Route = createFileRoute('/signup')({
   ssr: false,
@@ -54,15 +55,18 @@ function SignupPage() {
       const result = await signUp(parsed.data.email, parsed.data.password)
       if (result.requiresConfirmation) {
         setSuccess(true)
+        toast.success(authFlowCopy.signupSuccess)
       } else {
+        toast.success('Akun berhasil dibuat.')
         await navigate({ href: safeInternalPath(search.redirect) ?? '/' })
       }
     } catch (error) {
-      setFormError(
+      const message =
         error instanceof Error && error.message.trim().length > 0
           ? error.message
-          : authFlowCopy.signupFailed,
-      )
+          : authFlowCopy.signupFailed
+      setFormError(message)
+      toast.error(message)
     } finally {
       setPending(false)
     }
