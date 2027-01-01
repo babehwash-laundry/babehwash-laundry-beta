@@ -44,7 +44,7 @@ export function ProductionOrderSheet({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 cursor-pointer bg-foreground/50 duration-100 motion-reduce:animate-none data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
+        <DialogPrimitive.Backdrop className="fixed inset-0 z-50 cursor-pointer bg-black/50 duration-100 motion-reduce:animate-none dark:bg-black/70 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0" />
         <DialogPrimitive.Viewport className="fixed inset-0 z-50 flex items-end justify-center md:items-center md:p-4">
           <DialogPrimitive.Popup
             aria-labelledby={titleId}

@@ -330,6 +330,9 @@ describe('UI Design System components', () => {
     expect(confirmHtml).toContain('Item di atas akan hilang dari kas dan dari laba realized.')
     expect(confirmHtml).toContain('Batal')
     expect(confirmHtml).toContain('Hapus')
+    expect(confirmHtml).toContain('bg-black/50')
+    expect(confirmHtml).toContain('dark:bg-black/70')
+    expect(confirmHtml).not.toContain('bg-foreground/50')
   })
 
   it('renders Dialog tone, icon, ring, and layout variants', () => {
