@@ -142,7 +142,9 @@ export function OrgSwitcher({ me }: { me: MeResponseDTO }) {
         await navigate({ to: '/', replace: true })
       }
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Gagal membuat organisasi.')
+      const message = error instanceof Error ? error.message : 'Gagal membuat organisasi.'
+      setFormError(message)
+      toast.error(message)
     } finally {
       setCreating(false)
     }

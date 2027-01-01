@@ -7,6 +7,7 @@ import { FormField } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { requestPasswordReset } from '@/lib/auth-client'
 import { authFieldErrors, authFlowCopy, forgotPasswordSchema } from '@/lib/login'
+import { toast } from '@/stores/toast'
 
 export const Route = createFileRoute('/forgot-password')({
   ssr: false,
@@ -43,12 +44,14 @@ function ForgotPasswordPage() {
       await requestPasswordReset(parsed.data.email)
       // Always show the same message so account existence is not revealed.
       setSent(true)
+      toast.success(authFlowCopy.forgotSent)
     } catch (error) {
-      setFormError(
+      const message =
         error instanceof Error && error.message.trim().length > 0
           ? error.message
-          : authFlowCopy.forgotFailed,
-      )
+          : authFlowCopy.forgotFailed
+      setFormError(message)
+      toast.error(message)
     } finally {
       setPending(false)
     }

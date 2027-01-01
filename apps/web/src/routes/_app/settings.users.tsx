@@ -43,6 +43,7 @@ import {
   useUsersSettings,
 } from '@/hooks/domain/useUsersSettings'
 import { validateMemberCreate, validateMemberUpdate } from '@/lib/members'
+import { toast } from '@/stores/toast'
 import { createInvitation } from '@/lib/organizations'
 import { ApiClientRequestError } from '@/services/http'
 import type { CreateMemberRequestBodyDTO } from '@/services/members/post'
@@ -346,9 +347,10 @@ function CreateMemberDialog({
       onSaved('Pengguna ditambahkan')
       onOpenChange(false)
     } catch (error) {
-      setFormError(
-        error instanceof ApiClientRequestError ? error.message : 'Pengguna gagal ditambahkan',
-      )
+      const message =
+        error instanceof ApiClientRequestError ? error.message : 'Pengguna gagal ditambahkan'
+      setFormError(message)
+      toast.error(message)
     } finally {
       setSubmitting(false)
     }
@@ -536,9 +538,10 @@ function EditMemberDialog({
       onSaved('Data pengguna diperbarui')
       onOpenChange(false)
     } catch (error) {
-      setFormError(
-        error instanceof ApiClientRequestError ? error.message : 'Data pengguna gagal diperbarui',
-      )
+      const message =
+        error instanceof ApiClientRequestError ? error.message : 'Data pengguna gagal diperbarui'
+      setFormError(message)
+      toast.error(message)
     } finally {
       setSubmitting(false)
     }
@@ -702,10 +705,12 @@ function InviteMemberDialog({ open, organizationId, onOpenChange }: InviteMember
         role: roleValue,
       })
       setCreatedInvitation(created)
+      toast.success('Undangan berhasil dibuat.')
     } catch (error) {
-      setFormError(
-        error instanceof ApiClientRequestError ? error.message : 'Undangan gagal dibuat.',
-      )
+      const message =
+        error instanceof ApiClientRequestError ? error.message : 'Undangan gagal dibuat.'
+      setFormError(message)
+      toast.error(message)
     } finally {
       setSubmitting(false)
     }
