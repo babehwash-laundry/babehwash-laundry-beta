@@ -51,11 +51,10 @@ import {
 import { UserAvatar } from '@/components/ui/user-avatar'
 import { can, isNavActive, roleLabel, visibleNav, type AppAction, type NavId } from '@/lib/access'
 import { signOut } from '@/lib/auth-client'
+import { THEME_STORAGE_KEY } from '@/lib/theme'
 import { cn } from '@/lib/utils'
 import { profileStore } from '@/stores/profile'
 import { uiStore } from '@/stores/ui'
-
-const THEME_STORAGE_KEY = 'babehwash-laundry-beta:theme'
 
 const navIconMap: Record<NavId, typeof LayoutDashboardIcon> = {
   dashboard: LayoutDashboardIcon,

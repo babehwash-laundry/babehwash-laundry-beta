@@ -4,15 +4,10 @@ import {
   type InvitationSummary,
 } from '@babehwash-laundry-beta/shared/contracts'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Link, useNavigate, useRouter } from '@tanstack/react-router'
-import {
-  Building2Icon,
-  LogOutIcon,
-  MailCheckIcon,
-  RefreshCwIcon,
-  ShieldAlertIcon,
-} from 'lucide-react'
+import { useNavigate, useRouter } from '@tanstack/react-router'
+import { Building2Icon, LogOutIcon, MailCheckIcon, RefreshCwIcon } from 'lucide-react'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
+import { ErrorPage } from '@/components/layout/error-page'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -626,24 +621,5 @@ export function NoOrganizationAccess({
 }
 
 export function Forbidden() {
-  return (
-    <div className="mx-auto max-w-lg py-10 sm:py-14">
-      <Card className="p-6 sm:p-8">
-        <div className="mb-4 flex size-12 items-center justify-center rounded-full bg-destructive-soft text-destructive">
-          <ShieldAlertIcon aria-hidden="true" className="size-6" />
-        </div>
-        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
-          Anda tidak punya akses
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-          Halaman ini tidak tersedia untuk peran Anda.
-        </p>
-        <div className="mt-6">
-          <Button render={<Link to="/" />} className="px-6">
-            Kembali ke ringkasan
-          </Button>
-        </div>
-      </Card>
-    </div>
-  )
+  return <ErrorPage status={403} embedded />
 }

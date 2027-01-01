@@ -1,8 +1,9 @@
 import type { MeResponseDTO } from '@babehwash-laundry-beta/shared/auth'
 import type { QueryClient } from '@tanstack/react-query'
-import { Link, createFileRoute, redirect, type ErrorComponentProps } from '@tanstack/react-router'
+import { createFileRoute, redirect, type ErrorComponentProps } from '@tanstack/react-router'
 import { AppLayout } from '@/components/layout/app-layout'
 import { AppShellSkeleton } from '@/components/layout/app-shell-skeleton'
+import { ERROR_ACTIONS, ErrorPage, resolveErrorStatus } from '@/components/layout/error-page'
 import { activeRole, routeAccess } from '@/lib/access'
 import { restoreSession, signOut } from '@/lib/auth-client'
 import { SessionExpiredError, meQueryOptions, writeCachedMeSnapshot } from '@/lib/me'
@@ -151,27 +152,21 @@ export const Route = createFileRoute('/_app')({
 })
 
 function SessionError({ error }: ErrorComponentProps) {
-  const message =
-    error instanceof Error
-      ? error.message
-      : 'Tidak bisa memuat sesi. Periksa sambungan lalu masuk kembali.'
+  const status = resolveErrorStatus(error, 500)
+  const detail = import.meta.env.DEV && error instanceof Error ? error.message : null
 
   return (
-    <main className="mx-auto flex min-h-svh max-w-lg flex-col justify-center px-4 py-10">
-      <section className="rounded-4xl border border-border bg-card p-6 text-card-foreground sm:p-8">
-        <h1 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
-          Tidak bisa memuat sesi
-        </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{message}</p>
-        <div className="mt-6">
-          <Link
-            to="/login"
-            className="inline-flex h-11 cursor-pointer items-center justify-center rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 active:scale-[0.98]"
-          >
-            Kembali ke halaman masuk
-          </Link>
-        </div>
-      </section>
-    </main>
+    <ErrorPage
+      status={status}
+      primaryAction={{ label: ERROR_ACTIONS.backToLogin, to: '/login', variant: 'primary' }}
+      secondaryAction={{
+        label: ERROR_ACTIONS.reloadPage,
+        onClick: () => {
+          if (typeof window !== 'undefined') window.location.reload()
+        },
+        variant: 'secondary',
+      }}
+      detail={detail}
+    />
   )
 }
