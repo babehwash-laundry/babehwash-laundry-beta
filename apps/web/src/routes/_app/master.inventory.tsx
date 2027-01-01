@@ -200,7 +200,7 @@ function MasterInventoryPage() {
       <ConfirmDeleteDialog
         open={removing !== null}
         loading={deleteItem.isPending}
-        title="Hapus bahan"
+        title="Hapus bahan?"
         itemName={removing?.name ?? 'Bahan'}
         impactText="akan dihapus dari inventori outlet."
         confirmLabel="Hapus bahan"

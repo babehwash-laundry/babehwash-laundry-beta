@@ -239,7 +239,7 @@ function MasterVouchersPage() {
       <ConfirmDeleteDialog
         open={removing !== null}
         loading={deleteVoucher.isPending}
-        title="Hapus voucher"
+        title="Hapus voucher?"
         itemName={removing?.name ?? 'Voucher'}
         impactText="akan dihapus dari daftar master."
         confirmLabel="Hapus voucher"
