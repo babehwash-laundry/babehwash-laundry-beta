@@ -1,3 +1,4 @@
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { mergeProps } from '@base-ui/react/merge-props'
 import { useRender } from '@base-ui/react/use-render'
 import { useSelector } from '@legendapp/state/react'
@@ -199,28 +200,12 @@ export function Sidebar({
   ...props
 }: SidebarProps) {
   const { isMobile, state, openMobile, setOpenMobile, triggerRef } = useSidebar()
+  const hasHydrated = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false,
+  )
   const mobileSheetRef = useRef<HTMLElement | null>(null)
-
-  useEffect(() => {
-    if (!isMobile || !openMobile) return
-
-    const triggerEl = triggerRef.current
-    const closeMobileSidebarOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        setOpenMobile(false)
-      }
-    }
-
-    document.addEventListener('keydown', closeMobileSidebarOnEscape)
-    mobileSheetRef.current?.focus()
-
-    return () => {
-      document.removeEventListener('keydown', closeMobileSidebarOnEscape)
-      if (triggerEl && triggerEl.isConnected) {
-        triggerEl.focus()
-      }
-    }
-  }, [isMobile, openMobile, setOpenMobile, triggerRef])
 
   if (collapsible === 'none') {
     return (
@@ -239,45 +224,82 @@ export function Sidebar({
   }
 
   if (isMobile) {
-    if (!openMobile) return null
+    const mobilePanelClassName = cn(
+      'fixed inset-y-0 z-50 flex w-(--sidebar-width) max-w-[85vw] flex-col bg-sidebar text-sidebar-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] transition duration-200 ease-in-out outline-none data-ending-style:opacity-0 data-starting-style:opacity-0 md:hidden',
+      side === 'left'
+        ? 'left-0 border-r border-sidebar-border data-[side=left]:data-ending-style:translate-x-[-2.5rem] data-[side=left]:data-starting-style:translate-x-[-2.5rem]'
+        : 'right-0 border-l border-sidebar-border data-[side=right]:data-ending-style:translate-x-[2.5rem] data-[side=right]:data-starting-style:translate-x-[2.5rem]',
+      className,
+    )
+
+    const mobileContent = (
+      <>
+        <div className="absolute top-3 right-3 z-10">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label="Tutup menu"
+            className="size-11 rounded-4xl"
+            onClick={() => setOpenMobile(false)}
+          >
+            <XIcon className="size-5" aria-hidden="true" />
+          </Button>
+        </div>
+        <div className="flex h-full w-full flex-col overflow-hidden">{children}</div>
+      </>
+    )
+
+    if (!hasHydrated) {
+      if (!openMobile) return null
+      return (
+        <div className="fixed inset-0 z-50 md:hidden">
+          <div
+            aria-hidden="true"
+            className="fixed inset-0 cursor-pointer bg-black/50 dark:bg-black/70"
+            onClick={() => setOpenMobile(false)}
+          />
+          <aside
+            ref={mobileSheetRef}
+            id="app-sidebar"
+            role="dialog"
+            aria-modal="true"
+            aria-label="Navigasi utama"
+            tabIndex={-1}
+            data-sidebar="sidebar"
+            data-slot="sidebar"
+            data-mobile="true"
+            data-side={side}
+            className={mobilePanelClassName}
+            style={{ '--sidebar-width': SIDEBAR_WIDTH_MOBILE } as CSSProperties}
+          >
+            {mobileContent}
+          </aside>
+        </div>
+      )
+    }
+
     return (
-      <div className="fixed inset-0 z-50 md:hidden">
-        <div
-          aria-hidden="true"
-          className="fixed inset-0 animate-in cursor-pointer bg-black/50 backdrop-blur-[2px] duration-200 fade-in-0 motion-reduce:animate-none dark:bg-black/70"
-          onClick={() => setOpenMobile(false)}
-        />
-        <aside
-          ref={mobileSheetRef}
-          id="app-sidebar"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Navigasi utama"
-          tabIndex={-1}
-          data-sidebar="sidebar"
-          data-slot="sidebar"
-          data-mobile="true"
-          className={cn(
-            'fixed inset-y-0 left-0 z-50 flex w-(--sidebar-width) max-w-[85vw] animate-in flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground shadow-[0_24px_56px_rgba(14,15,12,0.18)] duration-200 fade-in-0 outline-none slide-in-from-left motion-reduce:animate-none',
-            className,
-          )}
-          style={{ '--sidebar-width': SIDEBAR_WIDTH_MOBILE } as CSSProperties}
-        >
-          <div className="absolute top-3 right-3 z-10">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label="Tutup menu"
-              className="size-11 rounded-4xl"
-              onClick={() => setOpenMobile(false)}
-            >
-              <XIcon className="size-5" aria-hidden="true" />
-            </Button>
-          </div>
-          <div className="flex h-full w-full flex-col overflow-hidden">{children}</div>
-        </aside>
-      </div>
+      <DialogPrimitive.Root open={openMobile} onOpenChange={(nextOpen) => setOpenMobile(nextOpen)}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Backdrop className="fixed inset-0 z-50 cursor-pointer bg-black/50 transition-opacity duration-150 data-ending-style:opacity-0 data-starting-style:opacity-0 md:hidden dark:bg-black/70" />
+          <DialogPrimitive.Popup
+            render={<aside ref={mobileSheetRef} />}
+            id="app-sidebar"
+            aria-label="Navigasi utama"
+            initialFocus={mobileSheetRef}
+            finalFocus={triggerRef}
+            data-sidebar="sidebar"
+            data-slot="sidebar"
+            data-mobile="true"
+            data-side={side}
+            className={mobilePanelClassName}
+            style={{ '--sidebar-width': SIDEBAR_WIDTH_MOBILE } as CSSProperties}
+          >
+            {mobileContent}
+          </DialogPrimitive.Popup>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     )
   }
 
@@ -549,7 +571,7 @@ export function SidebarMenuItem({ className, ...props }: ComponentProps<'li'>) {
 }
 
 const sidebarMenuButtonVariants = cva(
-  'peer/menu-button flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-none border-r-[3px] border-r-transparent px-5 text-left text-sm font-medium text-sidebar-foreground/75 transition-[width,height,padding,color,background-color,border-color] duration-200 ease-linear outline-none group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:border-r-0 group-data-[collapsible=icon]:px-0 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[active=true]:border-r-sidebar-primary data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground motion-reduce:transition-none [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground/65 data-[active=true]:[&>svg]:text-sidebar-primary',
+  'peer/menu-button flex w-full cursor-pointer items-center gap-3.5 overflow-hidden rounded-none border-r-[3px] border-r-transparent px-5 text-left text-sm font-medium text-sidebar-foreground/75 transition-[width,height,padding] outline-none group-data-[collapsible=icon]:mx-auto group-data-[collapsible=icon]:size-11 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:gap-0 group-data-[collapsible=icon]:border-r-0 group-data-[collapsible=icon]:px-0 hover:bg-sidebar-accent/70 hover:text-sidebar-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 data-[active=true]:border-r-sidebar-primary data-[active=true]:bg-sidebar-accent data-[active=true]:font-semibold data-[active=true]:text-sidebar-foreground [&>svg]:size-5 [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground/65 data-[active=true]:[&>svg]:text-sidebar-primary',
   {
     variants: {
       size: {

@@ -55,7 +55,7 @@ const DRAWER_RESPONSIVE_SIZE_CLASS: Record<FormDrawerSize, string> = {
 }
 
 const BACKDROP_BASE_CLASS =
-  'fixed inset-0 z-50 bg-black/45 opacity-[calc(1-var(--drawer-swipe-progress,0))] transition-opacity duration-200 motion-reduce:transition-none data-starting-style:opacity-0 data-ending-style:opacity-0 dark:bg-black/65'
+  'fixed inset-0 z-50 bg-black/45 opacity-[max(var(--drawer-overlay-min-opacity,0),calc(1-var(--drawer-swipe-progress,0)))] transition-opacity duration-450 ease-[cubic-bezier(0.32,0.72,0,1)] data-ending-style:pointer-events-none data-ending-style:opacity-0 data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-snap-points:[--drawer-overlay-min-opacity:0.5] data-starting-style:opacity-0 data-swiping:duration-0 dark:bg-black/65'
 
 const VIEWPORT_BASE_CLASS = 'fixed inset-0 z-50 flex'
 
@@ -99,7 +99,7 @@ function getPopupSideClass(side: DrawerSide, size: FormDrawerSize): string {
 }
 
 const POPUP_SHARED_CLASS =
-  'relative flex flex-col overflow-hidden bg-card text-card-foreground outline-none transition-[transform,translate,scale,opacity] duration-250 ease-out motion-reduce:transition-none motion-reduce:transform-none data-swiping:transition-none data-nested-drawer-swiping:transition-none after:pointer-events-none after:absolute after:inset-0 after:bg-foreground/0 after:transition-colors after:duration-200 motion-reduce:after:transition-none data-nested-drawer-open:after:bg-foreground/8'
+  'relative flex flex-col overflow-hidden bg-card text-card-foreground outline-none transition-[transform,height,opacity,filter] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-nested-drawer-swiping:duration-0 data-ending-style:data-nested-drawer-swiping:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-swiping:duration-0 data-ending-style:data-swiping:duration-[calc(var(--drawer-swipe-strength)*400ms)] after:pointer-events-none after:absolute after:inset-0 after:bg-foreground/0 after:transition-colors after:duration-200 data-nested-drawer-open:after:bg-foreground/8'
 
 const NESTED_POPUP_CLASS = 'data-[nested]:shadow-[0_24px_56px_rgba(14,15,12,0.22)]'
 
@@ -235,7 +235,7 @@ export function DrawerIndent({ className, ...props }: DrawerIndentProps) {
     <DrawerPrimitive.Indent
       data-slot="drawer-indent"
       className={cn(
-        'origin-top transition-[transform,border-radius] duration-250 ease-out motion-reduce:transition-none data-active:scale-[0.98] data-active:rounded-xl',
+        'origin-top transition-[transform,border-radius] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] data-active:scale-[0.98] data-active:rounded-xl',
         className,
       )}
       {...props}
@@ -375,7 +375,7 @@ export function DrawerSwipeHandle({
     >
       <span
         aria-hidden="true"
-        className="h-1.5 w-9 rounded-full bg-muted-foreground/30 ring-1 ring-border/60 transition-[background-color,width] duration-150 group-hover:w-11 group-hover:bg-muted-foreground/45 group-active:bg-muted-foreground/55 motion-reduce:transition-none dark:bg-muted-foreground/40 dark:ring-border"
+        className="h-1.5 w-9 rounded-full bg-muted-foreground/30 ring-1 ring-border/60 transition-opacity duration-200 group-hover:bg-muted-foreground/45 group-active:bg-muted-foreground/55 dark:bg-muted-foreground/40 dark:ring-border"
       />
       {onDismiss ? (
         <button
