@@ -288,14 +288,12 @@ function MasterOutletsPage() {
       </div>
 
       <OutletFormDialog
-        key={isCreateOpen ? 'create-open' : 'create-closed'}
         open={isCreateOpen}
         mode="create"
         organizationId={organizationId}
         onOpenChange={setIsCreateOpen}
       />
       <OutletFormDialog
-        key={editing?.id ?? 'edit-closed'}
         open={editing !== null}
         mode="edit"
         organizationId={organizationId}
@@ -392,6 +390,15 @@ function OutletFormDialog({
     outlet ? formFromOutlet(outlet) : emptyForm(),
   )
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (mode === 'create' ? 'create' : (outlet?.id ?? 'edit')) : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(outlet ? formFromOutlet(outlet) : emptyForm())
+      setError(null)
+    }
+  }
   const isPending = createOutlet.isPending || updateOutlet.isPending || uploadLogo.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {

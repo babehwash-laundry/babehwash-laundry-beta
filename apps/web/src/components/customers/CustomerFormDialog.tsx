@@ -15,6 +15,15 @@ export type CustomerFormDialogProps = {
   onOpenChange: (open: boolean) => void
 }
 
+function initialCustomerForm(customer: CustomerDTO | null) {
+  return {
+    fullName: customer?.fullName ?? '',
+    whatsappNumber: customer?.whatsappNumber ?? '',
+    address: customer?.address ?? '',
+    notes: customer?.notes ?? '',
+  }
+}
+
 /** Create or edit a customer directory entry. */
 export function CustomerFormDialog({
   open,
@@ -28,11 +37,23 @@ export function CustomerFormDialog({
   const updateCustomer = useUpdateCustomer()
   const isPending = createCustomer.isPending || updateCustomer.isPending
 
-  const [fullName, setFullName] = useState(customer?.fullName ?? '')
-  const [whatsappNumber, setWhatsappNumber] = useState(customer?.whatsappNumber ?? '')
-  const [address, setAddress] = useState(customer?.address ?? '')
-  const [notes, setNotes] = useState(customer?.notes ?? '')
+  const [form, setForm] = useState(() => initialCustomerForm(customer))
+  const { fullName, whatsappNumber, address, notes } = form
+  const setFullName = (value: string) => setForm((prev) => ({ ...prev, fullName: value }))
+  const setWhatsappNumber = (value: string) =>
+    setForm((prev) => ({ ...prev, whatsappNumber: value }))
+  const setAddress = (value: string) => setForm((prev) => ({ ...prev, address: value }))
+  const setNotes = (value: string) => setForm((prev) => ({ ...prev, notes: value }))
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (customer?.id ?? 'new') : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(initialCustomerForm(customer))
+      setError(null)
+    }
+  }
 
   async function submitCustomerForm(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

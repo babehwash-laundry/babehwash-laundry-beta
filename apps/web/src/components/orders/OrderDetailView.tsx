@@ -314,7 +314,6 @@ export function OrderDetailView({ order, organizationId, role }: OrderDetailView
       />
 
       <AddPaymentDialog
-        key={paymentOpen ? `pay-${order.id}-${remaining}` : 'pay-closed'}
         open={paymentOpen}
         orderId={order.id}
         orderNumber={order.orderNumber}
@@ -323,7 +322,6 @@ export function OrderDetailView({ order, organizationId, role }: OrderDetailView
         onOpenChange={setPaymentOpen}
       />
       <RequestVoidDialog
-        key={voidOpen ? `void-${order.id}` : 'void-closed'}
         open={voidOpen}
         orderId={order.id}
         orderNumber={order.orderNumber}

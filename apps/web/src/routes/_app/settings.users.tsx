@@ -240,13 +240,11 @@ function UsersSettingsPage() {
       </div>
 
       <InviteMemberDialog
-        key={isInviteDialogOpen ? 'invite-open' : 'invite-closed'}
         open={isInviteDialogOpen}
         organizationId={organizationId}
         onOpenChange={setIsInviteDialogOpen}
       />
       <CreateMemberDialog
-        key={isCreateDialogOpen ? 'create-open' : 'create-closed'}
         open={isCreateDialogOpen}
         organizationId={organizationId}
         outletOptions={outletOptions}
@@ -254,7 +252,6 @@ function UsersSettingsPage() {
         onSaved={completeCreateMember}
       />
       <EditMemberDialog
-        key={editingMember?.id ?? 'edit-closed'}
         organizationId={organizationId}
         member={editingMember}
         initialOutletId={editingMember?.outletId ?? null}
@@ -313,6 +310,14 @@ function CreateMemberDialog({
   const [outletId, setOutletId] = useState(NO_OUTLET_VALUE)
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(open)
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setOutletId(NO_OUTLET_VALUE)
+      setFormError(null)
+    }
+  }
 
   async function submitCreateMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -493,6 +498,15 @@ function EditMemberDialog({
   const [outletId, setOutletId] = useState(initialOutletId ?? NO_OUTLET_VALUE)
   const [formError, setFormError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
+  const resetKey = member?.id ?? null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setOutletId(initialOutletId ?? NO_OUTLET_VALUE)
+      setFormError(null)
+    }
+  }
 
   async function submitEditMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

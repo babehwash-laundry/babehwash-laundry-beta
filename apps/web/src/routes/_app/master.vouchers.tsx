@@ -220,14 +220,12 @@ function MasterVouchersPage() {
       </div>
 
       <VoucherFormDialog
-        key={isCreateOpen ? 'create-open' : 'create-closed'}
         open={isCreateOpen}
         mode="create"
         organizationId={organizationId}
         onOpenChange={setIsCreateOpen}
       />
       <VoucherFormDialog
-        key={editing?.id ?? 'edit-closed'}
         open={editing !== null}
         mode="edit"
         organizationId={organizationId}
@@ -338,6 +336,15 @@ function VoucherFormDialog({
   const updateVoucher = useUpdateVoucher()
   const [form, setForm] = useState<VoucherFormState>(() => createInitialVoucherForm(voucher))
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (mode === 'create' ? 'create' : (voucher?.id ?? 'edit')) : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(createInitialVoucherForm(voucher))
+      setError(null)
+    }
+  }
   const isPending = createVoucher.isPending || updateVoucher.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {

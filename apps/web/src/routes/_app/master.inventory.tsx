@@ -164,7 +164,6 @@ function MasterInventoryPage() {
       </div>
 
       <InventoryItemFormDialog
-        key={isCreateOpen ? 'create-open' : 'create-closed'}
         open={isCreateOpen}
         mode="create"
         organizationId={organizationId}
@@ -172,7 +171,6 @@ function MasterInventoryPage() {
         onOpenChange={setIsCreateOpen}
       />
       <InventoryItemFormDialog
-        key={editing?.id ?? 'edit-closed'}
         open={editing !== null}
         mode="edit"
         organizationId={organizationId}
@@ -183,7 +181,6 @@ function MasterInventoryPage() {
         }}
       />
       <InventoryAdjustDialog
-        key={adjusting?.id ?? 'adjust-closed'}
         item={adjusting}
         organizationId={organizationId}
         onOpenChange={(open) => {
@@ -574,6 +571,15 @@ function InventoryItemFormDialog({
     initialInventoryFormValues(item, outletOptions),
   )
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (mode === 'create' ? 'create' : (item?.id ?? 'edit')) : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(initialInventoryFormValues(item, outletOptions))
+      setError(null)
+    }
+  }
   const isPending = createItem.isPending || updateItem.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -719,6 +725,17 @@ function InventoryAdjustDialog({
   const [quantity, setQuantity] = useState('')
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const resetKey = item?.id ?? null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setMovementType('restock')
+      setQuantity('')
+      setNote('')
+      setError(null)
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
