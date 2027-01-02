@@ -66,6 +66,12 @@ function refreshMeInBackground(
     .fetchQuery(options)
     .then((freshMe) => {
       const freshRole = activeRole(freshMe)
+      if (freshMe.setupPending && (freshRole === 'owner' || freshRole === 'admin')) {
+        if (typeof window !== 'undefined' && typeof window.location?.replace === 'function') {
+          window.location.replace('/setup')
+        }
+        return
+      }
       const currentPath = currentInternalPath(pathname) ?? pathname
       const freshAccess = routeAccess(freshRole, currentPath)
       profileStore.current.set({ me: freshMe, role: freshRole, access: freshAccess })

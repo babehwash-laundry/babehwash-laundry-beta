@@ -16,7 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useWorkspaceSetupRunner } from '@/hooks/domain/useWorkspaceSetupRunner'
 import { activeMembership, activeRole } from '@/lib/access'
 import { restoreSession, signOut } from '@/lib/auth-client'
-import { SessionExpiredError, meQueryOptions } from '@/lib/me'
+import { SessionExpiredError, meQueryOptions, writeCachedMeSnapshot } from '@/lib/me'
 import { clearClientSession } from '@/lib/session'
 import { workspaceSetupQueryOptions } from '@/lib/setup'
 import { profileStore } from '@/stores/profile'
@@ -41,7 +41,8 @@ export const Route = createFileRoute('/setup')({
 
     let me
     try {
-      me = await context.queryClient.ensureQueryData(meQueryOptions())
+      // Always fetch fresh /me so /setup never evaluates a stale sessionStorage snapshot.
+      me = await context.queryClient.fetchQuery(meQueryOptions())
     } catch (error) {
       if (error instanceof SessionExpiredError) {
         clearClientSession()
@@ -69,10 +70,12 @@ export const Route = createFileRoute('/setup')({
 
     if (!setupStatus.needsSetup) {
       if (me.setupPending) {
-        context.queryClient.setQueryData(meQueryOptions().queryKey, {
+        const clearedMe = {
           ...me,
           setupPending: false,
-        })
+        }
+        context.queryClient.setQueryData(meQueryOptions().queryKey, clearedMe)
+        writeCachedMeSnapshot(clearedMe)
         void context.queryClient.invalidateQueries({ queryKey: ['me'] })
       }
       throw redirect({ to: '/', replace: true })
