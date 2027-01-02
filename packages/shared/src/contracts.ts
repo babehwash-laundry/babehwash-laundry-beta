@@ -5,6 +5,7 @@ export * from './laundry/enums'
 export * from './laundry/master'
 export * from './laundry/orders'
 export * from './laundry/operations'
+export * from './laundry/setup'
 
 const IsoDateDTOSchema = z
   .string()

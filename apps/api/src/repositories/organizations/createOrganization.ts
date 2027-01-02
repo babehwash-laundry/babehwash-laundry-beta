@@ -1,4 +1,7 @@
-import type { CreateOrganizationResponse } from '@babehwash-laundry-beta/shared/contracts'
+import {
+  createInitialOrganizationSetupState,
+  type CreateOrganizationResponse,
+} from '@babehwash-laundry-beta/shared/contracts'
 import { eq } from 'drizzle-orm'
 import type { Database } from '../../db/client'
 import { throwIfConflictConstraint, writeAuditLog } from '../../db/repository-helpers'
@@ -36,6 +39,7 @@ export async function createOrganization({
           name,
           currency,
           currencyScale,
+          setupState: createInitialOrganizationSetupState(),
           updatedBy: userId,
         })
         .returning({

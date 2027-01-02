@@ -16,6 +16,9 @@ function resolveAuthorizedAccess(me: MeResponseDTO, pathname: string) {
   if (role === null) {
     throw redirect({ to: '/onboarding', replace: true })
   }
+  if (me.setupPending && (role === 'owner' || role === 'admin')) {
+    throw redirect({ to: '/setup', replace: true })
+  }
   return { role, access: routeAccess(role, pathname) }
 }
 

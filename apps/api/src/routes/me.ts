@@ -250,6 +250,7 @@ meRoutes.get(mePath, async (c) => {
   if (!auth.ok) return auth.response
 
   let memberships = auth.principal.memberships
+  let setupPending: boolean | undefined
   const repository = c.var.repository
   if (repository) {
     try {
@@ -266,11 +267,25 @@ meRoutes.get(mePath, async (c) => {
     } catch {
       // Fall back to principal memberships when enrichment is unavailable.
     }
+
+    if (auth.principal.activeOrganizationId) {
+      try {
+        const pending = await repository.getOrganizationSetupPending(
+          auth.principal.activeOrganizationId,
+        )
+        if (pending) {
+          setupPending = true
+        }
+      } catch {
+        // Fall back to omitting setupPending when enrichment is unavailable.
+      }
+    }
   }
 
   const body = MeResponseDTOSchema.safeParse({
     ...auth.principal,
     memberships,
+    ...(setupPending ? { setupPending: true } : {}),
   })
   if (!body.success) {
     return c.json(errorBody('internal_error', 'Respons API tidak sesuai kontrak'), 500)

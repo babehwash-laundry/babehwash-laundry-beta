@@ -10,6 +10,9 @@ import type {
   CreateInvitationResponse,
   CreateOrganizationResponse,
   InvitationSummary,
+  RunWorkspaceSeedStepResponse,
+  WorkspaceSeedStepId,
+  WorkspaceSetupStatus,
 } from '@babehwash-laundry-beta/shared/contracts'
 import type { CustomersRepository } from '../repositories/customers/types'
 import type { DeliveriesRepository } from '../repositories/deliveries/types'
@@ -242,6 +245,13 @@ export type AppRepository = {
 
   createOrganization(params: CreateOrganizationParams): Promise<CreateOrganizationResponse>
   setActiveOrganization(params: SetActiveOrganizationParams): Promise<SetActiveOrganizationResult>
+  getOrganizationSetupPending(organizationId: string): Promise<boolean>
+  getOrganizationSetupStatus(organizationId: string): Promise<WorkspaceSetupStatus>
+  runOrganizationSetupStep(params: {
+    organizationId: string
+    stepId: WorkspaceSeedStepId
+    actor?: AuditActor | undefined
+  }): Promise<RunWorkspaceSeedStepResponse>
   createInvitation(params: CreateInvitationParams): Promise<CreateInvitationResponse>
   listPendingInvitationsByEmail(email: string): Promise<InvitationSummary[]>
   acceptInvitation(params: AcceptInvitationParams): Promise<AcceptInvitationResponse>

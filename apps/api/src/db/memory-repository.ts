@@ -1,10 +1,14 @@
 import { randomUUID } from 'node:crypto'
 import type { MeResponseDTO } from '@babehwash-laundry-beta/shared/auth'
-import type {
-  AuditActionDTO,
-  AuditEntityTypeDTO,
-  AuditLogDTO,
-  MemberDTO,
+import {
+  createInitialOrganizationSetupState,
+  hasPendingOrganizationSetup,
+  toWorkspaceSetupStatus,
+  type AuditActionDTO,
+  type AuditEntityTypeDTO,
+  type AuditLogDTO,
+  type MemberDTO,
+  type OrganizationSetupState,
 } from '@babehwash-laundry-beta/shared/contracts'
 import { RepositoryError } from '../http/errors'
 import { createMemoryCustomersRepository } from '../repositories/customers/createMemoryCustomersRepository'
@@ -21,6 +25,10 @@ import type {
   NotificationLogDTO,
   OrderReceiptContext,
 } from '../repositories/notifications/types'
+import {
+  buildDefaultDiscountVouchers,
+  type DefaultDiscountVoucherInsert,
+} from '../repositories/master/defaultVouchers'
 import { createMemoryOrdersRepository } from '../repositories/orders/createMemoryOrdersRepository'
 import { OrganizationError } from '../repositories/organizations/types'
 import { createMemoryProductionRepository } from '../repositories/production/memory'
@@ -64,6 +72,7 @@ export type MemoryOrganizationSeed = {
   name: string
   currency?: string
   currencyScale?: number
+  setupState?: OrganizationSetupState | null
   createdAt?: Date
 }
 
@@ -93,6 +102,13 @@ export type MemoryAppRepository = AppRepository & {
     acceptedAt: Date | null
     createdAt: Date
   }>
+  listStoredVouchers(organizationId?: string): ReadonlyArray<
+    DefaultDiscountVoucherInsert & {
+      id: string
+      createdAt: string
+      updatedAt: string
+    }
+  >
 }
 
 function createMemoryNotificationsRepository(): NotificationsRepository {
@@ -137,6 +153,7 @@ type MemoryOrganizationRecord = {
   name: string
   currency: string
   currencyScale: number
+  setupState: OrganizationSetupState | null
   createdAt: Date
 }
 
@@ -165,6 +182,7 @@ function seedOrganizations(
       name: org.name,
       currency: org.currency ?? 'IDR',
       currencyScale: org.currencyScale ?? 0,
+      setupState: org.setupState ?? null,
       createdAt: org.createdAt ?? new Date(),
     })
   }
@@ -208,6 +226,7 @@ function seedMembers(
         name: `Organisasi ${item.organizationId.slice(0, 8)}`,
         currency: 'IDR',
         currencyScale: 0,
+        setupState: null,
         createdAt: new Date(),
       })
     }
@@ -274,6 +293,13 @@ export function createMemoryRepository(seed?: {
   const organizations = new Map<string, MemoryOrganizationRecord>()
   const members = new Map<string, MemoryMemberRecord>()
   const invitations = new Map<string, MemoryInvitationRecord>()
+  const storedVouchers: Array<
+    DefaultDiscountVoucherInsert & {
+      id: string
+      createdAt: string
+      updatedAt: string
+    }
+  > = []
   const auditLogs: AuditLogDTO[] = []
 
   if (seed?.organizations) seedOrganizations(organizations, seed.organizations)
@@ -493,6 +519,7 @@ export function createMemoryRepository(seed?: {
         name: input.name.trim(),
         currency: (input.currency ?? 'IDR').trim().toUpperCase(),
         currencyScale: input.currencyScale ?? 0,
+        setupState: createInitialOrganizationSetupState(),
         createdAt,
       }
       organizations.set(orgId, org)
@@ -560,6 +587,96 @@ export function createMemoryRepository(seed?: {
       }
       activeOrganizationIds.set(userId, organizationId)
       return { activeOrganizationId: organizationId }
+    },
+
+    async getOrganizationSetupPending(organizationId) {
+      const org = organizations.get(organizationId)
+      return hasPendingOrganizationSetup(org?.setupState)
+    },
+
+    async getOrganizationSetupStatus(organizationId) {
+      const org = organizations.get(organizationId)
+      if (!org) {
+        throw new RepositoryError('not_found', 'Organisasi tidak ditemukan')
+      }
+      return toWorkspaceSetupStatus(org.id, org.setupState)
+    },
+
+    async runOrganizationSetupStep({ organizationId, stepId, actor }) {
+      const org = organizations.get(organizationId)
+      if (!org) {
+        throw new RepositoryError('not_found', 'Organisasi tidak ditemukan')
+      }
+
+      const currentState = org.setupState
+      if (!currentState || !currentState.requiredSteps.includes(stepId)) {
+        return {
+          step: stepId,
+          status: 'skipped',
+          seededCount: 0,
+          alreadySeeded: true,
+          setup: toWorkspaceSetupStatus(organizationId, currentState),
+        }
+      }
+
+      const existing = currentState.completedSteps[stepId]
+      if (existing) {
+        return {
+          step: stepId,
+          status: 'skipped',
+          seededCount: existing.seededCount,
+          alreadySeeded: true,
+          setup: toWorkspaceSetupStatus(organizationId, currentState),
+        }
+      }
+
+      const createdBy = actor?.userId ?? null
+      const rows = buildDefaultDiscountVouchers({ organizationId, createdBy })
+      const nowIso = new Date().toISOString()
+      const inserted = rows.map((row) => ({
+        ...row,
+        id: randomUUID(),
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      }))
+      storedVouchers.push(...inserted)
+
+      for (const voucher of inserted) {
+        recordAudit({
+          organizationId,
+          actor,
+          action: 'create',
+          entityType: 'voucher',
+          entityId: voucher.id,
+          afterData: voucher,
+          metadata: {
+            source: 'organization_onboarding_seed',
+            step: stepId,
+          },
+        })
+      }
+
+      const nextState: OrganizationSetupState = {
+        version: currentState.version,
+        requiredSteps: currentState.requiredSteps,
+        completedSteps: {
+          ...currentState.completedSteps,
+          [stepId]: {
+            completedAt: nowIso,
+            seededCount: inserted.length,
+          },
+        },
+      }
+      org.setupState = nextState
+
+      return {
+        step: stepId,
+        status: 'seeded',
+        seededCount: inserted.length,
+        alreadySeeded: false,
+        codes: inserted.map((row) => row.code),
+        setup: toWorkspaceSetupStatus(organizationId, nextState),
+      }
     },
 
     async createInvitation({ organizationId, invitedByUserId, input, actor }) {
@@ -793,6 +910,12 @@ export function createMemoryRepository(seed?: {
         acceptedAt: inv.acceptedAt,
         createdAt: inv.createdAt,
       }))
+    },
+
+    listStoredVouchers(organizationId) {
+      return storedVouchers.filter(
+        (voucher) => organizationId === undefined || voucher.organizationId === organizationId,
+      )
     },
 
     async listAuditLogs(organizationId, query) {
