@@ -41,6 +41,7 @@ export function mapService(row: ServiceRowDTO): ServiceDTO {
     unitPrice: row.unitPrice,
     workflowSteps: toWorkflowSteps(row.workflowSteps),
     estimatedHours: row.estimatedHours ?? null,
+    termsAndConditions: row.termsAndConditions ?? null,
     isActive: row.isActive,
     createdAt: toIso(row.createdAt),
     updatedAt: toIso(row.updatedAt),

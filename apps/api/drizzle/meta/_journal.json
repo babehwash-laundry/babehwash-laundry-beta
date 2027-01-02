@@ -29,6 +29,13 @@
       "when": 1764960000000,
       "tag": "0003_organization_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1765046400000,
+      "tag": "0004_service_terms_and_conditions",
+      "breakpoints": true
     }
   ]
 }

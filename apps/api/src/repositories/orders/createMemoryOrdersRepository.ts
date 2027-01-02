@@ -40,6 +40,7 @@ export type MemoryServiceSeed = {
   pricingUnit: 'kg' | 'piece' | 'flat'
   unitPrice: number
   workflowSteps: ProductionStageDTO[]
+  termsAndConditions?: string | null
   isActive?: boolean
 }
 
@@ -265,6 +266,7 @@ export function createMemoryOrdersRepository(seed: {
         unitPrice,
         lineTotal: lineTotalOf(lineInput.quantity, unitPrice),
         workflowSteps: service.workflowSteps,
+        termsAndConditions: service.termsAndConditions ?? null,
         items,
       }
     })
@@ -573,6 +575,7 @@ export function createMemoryOrdersRepository(seed: {
           quantity: line.quantity,
           pricingUnit: line.pricingUnit,
           lineTotal: line.lineTotal,
+          termsAndConditions: line.termsAndConditions ?? null,
         })),
         createdAt: order.createdAt,
       }

@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import type { ApiEnv } from '../env'
 import { requireOrganizationRole } from '../middleware/auth'
 import { computeAdjustedStockQty } from '../repositories/inventory/mapInventory'
+import { mapService } from '../repositories/master/mapMaster'
 import { buildServiceListWhere } from '../repositories/master/services'
 import { PhotonImage } from '@cf-wasm/photon'
 import { prepareAttachmentPayload } from '../storage/webp'
@@ -142,8 +143,56 @@ describe('core-data create payload contracts', () => {
       pricingUnit: 'kg',
       unitPrice: 8000,
       workflowSteps: ['cuci', 'kering', 'lipat'],
+      termsAndConditions: 'Minimal order 3 kg.',
     })
     expect(valid.success).toBe(true)
+
+    const cleared = CreateServiceInputDTOSchema.safeParse({
+      outletId,
+      name: 'Cuci Lipat',
+      code: 'CL',
+      pricingUnit: 'kg',
+      unitPrice: 8000,
+      workflowSteps: ['cuci', 'kering', 'lipat'],
+      termsAndConditions: null,
+    })
+    expect(cleared.success).toBe(true)
+
+    const tooLong = CreateServiceInputDTOSchema.safeParse({
+      outletId,
+      name: 'Cuci Lipat',
+      code: 'CL',
+      pricingUnit: 'kg',
+      unitPrice: 8000,
+      workflowSteps: ['cuci', 'kering', 'lipat'],
+      termsAndConditions: 'a'.repeat(4001),
+    })
+    expect(tooLong.success).toBe(false)
+  })
+
+  it('maps termsAndConditions on service rows with null fallback', () => {
+    const now = new Date('2026-03-01T00:00:00.000Z')
+    const baseRow = {
+      id: inventoryItemId,
+      organizationId,
+      outletId,
+      name: 'Cuci Lipat',
+      code: 'CL',
+      pricingUnit: 'kg' as const,
+      unitPrice: 8000,
+      workflowSteps: ['cuci', 'lipat'],
+      estimatedHours: 24,
+      termsAndConditions: 'Pengambilan maks. 30 hari.',
+      isActive: true,
+      createdBy: null,
+      updatedBy: null,
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    }
+
+    expect(mapService(baseRow).termsAndConditions).toBe('Pengambilan maks. 30 hari.')
+    expect(mapService({ ...baseRow, termsAndConditions: null }).termsAndConditions).toBeNull()
   })
 })
 

@@ -118,6 +118,7 @@ export const OrderLineDTOSchema = z.object({
   unitPrice: z.number().check(z.int()),
   lineTotal: z.number().check(z.int()),
   workflowSteps: z.array(ProductionStageDTOSchema),
+  termsAndConditions: z.nullable(z.string()),
   items: z.array(OrderItemDTOSchema),
 })
 
@@ -223,6 +224,7 @@ export const PublicReceiptDTOSchema = z.object({
       quantity: z.number(),
       pricingUnit: PricingUnitDTOSchema,
       lineTotal: z.number().check(z.int()),
+      termsAndConditions: z.nullable(z.string()),
     }),
   ),
   createdAt: z.string(),

@@ -33,6 +33,7 @@ export async function findOrderReceiptContext({
           quantity: true,
           pricingUnit: true,
           lineTotal: true,
+          termsAndConditions: true,
         },
       },
     },
@@ -58,6 +59,7 @@ export async function findOrderReceiptContext({
       quantity: line.quantity,
       pricingUnit: line.pricingUnit,
       lineTotal: line.lineTotal,
+      termsAndConditions: line.termsAndConditions ?? null,
     })),
     deletedAt: row.deletedAt instanceof Date ? row.deletedAt.toISOString() : row.deletedAt,
   }

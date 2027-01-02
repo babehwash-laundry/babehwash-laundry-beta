@@ -13,6 +13,7 @@ export type PricedLine = {
   unitPrice: number
   lineTotal: number
   workflowSteps: string[]
+  termsAndConditions: string | null
 }
 
 export type OrderTotals = {

@@ -140,6 +140,7 @@ export async function createService({
           unitPrice: input.unitPrice,
           workflowSteps: input.workflowSteps,
           estimatedHours: input.estimatedHours ?? null,
+          termsAndConditions: input.termsAndConditions?.trim() || null,
           isActive: input.isActive ?? true,
           createdBy: actorUserId,
           updatedBy: actorUserId,
@@ -196,6 +197,9 @@ export async function updateService({
     if (input.unitPrice !== undefined) patch.unitPrice = input.unitPrice
     if (input.workflowSteps !== undefined) patch.workflowSteps = input.workflowSteps
     if (input.estimatedHours !== undefined) patch.estimatedHours = input.estimatedHours
+    if (input.termsAndConditions !== undefined) {
+      patch.termsAndConditions = input.termsAndConditions?.trim() || null
+    }
     if (input.isActive !== undefined) patch.isActive = input.isActive
 
     try {

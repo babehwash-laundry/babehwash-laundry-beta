@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { PRODUCTION_STAGE_LIST, ProductionStageDTOSchema } from './enums'
+import { CreateServiceInputDTOSchema, ServiceDTOSchema } from './master'
 import { ProductionCheckInputDTOSchema, ProductionOrderDetailDTOSchema } from './operations'
-import { CreateCustomerInputDTOSchema, CreateOrderInputDTOSchema } from './orders'
+import {
+  CreateCustomerInputDTOSchema,
+  CreateOrderInputDTOSchema,
+  OrderLineDTOSchema,
+  PublicReceiptDTOSchema,
+} from './orders'
 
 const outletId = '10000000-0000-4000-8000-000000000010'
 const customerId = '10000000-0000-4000-8000-000000000011'
@@ -127,6 +133,106 @@ describe('laundry contracts', () => {
       ProductionOrderDetailDTOSchema.safeParse({
         ...detail,
         requiredStages: undefined,
+      }).success,
+    ).toBe(false)
+  })
+
+  it('validates nullable termsAndConditions on service, order line, and public receipt schemas', () => {
+    const baseInput = {
+      name: 'Cuci Kiloan',
+      code: 'KILO',
+      pricingUnit: 'kg' as const,
+      unitPrice: 8000,
+      workflowSteps: ['input', 'cuci'] as const,
+    }
+    expect(CreateServiceInputDTOSchema.safeParse(baseInput).success).toBe(true)
+    expect(
+      CreateServiceInputDTOSchema.safeParse({ ...baseInput, termsAndConditions: null }).success,
+    ).toBe(true)
+    expect(
+      CreateServiceInputDTOSchema.safeParse({ ...baseInput, termsAndConditions: 'Minimal 3 kg.' })
+        .success,
+    ).toBe(true)
+    expect(
+      CreateServiceInputDTOSchema.safeParse({ ...baseInput, termsAndConditions: 'x'.repeat(4001) })
+        .success,
+    ).toBe(false)
+
+    const now = '2026-03-01T02:00:00.000Z'
+    expect(
+      ServiceDTOSchema.safeParse({
+        id: serviceId,
+        organizationId: outletId,
+        outletId: null,
+        ...baseInput,
+        estimatedHours: 48,
+        termsAndConditions: 'Minimal 3 kg.',
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      }).success,
+    ).toBe(true)
+    expect(
+      ServiceDTOSchema.safeParse({
+        id: serviceId,
+        organizationId: outletId,
+        outletId: null,
+        ...baseInput,
+        estimatedHours: 48,
+        isActive: true,
+        createdAt: now,
+        updatedAt: now,
+      }).success,
+    ).toBe(false)
+
+    const line = {
+      id: serviceId,
+      orderId,
+      serviceId,
+      serviceName: 'Cuci Kiloan',
+      pricingUnit: 'kg' as const,
+      quantity: 2,
+      unitPrice: 8000,
+      lineTotal: 16000,
+      workflowSteps: ['input', 'cuci'] as const,
+      termsAndConditions: 'Minimal 3 kg.',
+      items: [],
+    }
+    expect(OrderLineDTOSchema.safeParse(line).success).toBe(true)
+    expect(OrderLineDTOSchema.safeParse({ ...line, termsAndConditions: null }).success).toBe(true)
+    expect(OrderLineDTOSchema.safeParse({ ...line, termsAndConditions: undefined }).success).toBe(
+      false,
+    )
+
+    const receipt = {
+      orderNumber: 'BW-001',
+      outletName: 'Babehwash Ciputat',
+      customerName: 'Siti Aminah',
+      status: 'received' as const,
+      paymentStatus: 'unpaid' as const,
+      fulfillmentType: 'in_store' as const,
+      subtotal: 16000,
+      discount: 0,
+      tax: 0,
+      serviceFee: 0,
+      total: 16000,
+      paidAmount: 0,
+      lines: [
+        {
+          serviceName: 'Cuci Kiloan',
+          quantity: 2,
+          pricingUnit: 'kg' as const,
+          lineTotal: 16000,
+          termsAndConditions: 'Minimal 3 kg.',
+        },
+      ],
+      createdAt: now,
+    }
+    expect(PublicReceiptDTOSchema.safeParse(receipt).success).toBe(true)
+    expect(
+      PublicReceiptDTOSchema.safeParse({
+        ...receipt,
+        lines: [{ ...receipt.lines[0]!, termsAndConditions: undefined }],
       }).success,
     ).toBe(false)
   })
