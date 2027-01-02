@@ -68,6 +68,7 @@ export const ServiceDTOSchema = z.object({
   unitPrice: z.number().check(z.int(), z.minimum(0)),
   workflowSteps: z.array(ProductionStageDTOSchema),
   estimatedHours: z.nullable(z.number().check(z.int(), z.minimum(0))),
+  termsAndConditions: z.nullable(z.string()),
   isActive: z.boolean(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -83,6 +84,7 @@ export const CreateServiceInputDTOSchema = z.object({
   unitPrice: z.number().check(z.int(), z.minimum(0)),
   workflowSteps: z.array(ProductionStageDTOSchema).check(z.minLength(1)),
   estimatedHours: z.optional(z.nullable(z.number().check(z.int(), z.minimum(0)))),
+  termsAndConditions: z.optional(z.nullable(z.string().check(z.maxLength(4000)))),
   isActive: z.optional(z.boolean()),
 })
 

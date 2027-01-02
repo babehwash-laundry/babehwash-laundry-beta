@@ -99,6 +99,7 @@ async function loadOrderDetail(
     unitPrice: line.unitPrice,
     lineTotal: line.lineTotal,
     workflowSteps: asStages(line.workflowSteps),
+    termsAndConditions: line.termsAndConditions ?? null,
     items: (line.items ?? []).map((item): OrderItemDTO => ({
       id: item.id,
       orderLineId: item.orderLineId,
@@ -276,6 +277,7 @@ type PricedOrderLine = {
   unitPrice: number
   lineTotal: number
   workflowSteps: string[]
+  termsAndConditions: string | null
   items: CreateOrderInputDTO['lines'][number]['items']
 }
 
@@ -361,6 +363,7 @@ async function buildPricedOrderLines(
       unitPrice,
       lineTotal: lineTotalOf(lineInput.quantity, unitPrice),
       workflowSteps: service.workflowSteps,
+      termsAndConditions: service.termsAndConditions ?? null,
       items: lineInput.items,
     })
   }
@@ -463,6 +466,7 @@ async function insertOrderLinesAndItems(params: {
         unitPrice: line.unitPrice,
         lineTotal: line.lineTotal,
         workflowSteps: line.workflowSteps,
+        termsAndConditions: line.termsAndConditions,
       })
       .returning({ id: orderLines.id })
     const lineId = lineInserted[0]?.id
@@ -957,6 +961,7 @@ export function createDrizzleOrdersRepository(db: Database): OrdersRepository {
           quantity: line.quantity,
           pricingUnit: line.pricingUnit,
           lineTotal: line.lineTotal,
+          termsAndConditions: line.termsAndConditions ?? null,
         })),
         createdAt: toIso(row.createdAt),
       }

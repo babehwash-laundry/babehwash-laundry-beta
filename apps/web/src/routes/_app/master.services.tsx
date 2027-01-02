@@ -14,6 +14,7 @@ import { MasterNav } from '@/components/master/master-nav'
 import { ServiceRecipeEditor } from '@/components/master/service-recipe-editor'
 import { WorkflowStepsEditor } from '@/components/master/workflow-steps-editor'
 import { PageHeader } from '@/components/layout/page-header'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { ConfirmDeleteDialog } from '@/components/ui/dialog'
@@ -28,6 +29,7 @@ import { SearchInput } from '@/components/ui/search-input'
 import { SimpleSelect, type SelectOption } from '@/components/ui/select'
 import { EmptyState, ErrorState, ResponsiveListSkeleton } from '@/components/ui/states'
 import { TableCell, TableHead, TableRow } from '@/components/ui/table'
+import { Textarea } from '@/components/ui/textarea'
 import { TruncatedText } from '@/components/ui/tooltip'
 import { useInventoryItemList, useServiceInventoryUsageList } from '@/hooks/api/useInventory'
 import {
@@ -52,6 +54,7 @@ const PRICING_OPTIONS: readonly SelectOption<PricingUnitDTO>[] = PRICING_UNIT_LI
 }))
 
 const ALL_OUTLETS_VALUE = '__all__'
+const MAX_TERMS_LENGTH = 4000
 
 type ServiceFormState = {
   outletId: string
@@ -61,6 +64,7 @@ type ServiceFormState = {
   unitPrice: string
   workflowSteps: ProductionStageDTO[]
   estimatedHours: string
+  termsAndConditions: string
   isActive: boolean
 }
 
@@ -72,6 +76,7 @@ const emptyServiceForm = (): ServiceFormState => ({
   unitPrice: '0',
   workflowSteps: ['input', 'cuci', 'kering', 'setrika', 'pengemasan'],
   estimatedHours: '',
+  termsAndConditions: '',
   isActive: true,
 })
 
@@ -296,7 +301,18 @@ function ServiceListContent({
       renderDesktopRow={(item) => (
         <TableRow>
           <TableCell>
-            <TruncatedText as="div" text={item.name} className="font-medium" />
+            <div className="flex min-w-0 items-center gap-2">
+              <TruncatedText as="div" text={item.name} className="font-medium" />
+              {item.termsAndConditions?.trim() ? (
+                <Badge
+                  variant="muted"
+                  className="shrink-0 px-2 py-0.5"
+                  title="Memiliki syarat & ketentuan"
+                >
+                  S&amp;K
+                </Badge>
+              ) : null}
+            </div>
             <p className="text-sm text-muted-foreground">
               <span className="font-mono tabular-nums">{item.code}</span>
               {item.outletId
@@ -343,7 +359,18 @@ function ServiceListContent({
         <Card className="p-4">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
-              <TruncatedText as="div" text={item.name} className="font-semibold" />
+              <div className="flex min-w-0 items-center gap-2">
+                <TruncatedText as="div" text={item.name} className="font-semibold" />
+                {item.termsAndConditions?.trim() ? (
+                  <Badge
+                    variant="muted"
+                    className="shrink-0 px-2 py-0.5"
+                    title="Memiliki syarat & ketentuan"
+                  >
+                    S&amp;K
+                  </Badge>
+                ) : null}
+              </div>
               <p className="mt-1 text-sm text-muted-foreground tabular-nums">
                 {formatCurrency(item.unitPrice)} / {PRICING_UNIT_LABEL[item.pricingUnit]}
               </p>
@@ -408,6 +435,7 @@ function ServiceFormDialog({
           unitPrice: String(service.unitPrice),
           workflowSteps: [...service.workflowSteps],
           estimatedHours: service.estimatedHours != null ? String(service.estimatedHours) : '',
+          termsAndConditions: service.termsAndConditions ?? '',
           isActive: service.isActive,
         }
       : emptyServiceForm(),
@@ -428,6 +456,7 @@ function ServiceFormDialog({
               unitPrice: String(service.unitPrice),
               workflowSteps: [...service.workflowSteps],
               estimatedHours: service.estimatedHours != null ? String(service.estimatedHours) : '',
+              termsAndConditions: service.termsAndConditions ?? '',
               isActive: service.isActive,
             }
           : emptyServiceForm(),
@@ -459,6 +488,11 @@ function ServiceFormDialog({
       setError('Estimasi jam harus bilangan bulat ≥ 0')
       return
     }
+    const termsAndConditions = form.termsAndConditions.trim()
+    if (termsAndConditions.length > MAX_TERMS_LENGTH) {
+      setError('Syarat & ketentuan maksimal 4.000 karakter')
+      return
+    }
 
     const body = {
       outletId: form.outletId === ALL_OUTLETS_VALUE ? null : form.outletId,
@@ -468,6 +502,7 @@ function ServiceFormDialog({
       unitPrice,
       workflowSteps: form.workflowSteps,
       estimatedHours,
+      termsAndConditions: termsAndConditions || null,
       isActive: form.isActive,
     }
 
@@ -581,6 +616,23 @@ function ServiceFormDialog({
             value={form.workflowSteps}
             disabled={isPending}
             onChange={(workflowSteps) => setForm((prev) => ({ ...prev, workflowSteps }))}
+          />
+        </FormField>
+        <FormField
+          label="Syarat & ketentuan"
+          htmlFor="service-tnc"
+          helperText="Opsional, maksimal 4.000 karakter."
+        >
+          <Textarea
+            id="service-tnc"
+            value={form.termsAndConditions}
+            disabled={isPending}
+            rows={4}
+            maxLength={MAX_TERMS_LENGTH}
+            placeholder="Aturan khusus layanan ini (jika ada)"
+            onChange={(event) =>
+              setForm((prev) => ({ ...prev, termsAndConditions: event.target.value }))
+            }
           />
         </FormField>
         <ActiveStatusField

@@ -36,6 +36,7 @@ export const UpdateServiceRequestBodyDTOSchema = z
     unitPrice: z.optional(z.number().check(z.int(), z.minimum(0))),
     workflowSteps: z.optional(z.array(ProductionStageDTOSchema).check(z.minLength(1))),
     estimatedHours: z.optional(z.nullable(z.number().check(z.int(), z.minimum(0)))),
+    termsAndConditions: z.optional(z.nullable(z.string().check(z.maxLength(4000)))),
     isActive: z.optional(z.boolean()),
   })
   .check(atLeastOneField)

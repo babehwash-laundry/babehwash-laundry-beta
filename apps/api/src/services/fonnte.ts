@@ -12,6 +12,7 @@ export type ReceiptLineSummary = {
   quantity: number
   pricingUnit: string
   lineTotal: number
+  termsAndConditions?: string | null
 }
 
 export type ReceiptMessageInput = {

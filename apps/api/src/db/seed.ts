@@ -75,6 +75,8 @@ export const laundrySeed = {
       unitPrice: 8000,
       workflowSteps: kiloWorkflow,
       estimatedHours: 48,
+      termsAndConditions:
+        'Minimal order 3 kg. Barang luntur di luar tanggung jawab outlet jika tidak diinformasikan saat penerimaan. Pengambilan maksimal 30 hari setelah selesai.',
       isActive: true,
     },
     {
@@ -87,6 +89,8 @@ export const laundrySeed = {
       unitPrice: 25000,
       workflowSteps: satuanWorkflow,
       estimatedHours: 72,
+      termsAndConditions:
+        'Perlakuan khusus menyesuaikan label perawatan pabrikan. Noda lama atau membandel tidak dijamin hilang 100%. Klaim kerusakan maksimal 1x24 jam setelah diterima.',
       isActive: true,
     },
   ],

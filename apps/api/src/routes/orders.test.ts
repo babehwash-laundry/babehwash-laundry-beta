@@ -64,6 +64,7 @@ function createSeededOrdersRepository() {
         pricingUnit: 'kg',
         unitPrice: 8000,
         workflowSteps: ['input', 'cuci', 'kering', 'lipat', 'rak_penyimpanan'],
+        termsAndConditions: 'Minimal order 3 kg. Pengambilan maksimal 30 hari.',
       },
     ],
     customers: [
@@ -370,8 +371,69 @@ describe('orders API', () => {
     expect(receipt.outletName).toBe('Babehwash Ciputat')
     expect(receipt.customerName).toBe('Siti Aminah')
     expect(receipt.total).toBe(created.total)
+    expect(receipt.lines).toEqual([
+      expect.objectContaining({
+        serviceName: 'Cuci Kiloan Reguler',
+        termsAndConditions: 'Minimal order 3 kg. Pengambilan maksimal 30 hari.',
+      }),
+    ])
     expect(receipt).not.toHaveProperty('publicToken')
     expect(receipt).not.toHaveProperty('id')
+  })
+
+  it('snapshots service termsAndConditions onto order lines immutably', async () => {
+    const serviceSeed = {
+      id: SERVICE_ID,
+      organizationId: ORG_ID,
+      name: 'Cuci Kiloan Reguler',
+      pricingUnit: 'kg' as const,
+      unitPrice: 8000,
+      workflowSteps: ['input', 'cuci'] as ['input', 'cuci'],
+      termsAndConditions: 'Syarat versi 1',
+    }
+    const repo = createMemoryOrdersRepository({
+      outlets: [
+        {
+          id: OUTLET_ID,
+          organizationId: ORG_ID,
+          name: 'Babehwash Ciputat',
+          code: 'CIPUTAT',
+          taxRateBps: 0,
+          serviceFee: 0,
+        },
+      ],
+      services: [serviceSeed],
+      customers: [
+        {
+          id: CUSTOMER_ID,
+          organizationId: ORG_ID,
+          fullName: 'Siti Aminah',
+          whatsappNumber: '6281234567890',
+        },
+      ],
+      paymentMethods: [
+        {
+          id: PAY_CASH_ID,
+          organizationId: ORG_ID,
+          name: 'Tunai',
+        },
+      ],
+    })
+
+    const created = await repo.createOrder(ORG_ID, {
+      outletId: OUTLET_ID,
+      customerId: CUSTOMER_ID,
+      fulfillmentType: 'in_store',
+      paymentTiming: 'pay_later',
+      lines: [{ serviceId: SERVICE_ID, quantity: 2 }],
+    })
+    expect(created.lines[0]?.termsAndConditions).toBe('Syarat versi 1')
+
+    serviceSeed.termsAndConditions = 'Syarat versi 2'
+    const reloaded = await repo.getOrder(ORG_ID, created.id)
+    expect(reloaded?.lines[0]?.termsAndConditions).toBe('Syarat versi 1')
+    const receipt = await repo.getPublicReceipt(created.publicToken)
+    expect(receipt?.lines[0]?.termsAndConditions).toBe('Syarat versi 1')
   })
 
   it('supports customer search by name or WhatsApp number', async () => {
