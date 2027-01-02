@@ -6,19 +6,19 @@ import type { ButtonHTMLAttributes, Ref } from 'react'
 import { cn } from '@/lib/utils'
 
 const buttonVariants = cva(
-  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-tactile text-sm font-medium tracking-[-0.01em] whitespace-nowrap transition-[background-color,box-shadow,transform,border-color,color] duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
+  'inline-flex cursor-pointer items-center justify-center gap-2 rounded-tactile text-sm font-medium tracking-[-0.01em] whitespace-nowrap transition-all focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50',
   {
     variants: {
       variant: {
         default:
-          'border border-primary/80 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90 active:translate-y-px',
+          'border border-primary/80 bg-primary text-primary-foreground shadow-xs hover:bg-primary/90',
         secondary:
-          'border border-border bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80 active:translate-y-px',
+          'border border-border bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80',
         outline:
-          'border border-input bg-card text-foreground shadow-xs hover:border-foreground/30 hover:bg-accent hover:text-accent-foreground active:translate-y-px',
+          'border border-input bg-card text-foreground shadow-xs hover:border-foreground/30 hover:bg-accent hover:text-accent-foreground',
         ghost: 'text-foreground hover:bg-accent hover:text-accent-foreground active:bg-accent/80',
         destructive:
-          'border border-destructive/80 bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90 active:translate-y-px',
+          'border border-destructive/80 bg-destructive text-destructive-foreground shadow-xs hover:bg-destructive/90',
       },
       size: {
         default: 'h-11 px-5 py-2.5',

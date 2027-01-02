@@ -313,6 +313,14 @@ function useTooltipPosition({
   return { coords, positionRef, triggerRef }
 }
 
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  )
+}
+
 function TooltipLayer({
   ref,
   id,
@@ -320,6 +328,8 @@ function TooltipLayer({
   coords,
   side,
   align,
+  closing,
+  onAnimationEnd,
   className,
   children,
 }: {
@@ -329,6 +339,8 @@ function TooltipLayer({
   coords: TooltipCoords | null
   side: TooltipSide
   align: TooltipAlign
+  closing: boolean
+  onAnimationEnd: () => void
   className?: string
   children: ReactNode
 }) {
@@ -340,6 +352,7 @@ function TooltipLayer({
         visibility: (coords ? 'visible' : 'hidden') as 'visible' | 'hidden',
       }
     : undefined
+  const state = closing ? 'closed' : 'open'
 
   const layer = (
     <div
@@ -354,9 +367,15 @@ function TooltipLayer({
         data-slot="tooltip-content"
         data-side={coords?.resolvedSide ?? side}
         data-align={align}
-        data-state="open"
+        data-state={state}
+        data-open={state === 'open' ? '' : undefined}
+        data-closed={state === 'closed' ? '' : undefined}
+        onAnimationEnd={(event) => {
+          if (event.target !== event.currentTarget) return
+          if (closing) onAnimationEnd()
+        }}
         className={cn(
-          'max-w-xs animate-in rounded-xl border border-border bg-popover px-3 py-1.5 text-sm leading-5 font-medium break-words text-popover-foreground shadow-md duration-150 fade-in-0 motion-reduce:animate-none',
+          'max-w-xs origin-(--transform-origin) rounded-xl border border-border bg-popover px-3 py-1.5 text-sm leading-5 font-medium break-words text-popover-foreground shadow-md duration-100 data-[side=bottom]:slide-in-from-top-2 data-[side=inline-end]:slide-in-from-left-2 data-[side=inline-start]:slide-in-from-right-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
           className,
         )}
       >
@@ -391,6 +410,33 @@ export function Tooltip({
   const hasContent = !disabled && isRenderableContent(content)
   const isControlled = controlledOpen !== undefined
   const open = hasContent && (isControlled ? controlledOpen : uncontrolledOpen)
+  const [closing, setClosing] = useState(false)
+  const [prevOpen, setPrevOpen] = useState(open)
+
+  if (open !== prevOpen) {
+    setPrevOpen(open)
+    if (open) {
+      setClosing(false)
+    } else if (mounted && hasContent && !prefersReducedMotion()) {
+      setClosing(true)
+    } else {
+      setClosing(false)
+    }
+  }
+
+  const finishClosing = useCallback(() => {
+    setClosing(false)
+  }, [])
+
+  useEffect(() => {
+    if (!closing || typeof window === 'undefined') return
+    const timer = window.setTimeout(() => {
+      setClosing(false)
+    }, 100)
+    return () => window.clearTimeout(timer)
+  }, [closing])
+
+  const shouldRenderTooltip = open || (mounted && closing)
 
   const setOpen = useCallback(
     (nextOpen: boolean) => {
@@ -412,7 +458,7 @@ export function Tooltip({
   useEffect(() => clearHoverTimer, [clearHoverTimer])
 
   const { coords, positionRef, triggerRef } = useTooltipPosition({
-    open,
+    open: shouldRenderTooltip,
     mounted,
     side,
     align,
@@ -497,7 +543,7 @@ export function Tooltip({
     </TooltipTrigger>
   )
 
-  const renderedTooltip = open ? (
+  const renderedTooltip = shouldRenderTooltip ? (
     <TooltipLayer
       ref={positionRef}
       id={tooltipId}
@@ -505,6 +551,8 @@ export function Tooltip({
       coords={coords}
       side={side}
       align={align}
+      closing={closing}
+      onAnimationEnd={finishClosing}
       className={className}
     >
       {content}
