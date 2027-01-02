@@ -201,14 +201,12 @@ function MasterItemsPage() {
       </div>
 
       <ItemFormDialog
-        key={isCreateOpen ? 'create-open' : 'create-closed'}
         open={isCreateOpen}
         mode="create"
         organizationId={organizationId}
         onOpenChange={setIsCreateOpen}
       />
       <ItemFormDialog
-        key={editing?.id ?? 'edit-closed'}
         open={editing !== null}
         mode="edit"
         organizationId={organizationId}
@@ -237,6 +235,15 @@ function MasterItemsPage() {
   )
 }
 
+function initialItemForm(item: ItemCatalogDTO | null) {
+  return {
+    name: item?.name ?? '',
+    sku: item?.sku ?? '',
+    category: item?.category ?? '',
+    isActive: item?.isActive ?? true,
+  }
+}
+
 function ItemFormDialog({
   open,
   mode,
@@ -252,11 +259,22 @@ function ItemFormDialog({
 }) {
   const createItem = useCreateItemCatalog()
   const updateItem = useUpdateItemCatalog()
-  const [name, setName] = useState(item?.name ?? '')
-  const [sku, setSku] = useState(item?.sku ?? '')
-  const [category, setCategory] = useState(item?.category ?? '')
-  const [isActive, setIsActive] = useState(item?.isActive ?? true)
+  const [form, setForm] = useState(() => initialItemForm(item))
+  const { name, sku, category, isActive } = form
+  const setName = (value: string) => setForm((prev) => ({ ...prev, name: value }))
+  const setSku = (value: string) => setForm((prev) => ({ ...prev, sku: value }))
+  const setCategory = (value: string) => setForm((prev) => ({ ...prev, category: value }))
+  const setIsActive = (value: boolean) => setForm((prev) => ({ ...prev, isActive: value }))
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (mode === 'create' ? 'create' : (item?.id ?? 'edit')) : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(initialItemForm(item))
+      setError(null)
+    }
+  }
   const isPending = createItem.isPending || updateItem.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {

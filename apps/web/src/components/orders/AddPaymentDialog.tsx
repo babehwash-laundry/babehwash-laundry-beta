@@ -48,6 +48,17 @@ export function AddPaymentDialog({
   const [amountInput, setAmountInput] = useState(defaultAmount)
   const [note, setNote] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? `${orderId}-${remaining}` : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setPaymentMethodId(defaultMethodId)
+      setAmountInput(defaultAmount)
+      setNote('')
+      setError(null)
+    }
+  }
 
   const selectedMethodId = paymentMethodId || defaultMethodId
 

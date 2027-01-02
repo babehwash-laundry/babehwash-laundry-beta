@@ -205,14 +205,12 @@ function MasterPaymentMethodsPage() {
       </div>
 
       <PaymentMethodFormDialog
-        key={isCreateOpen ? 'create-open' : 'create-closed'}
         open={isCreateOpen}
         mode="create"
         organizationId={organizationId}
         onOpenChange={setIsCreateOpen}
       />
       <PaymentMethodFormDialog
-        key={editing?.id ?? 'edit-closed'}
         open={editing !== null}
         mode="edit"
         organizationId={organizationId}
@@ -241,6 +239,14 @@ function MasterPaymentMethodsPage() {
   )
 }
 
+function initialPaymentMethodForm(method: PaymentMethodDTO | null) {
+  return {
+    name: method?.name ?? '',
+    code: method?.code ?? '',
+    isActive: method?.isActive ?? true,
+  }
+}
+
 function PaymentMethodFormDialog({
   open,
   mode,
@@ -256,10 +262,21 @@ function PaymentMethodFormDialog({
 }) {
   const createMethod = useCreatePaymentMethod()
   const updateMethod = useUpdatePaymentMethod()
-  const [name, setName] = useState(method?.name ?? '')
-  const [code, setCode] = useState(method?.code ?? '')
-  const [isActive, setIsActive] = useState(method?.isActive ?? true)
+  const [form, setForm] = useState(() => initialPaymentMethodForm(method))
+  const { name, code, isActive } = form
+  const setName = (value: string) => setForm((prev) => ({ ...prev, name: value }))
+  const setCode = (value: string) => setForm((prev) => ({ ...prev, code: value }))
+  const setIsActive = (value: boolean) => setForm((prev) => ({ ...prev, isActive: value }))
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (mode === 'create' ? 'create' : (method?.id ?? 'edit')) : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(initialPaymentMethodForm(method))
+      setError(null)
+    }
+  }
   const isPending = createMethod.isPending || updateMethod.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {

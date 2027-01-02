@@ -185,7 +185,11 @@ export function useCreateMemberForm({
 
   function changeDialogOpen(nextOpen: boolean) {
     if (!nextOpen) {
+      setFullName('')
+      setEmail('')
+      setPassword('')
       setIsPasswordVisible(false)
+      setRoleValue('viewer')
       setErrors({})
     }
     onOpenChange(nextOpen)
@@ -273,6 +277,19 @@ export function useEditMemberForm({
   const [isPasswordVisible, setIsPasswordVisible] = useState(false)
   const [errors, setErrors] = useState<MemberEditErrors>({})
   const [isPending, setIsPending] = useState(false)
+  const resetKey = member?.id ?? null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null && member) {
+      setFullName(member.fullName ?? '')
+      setEmail(member.email ?? '')
+      setRoleValue(member.role ?? 'viewer')
+      setPassword('')
+      setIsPasswordVisible(false)
+      setErrors({})
+    }
+  }
 
   function changeDialogOpen(nextOpen: boolean) {
     if (!isPending) onOpenChange(nextOpen)

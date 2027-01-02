@@ -225,7 +225,6 @@ export function CustomersDirectory() {
       </div>
 
       <CustomerFormDialog
-        key={formOpen ? `customer-form-${editingCustomer?.id ?? 'new'}` : 'customer-form-closed'}
         open={formOpen}
         organizationId={organizationId}
         outletId={outletFilter === 'all' ? membershipOutletId : outletFilter}

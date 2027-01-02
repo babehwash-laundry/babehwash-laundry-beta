@@ -201,14 +201,12 @@ function MasterPerfumesPage() {
       </div>
 
       <PerfumeFormDialog
-        key={isCreateOpen ? 'create-open' : 'create-closed'}
         open={isCreateOpen}
         mode="create"
         organizationId={organizationId}
         onOpenChange={setIsCreateOpen}
       />
       <PerfumeFormDialog
-        key={editing?.id ?? 'edit-closed'}
         open={editing !== null}
         mode="edit"
         organizationId={organizationId}
@@ -237,6 +235,15 @@ function MasterPerfumesPage() {
   )
 }
 
+function initialPerfumeForm(perfume: PerfumeDTO | null) {
+  return {
+    name: perfume?.name ?? '',
+    code: perfume?.code ?? '',
+    extraPrice: String(perfume?.extraPrice ?? 0),
+    isActive: perfume?.isActive ?? true,
+  }
+}
+
 function PerfumeFormDialog({
   open,
   mode,
@@ -252,11 +259,22 @@ function PerfumeFormDialog({
 }) {
   const createPerfume = useCreatePerfume()
   const updatePerfume = useUpdatePerfume()
-  const [name, setName] = useState(perfume?.name ?? '')
-  const [code, setCode] = useState(perfume?.code ?? '')
-  const [extraPrice, setExtraPrice] = useState(String(perfume?.extraPrice ?? 0))
-  const [isActive, setIsActive] = useState(perfume?.isActive ?? true)
+  const [form, setForm] = useState(() => initialPerfumeForm(perfume))
+  const { name, code, extraPrice, isActive } = form
+  const setName = (value: string) => setForm((prev) => ({ ...prev, name: value }))
+  const setCode = (value: string) => setForm((prev) => ({ ...prev, code: value }))
+  const setExtraPrice = (value: string) => setForm((prev) => ({ ...prev, extraPrice: value }))
+  const setIsActive = (value: boolean) => setForm((prev) => ({ ...prev, isActive: value }))
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (mode === 'create' ? 'create' : (perfume?.id ?? 'edit')) : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(initialPerfumeForm(perfume))
+      setError(null)
+    }
+  }
   const isPending = createPerfume.isPending || updatePerfume.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {

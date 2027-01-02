@@ -71,35 +71,38 @@ function getPopupSideClass(side: DrawerSide, size: FormDrawerSize): string {
       'inset-y-0 right-0 h-full w-full origin-right border-l border-border',
       DRAWER_RIGHT_SIZE_CLASS[size],
       'shadow-[0_24px_56px_rgba(14,15,12,0.18)]',
-      '[transform:translate3d(var(--drawer-swipe-movement-x,0px),0,0)]',
-      'data-ending-style:translate-x-full data-starting-style:translate-x-full',
-      'data-nested-drawer-open:-translate-x-[calc(20px*var(--nested-drawers,1))] data-nested-drawer-open:scale-[calc(1-0.03*var(--nested-drawers,1))]',
+      '[--closed-transform:translate3d(calc(100%+var(--drawer-inset,0px)+2px),0,0)]',
+      '[--translate-x:calc(var(--drawer-swipe-movement-x,0px)-var(--stack-peek-offset)-(var(--stack-shrink)*100%))]',
+      '[--translate-y:0px]',
     )
   }
 
   if (side === 'bottom') {
     return cn(
-      'inset-x-0 bottom-0 max-h-[90svh] w-full origin-top rounded-t-2xl border-t border-border',
+      'inset-x-0 bottom-0 max-h-[90svh] w-full origin-bottom rounded-t-2xl border-t border-border',
       'shadow-[0_-12px_36px_rgba(14,15,12,0.14)]',
-      '[transform:translate3d(0,var(--drawer-swipe-movement-y,0px),0)]',
-      'data-ending-style:translate-y-full data-starting-style:translate-y-full',
-      'data-nested-drawer-open:-translate-y-[calc(12px*var(--nested-drawers,1))] data-nested-drawer-open:scale-[calc(1-0.04*var(--nested-drawers,1))]',
+      '[--closed-transform:translate3d(0,calc(100%+var(--drawer-inset,0px)+2px),0)]',
+      '[--translate-x:0px]',
+      '[--translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)-var(--stack-peek-offset)-(var(--stack-shrink)*var(--stack-height)))]',
     )
   }
 
   return cn(
-    'inset-x-0 bottom-0 max-h-[90svh] w-full origin-top rounded-t-2xl border-t border-border',
+    'inset-x-0 bottom-0 max-h-[90svh] w-full origin-bottom rounded-t-2xl border-t border-border',
     'md:inset-x-auto md:inset-y-0 md:right-0 md:h-full md:max-h-none md:origin-right md:rounded-none md:border-t-0 md:border-l',
     DRAWER_RESPONSIVE_SIZE_CLASS[size],
     'shadow-[0_-12px_36px_rgba(14,15,12,0.14)] md:shadow-[0_24px_56px_rgba(14,15,12,0.18)]',
-    'max-md:[transform:translate3d(0,var(--drawer-swipe-movement-y,0px),0)] md:[transform:translate3d(var(--drawer-swipe-movement-x,0px),0,0)]',
-    'max-md:data-ending-style:translate-y-full max-md:data-starting-style:translate-y-full md:data-ending-style:translate-x-full md:data-starting-style:translate-x-full',
-    'max-md:data-nested-drawer-open:-translate-y-[calc(12px*var(--nested-drawers,1))] max-md:data-nested-drawer-open:scale-[calc(1-0.04*var(--nested-drawers,1))] md:data-nested-drawer-open:-translate-x-[calc(20px*var(--nested-drawers,1))] md:data-nested-drawer-open:scale-[calc(1-0.03*var(--nested-drawers,1))]',
+    'max-md:[--closed-transform:translate3d(0,calc(100%+var(--drawer-inset,0px)+2px),0)]',
+    'max-md:[--translate-x:0px]',
+    'max-md:[--translate-y:calc(var(--drawer-snap-point-offset,0px)+var(--drawer-swipe-movement-y,0px)-var(--stack-peek-offset)-(var(--stack-shrink)*var(--stack-height)))]',
+    'md:[--closed-transform:translate3d(calc(100%+var(--drawer-inset,0px)+2px),0,0)]',
+    'md:[--translate-x:calc(var(--drawer-swipe-movement-x,0px)-var(--stack-peek-offset)-(var(--stack-shrink)*100%))]',
+    'md:[--translate-y:0px]',
   )
 }
 
 const POPUP_SHARED_CLASS =
-  'relative flex flex-col overflow-hidden bg-card text-card-foreground outline-none transition-[transform,height,opacity,filter] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-nested-drawer-swiping:duration-0 data-ending-style:data-nested-drawer-swiping:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-swiping:duration-0 data-ending-style:data-swiping:duration-[calc(var(--drawer-swipe-strength)*400ms)] after:pointer-events-none after:absolute after:inset-0 after:bg-foreground/0 after:transition-colors after:duration-200 data-nested-drawer-open:after:bg-foreground/8'
+  'relative flex flex-col overflow-hidden bg-card text-card-foreground outline-none [--peek:1rem] [--stack-height:var(--drawer-frontmost-height,var(--drawer-height,0px))] [--stack-peek-offset:max(0px,calc((var(--nested-drawers,0)-var(--stack-progress))*var(--peek)))] [--stack-progress:clamp(0,var(--drawer-swipe-progress,0),1)] [--stack-scale-base:max(0,calc(1-(var(--nested-drawers,0)*var(--stack-step))))] [--stack-scale:clamp(0,calc(var(--stack-scale-base)+(var(--stack-step)*var(--stack-progress))),1)] [--stack-shrink:calc(1-var(--stack-scale))] [--stack-step:0.05] transform-[translate3d(var(--translate-x,0px),var(--translate-y,0px),0)_scale(var(--stack-scale))] transition-[transform,height,opacity,filter] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform data-starting-style:transform-(--closed-transform) data-ending-style:transform-(--closed-transform) data-ending-style:opacity-[0.9999] data-ending-style:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-nested-drawer-swiping:duration-0 data-ending-style:data-nested-drawer-swiping:duration-[calc(var(--drawer-swipe-strength)*400ms)] data-swiping:duration-0 data-ending-style:data-swiping:duration-[calc(var(--drawer-swipe-strength)*400ms)] after:pointer-events-none after:absolute after:inset-0 after:bg-foreground/0 after:transition-colors after:duration-200 data-nested-drawer-open:after:bg-foreground/8'
 
 const NESTED_POPUP_CLASS = 'data-[nested]:shadow-[0_24px_56px_rgba(14,15,12,0.22)]'
 
@@ -235,7 +238,7 @@ export function DrawerIndent({ className, ...props }: DrawerIndentProps) {
     <DrawerPrimitive.Indent
       data-slot="drawer-indent"
       className={cn(
-        'origin-top transition-[transform,border-radius] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] data-active:scale-[0.98] data-active:rounded-xl',
+        'origin-top transition-[transform,scale,border-radius] duration-450 ease-[cubic-bezier(0.22,1,0.36,1)] data-active:scale-[0.98] data-active:rounded-xl',
         className,
       )}
       {...props}

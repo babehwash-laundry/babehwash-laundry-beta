@@ -23,6 +23,15 @@ export function RequestVoidDialog({
   const requestVoid = useRequestOrderVoid()
   const [reason, setReason] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? orderId : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setReason('')
+      setError(null)
+    }
+  }
 
   async function submitVoidRequest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()

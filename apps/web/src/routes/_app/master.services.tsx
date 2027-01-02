@@ -178,7 +178,6 @@ function MasterServicesPage() {
       </div>
 
       <ServiceFormDialog
-        key={isCreateOpen ? 'create-open' : 'create-closed'}
         open={isCreateOpen}
         mode="create"
         organizationId={organizationId}
@@ -186,7 +185,6 @@ function MasterServicesPage() {
         onOpenChange={setIsCreateOpen}
       />
       <ServiceFormDialog
-        key={editing?.id ?? 'edit-closed'}
         open={editing !== null}
         mode="edit"
         organizationId={organizationId}
@@ -415,6 +413,28 @@ function ServiceFormDialog({
       : emptyServiceForm(),
   )
   const [error, setError] = useState<string | null>(null)
+  const resetKey = open ? (mode === 'create' ? 'create' : (service?.id ?? 'edit')) : null
+  const [prevResetKey, setPrevResetKey] = useState<string | null>(resetKey)
+  if (resetKey !== prevResetKey) {
+    setPrevResetKey(resetKey)
+    if (resetKey !== null) {
+      setForm(
+        service
+          ? {
+              outletId: service.outletId ?? ALL_OUTLETS_VALUE,
+              name: service.name,
+              code: service.code,
+              pricingUnit: service.pricingUnit,
+              unitPrice: String(service.unitPrice),
+              workflowSteps: [...service.workflowSteps],
+              estimatedHours: service.estimatedHours != null ? String(service.estimatedHours) : '',
+              isActive: service.isActive,
+            }
+          : emptyServiceForm(),
+      )
+      setError(null)
+    }
+  }
   const isPending = createService.isPending || updateService.isPending
 
   async function submit(event: FormEvent<HTMLFormElement>) {
