@@ -36,6 +36,13 @@
       "when": 1765046400000,
       "tag": "0004_service_terms_and_conditions",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1765132800000,
+      "tag": "0005_organization_setup_state",
+      "breakpoints": true
     }
   ]
 }

@@ -97,6 +97,7 @@ export const MeResponseDTOSchema = z.object({
   }),
   memberships: z.array(MembershipDTOSchema),
   activeOrganizationId: z.nullable(z.uuid()),
+  setupPending: z.optional(z.boolean()),
 })
 
 export type MeResponseDTO = z.infer<typeof MeResponseDTOSchema>

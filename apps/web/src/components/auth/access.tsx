@@ -414,10 +414,10 @@ export function NoOrganizationAccess({
       await refreshActiveSessionProfile({
         queryClient,
         router,
-        pathname: '/',
+        pathname: '/setup',
       })
-      toast.success(`Organisasi ${created.organization.name} siap digunakan.`)
-      await navigate({ to: '/', replace: true })
+      toast.success(`Organisasi ${created.organization.name} dibuat. Menyiapkan data awal...`)
+      await navigate({ to: '/setup', replace: true })
     } catch (err) {
       const message = errorMessage(err, 'Gagal membuat organisasi.')
       setCreateFormError(message)

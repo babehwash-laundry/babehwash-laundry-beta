@@ -1,3 +1,4 @@
+import type { OrganizationSetupState } from '@babehwash-laundry-beta/shared/contracts'
 import { relations, sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -90,6 +91,7 @@ export const organizations = pgTable(
     name: text('name').notNull(),
     currency: text('currency').notNull().default('IDR'),
     currencyScale: smallint('currency_scale').notNull().default(0),
+    setupState: jsonb('setup_state').$type<OrganizationSetupState | null>(),
     updatedBy: uuid('updated_by').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
     createdAt: createdAt(),
     updatedAt: updatedAt(),

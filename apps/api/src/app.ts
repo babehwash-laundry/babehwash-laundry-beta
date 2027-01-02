@@ -33,10 +33,12 @@ import { ordersRoutes, publicReceiptRoutes } from './routes/orders'
 import { organizationRootRoutes, organizationSwitchRoutes } from './routes/organizations'
 import { outletRoutes } from './routes/outlets'
 import { productionRoutes } from './routes/production'
+import { setupRoutes } from './routes/setup'
 
 function mountOrganizationDomainRoutes(organization: Hono<ApiEnv>) {
   organization.route('/', coreRoutes)
   organization.route('/', organizationSwitchRoutes)
+  organization.route('/setup', setupRoutes)
   organization.route('/invitations', organizationInvitationsRoutes)
   organization.route('/outlets', outletRoutes)
   organization.route('/', masterRoutes)

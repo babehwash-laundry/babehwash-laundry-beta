@@ -16,6 +16,11 @@ import { createDrizzleOrdersRepository } from '../repositories/orders/createDriz
 import { createOrganization } from '../repositories/organizations/createOrganization'
 import { setActiveOrganization } from '../repositories/organizations/setActiveOrganization'
 import { createDrizzleProductionRepository } from '../repositories/production/drizzle'
+import {
+  getOrganizationSetupPending,
+  getOrganizationSetupStatus,
+  runOrganizationSetupStep,
+} from '../repositories/setup/workspaceSetup'
 import { findMemberAvatarByUser } from '../repositories/users/findMemberAvatarByUser'
 import { findUserAvatarById } from '../repositories/users/findUserAvatarById'
 import { updateUserAvatarObjectKey } from '../repositories/users/updateUserAvatarObjectKey'
@@ -41,6 +46,11 @@ export function createDrizzleRepository(db: Database): AppRepository {
     listMembershipOutletBindings: (userId) => findMembershipOutletBindings({ db, userId }),
     createOrganization: (params) => createOrganization({ db, ...params }),
     setActiveOrganization: (params) => setActiveOrganization({ db, ...params }),
+    getOrganizationSetupPending: (organizationId) =>
+      getOrganizationSetupPending({ db, organizationId }),
+    getOrganizationSetupStatus: (organizationId) =>
+      getOrganizationSetupStatus({ db, organizationId }),
+    runOrganizationSetupStep: (params) => runOrganizationSetupStep({ db, ...params }),
     createInvitation: (params) => createInvitation({ db, ...params }),
     listPendingInvitationsByEmail: (email) => listPendingInvitationsByEmail({ db, email }),
     acceptInvitation: (params) => acceptInvitation({ db, ...params }),

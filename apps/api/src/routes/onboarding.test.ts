@@ -3,6 +3,8 @@ import {
   CreateInvitationResponseSchema,
   CreateOrganizationResponseSchema,
   InvitationListResponseSchema,
+  RunWorkspaceSeedStepResponseSchema,
+  WorkspaceSetupStatusSchema,
 } from '@babehwash-laundry-beta/shared/contracts'
 import { MeResponseDTOSchema } from '@babehwash-laundry-beta/shared/auth'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -507,5 +509,244 @@ describe('tenant onboarding & organization invitations', () => {
       headers: authHeaders('token-owner'),
     })
     expect(forbiddenSwitchRes.status).toBe(403)
+  })
+
+  it('defers seeding until POST /setup/steps/discounts, enforces RBAC, and stays idempotent', async () => {
+    const repository = createMemoryRepository({
+      users: [
+        {
+          userId: OWNER_USER_ID,
+          email: 'owner@babehwash.test',
+          fullName: 'Raka Owner',
+          activeOrganizationId: null,
+        },
+        {
+          userId: MEMBER_USER_ID,
+          email: 'kasir@babehwash.test',
+          fullName: 'Siti Kasir',
+          activeOrganizationId: null,
+        },
+      ],
+    })
+    const app = makeTestApp(repository)
+
+    // 1. Create new organization -> setupPending is true, 0 vouchers seeded yet
+    const orgRes = await app.request('/organizations', {
+      method: 'POST',
+      headers: authHeaders('token-owner', true),
+      body: JSON.stringify({ name: 'Babehwash Menteng' }),
+    })
+    expect(orgRes.status).toBe(201)
+    const orgId = CreateOrganizationResponseSchema.parse(await orgRes.json()).organization.id
+    expect(repository.listStoredVouchers(orgId)).toHaveLength(0)
+
+    const mePending = MeResponseDTOSchema.parse(
+      await (await app.request('/me', { headers: authHeaders('token-owner') })).json(),
+    )
+    expect(mePending.setupPending).toBe(true)
+
+    const statusBefore = WorkspaceSetupStatusSchema.parse(
+      await (
+        await app.request(`/organizations/${orgId}/setup`, {
+          headers: authHeaders('token-owner'),
+        })
+      ).json(),
+    )
+    expect(statusBefore.needsSetup).toBe(true)
+    expect(statusBefore.totalSteps).toBe(1)
+    expect(statusBefore.completedSteps).toBe(0)
+    expect(statusBefore.steps[0]?.id).toBe('discounts')
+    expect(statusBefore.steps[0]?.status).toBe('pending')
+
+    // 2. Cashier invited into pending org sees setupPending, can GET /setup, cannot POST /setup/steps/discounts
+    const inviteRes = await app.request(`/organizations/${orgId}/invitations`, {
+      method: 'POST',
+      headers: authHeaders('token-owner', true),
+      body: JSON.stringify({ email: 'kasir@babehwash.test', role: 'cashier' }),
+    })
+    const invite = CreateInvitationResponseSchema.parse(await inviteRes.json())
+    await app.request('/invitations/accept', {
+      method: 'POST',
+      headers: authHeaders('token-member', true),
+      body: JSON.stringify({ token: invite.inviteToken }),
+    })
+
+    const memberMePending = MeResponseDTOSchema.parse(
+      await (await app.request('/me', { headers: authHeaders('token-member') })).json(),
+    )
+    expect(memberMePending.setupPending).toBe(true)
+
+    const memberStatusRes = await app.request(`/organizations/${orgId}/setup`, {
+      headers: authHeaders('token-member'),
+    })
+    expect(memberStatusRes.status).toBe(200)
+
+    const memberRunRes = await app.request(`/organizations/${orgId}/setup/steps/discounts`, {
+      method: 'POST',
+      headers: authHeaders('token-member'),
+    })
+    expect(memberRunRes.status).toBe(403)
+
+    // 3. Invalid step ID returns 400
+    const badStepRes = await app.request(`/organizations/${orgId}/setup/steps/unknown`, {
+      method: 'POST',
+      headers: authHeaders('token-owner'),
+    })
+    expect(badStepRes.status).toBe(400)
+
+    // 4. Owner runs setup step concurrently -> seeded once, skipped once, 5 vouchers total
+    const [runA, runB] = await Promise.all([
+      app.request(`/organizations/${orgId}/setup/steps/discounts`, {
+        method: 'POST',
+        headers: authHeaders('token-owner'),
+      }),
+      app.request(`/organizations/${orgId}/setup/steps/discounts`, {
+        method: 'POST',
+        headers: authHeaders('token-owner'),
+      }),
+    ])
+    expect(runA.status).toBe(200)
+    expect(runB.status).toBe(200)
+    const parsedA = RunWorkspaceSeedStepResponseSchema.parse(await runA.json())
+    const parsedB = RunWorkspaceSeedStepResponseSchema.parse(await runB.json())
+    const statuses = [parsedA.status, parsedB.status].sort()
+    expect(statuses).toEqual(['seeded', 'skipped'])
+
+    const seededRun = parsedA.status === 'seeded' ? parsedA : parsedB
+    expect(seededRun.alreadySeeded).toBe(false)
+    expect(seededRun.seededCount).toBe(5)
+    expect(seededRun.codes).toHaveLength(5)
+    expect(seededRun.setup.needsSetup).toBe(false)
+
+    const storedVouchers = repository.listStoredVouchers(orgId)
+    expect(storedVouchers).toHaveLength(5)
+    const prefix = storedVouchers[0]!.code.slice(0, 3)
+    expect(prefix).toMatch(/^[A-Z]{3}$/)
+    expect(storedVouchers.map((v) => v.code)).toEqual([
+      `${prefix}DISC10`,
+      `${prefix}DISC20`,
+      `${prefix}DISC30`,
+      `${prefix}DISC40`,
+      `${prefix}DISC50`,
+    ])
+
+    const auditPage = await repository.listAuditLogs(orgId, {
+      entityType: 'voucher',
+      action: 'create',
+      limit: 10,
+      offset: 0,
+    })
+    expect(auditPage.total).toBe(5)
+    for (const entry of auditPage.items) {
+      expect(entry.metadata).toEqual({
+        source: 'organization_onboarding_seed',
+        step: 'discounts',
+      })
+    }
+
+    // 5. GET /me omits setupPending once complete (for both owner and member)
+    const ownerMeDoneRaw = (await (
+      await app.request('/me', { headers: authHeaders('token-owner') })
+    ).json()) as Record<string, unknown>
+    expect(ownerMeDoneRaw.setupPending).toBeUndefined()
+
+    const memberMeDoneRaw = (await (
+      await app.request('/me', { headers: authHeaders('token-member') })
+    ).json()) as Record<string, unknown>
+    expect(memberMeDoneRaw.setupPending).toBeUndefined()
+  })
+
+  it('never backfills legacy organizations and scopes setupPending to the active organization', async () => {
+    const repository = createMemoryRepository({
+      organizations: [{ id: SEEDED_ORG_B_ID, name: 'Babehwash Legacy' }],
+      members: [
+        {
+          organizationId: SEEDED_ORG_B_ID,
+          userId: OWNER_USER_ID,
+          email: 'owner@babehwash.test',
+          fullName: 'Raka Owner',
+          role: 'owner',
+        },
+      ],
+      users: [
+        {
+          userId: OWNER_USER_ID,
+          email: 'owner@babehwash.test',
+          fullName: 'Raka Owner',
+          activeOrganizationId: SEEDED_ORG_B_ID,
+        },
+      ],
+    })
+    const app = makeTestApp(repository)
+
+    // Legacy org omits setupPending on GET /me
+    const legacyMeRaw = (await (
+      await app.request('/me', { headers: authHeaders('token-owner') })
+    ).json()) as Record<string, unknown>
+    expect(legacyMeRaw.setupPending).toBeUndefined()
+
+    // Legacy org reports needsSetup: false and skips seeding without inserting vouchers
+    const legacyStatus = WorkspaceSetupStatusSchema.parse(
+      await (
+        await app.request(`/organizations/${SEEDED_ORG_B_ID}/setup`, {
+          headers: authHeaders('token-owner'),
+        })
+      ).json(),
+    )
+    expect(legacyStatus).toEqual({
+      organizationId: SEEDED_ORG_B_ID,
+      needsSetup: false,
+      totalSteps: 0,
+      completedSteps: 0,
+      steps: [],
+    })
+
+    const legacySkip = RunWorkspaceSeedStepResponseSchema.parse(
+      await (
+        await app.request(`/organizations/${SEEDED_ORG_B_ID}/setup/steps/discounts`, {
+          method: 'POST',
+          headers: authHeaders('token-owner'),
+        })
+      ).json(),
+    )
+    expect(legacySkip.status).toBe('skipped')
+    expect(legacySkip.seededCount).toBe(0)
+    expect(legacySkip.alreadySeeded).toBe(true)
+    expect(repository.listStoredVouchers(SEEDED_ORG_B_ID)).toHaveLength(0)
+
+    // Create a new org (switches active org to the new org) -> setupPending becomes true
+    const newOrgRes = await app.request('/organizations', {
+      method: 'POST',
+      headers: authHeaders('token-owner', true),
+      body: JSON.stringify({ name: 'Babehwash Baru' }),
+    })
+    const newOrgId = CreateOrganizationResponseSchema.parse(await newOrgRes.json()).organization.id
+    expect(
+      MeResponseDTOSchema.parse(
+        await (await app.request('/me', { headers: authHeaders('token-owner') })).json(),
+      ).setupPending,
+    ).toBe(true)
+
+    // Switch back to legacy org -> setupPending is omitted again
+    await app.request(`/organizations/${SEEDED_ORG_B_ID}/switch`, {
+      method: 'POST',
+      headers: authHeaders('token-owner'),
+    })
+    const switchedBackRaw = (await (
+      await app.request('/me', { headers: authHeaders('token-owner') })
+    ).json()) as Record<string, unknown>
+    expect(switchedBackRaw.activeOrganizationId).toBe(SEEDED_ORG_B_ID)
+    expect(switchedBackRaw.setupPending).toBeUndefined()
+
+    // Switch back to new org -> still pending until setup runs
+    await app.request(`/organizations/${newOrgId}/switch`, {
+      method: 'POST',
+      headers: authHeaders('token-owner'),
+    })
+    expect(
+      MeResponseDTOSchema.parse(
+        await (await app.request('/me', { headers: authHeaders('token-owner') })).json(),
+      ).setupPending,
+    ).toBe(true)
   })
 })

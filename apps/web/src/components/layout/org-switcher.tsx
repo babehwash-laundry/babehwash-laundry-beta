@@ -132,15 +132,13 @@ export function OrgSwitcher({ me }: { me: MeResponseDTO }) {
       await refreshActiveSessionProfile({
         queryClient,
         router,
-        pathname: '/',
+        pathname: '/setup',
       })
       setCreateOpen(false)
       resetCreateForm()
       if (isMobile) setOpenMobile(false)
-      toast.success(`Organisasi ${created.organization.name} dibuat.`)
-      if (activePathname !== '/') {
-        await navigate({ to: '/', replace: true })
-      }
+      toast.success(`Organisasi ${created.organization.name} dibuat. Menyiapkan data awal...`)
+      await navigate({ to: '/setup', replace: true })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Gagal membuat organisasi.'
       setFormError(message)
